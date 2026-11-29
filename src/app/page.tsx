@@ -26,21 +26,21 @@ export default function HomePage() {
     <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+          <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <span>میزبانی داخلی و مستقل • قدم ۱-الف</span>
+            <span>اداره آموزش و پرورش منطقه</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             سامانه یکپارچه «پایش»
           </h1>
           <p className="text-sm text-slate-600">
-            هسته مدیریت و گزارش‌گیری یکپارچه اداره آموزش و پرورش منطقه
+            مدیریت و گزارش‌گیری یکپارچه اطلاعات مدارس، پرسنل و ابلاغ‌ها
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-700">
-            فاز اول: در حال راه‌اندازی
+            پنل کاربری داخلی اداره
           </span>
         </div>
       </header>
