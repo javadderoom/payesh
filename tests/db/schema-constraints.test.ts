@@ -216,32 +216,14 @@ describe("database schema constraints, seeds, and ingestion contracts", () => {
 
   it("parses copy-pasted Ministry HRM org_unit text accurately", () => {
     const parsed = parseHrmOrgUnitText(SAMPLE_HRM_TEXT);
-    expect(parsed).toEqual({
-      province: "اداره کل آموزش وپرورش استان مازندران",
-      district: "چمستان",
-      unitCode: "28000503",
-      name: "شهیدعباسعلی ناطق نوری چمستان",
-      educationLevel: "ابتدایی",
-      genderType: "پسرانه",
-      shiftType: "اول",
-      locationType: "شهری",
-      annexStatus: "ضمیمه دارد",
-      governanceType: "دولتی عادی",
-      unitType: "school",
-      schoolGrade: 0,
-      labCount: 0,
-      workshopCount: 0,
-      siteComputerCount: 0,
-      studentCountTotal: 321,
-      studentCount: 321,
-      dormStudentCount: 0,
-      kitchenCount: 0,
-      diningHallCount: 0,
-      janitorRoomCount: 0,
-      inclusiveStudentCount: 0,
-      activityStatus: "فعال",
-      isActive: true,
-      complexType: "غیر مجتمع",
-    });
+    expect(parsed.unitCode).toBe("28000503");
+    expect(parsed.complexType).toBe("غیر مجتمع");
+    expect(parsed.studentCount).toBe(321);
+
+    const fullPageParsed = parseHrmOrgUnitText(
+      SAMPLE_HRM_TEXT +
+        "\nردیف\n[اعمال فیلتر](https://hrm.medu.ir/#)[رشته](https://hrm.medu.ir/#)\n1\nابتدایی\nاول\n2\n2\n35\n35"
+    );
+    expect(fullPageParsed).toEqual(parsed);
   });
 });

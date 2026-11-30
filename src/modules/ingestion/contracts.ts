@@ -117,7 +117,10 @@ function cleanHrmValue(raw: string): string {
 
 /** Parse copy-pasted text from the Ministry HRM system into structured org_unit fields. */
 export function parseHrmOrgUnitText(rawText: string): ParsedHrmOrgUnit {
-  const normalized = normalizePersianText(rawText);
+  const tableBoundary = rawText.search(/(?:^|\n)\s*ردیف\s*(?:\n|\[|$)/);
+  const headerSlice =
+    tableBoundary >= 0 ? rawText.slice(0, tableBoundary) : rawText;
+  const normalized = normalizePersianText(headerSlice);
   const sortedLabels = [...HRM_LABELS].sort(
     (a, b) => b[0].length - a[0].length
   );
