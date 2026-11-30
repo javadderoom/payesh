@@ -105,9 +105,11 @@ src/
 #### ب) جداول هسته فاز اول `[تصمیم کارفرما + پیشنهاد فنی]`
 
 3. **`org_units` (واحدهای سازمانی: مدارس و بخش‌های اداری)**
-   - کلید هویتی: `id` (UUID)، `unit_code` (یکتا روی رکوردهای فعال — کد رسمی مدرسه؛ برای واحدهای اداری فاقد کد رسمی، کد داخلی مانند `ADM-01` تولید می‌شود `[پیشنهاد فنی]`).
-   - فیلدها: `name`، `unit_type` (`school` | `admin_unit`)، `education_level` (ابتدایی، متوسطه اول، متوسطه دوم، هنرستان و...)، `gender_type` (پسرانه، دخترانه، مختلط)، `shift_type` (ثابت صبح، چرخشی و...)، `address`، `phone`، `is_active`.
-   - توسعه‌پذیری و منشأ داده: `extra_data` (`jsonb`)، `source_meta` (`jsonb` شامل `source_type` و `manual_overrides`).
+   - کلید هویتی: `id` (UUID)، `unit_code` (یکتا روی رکوردهای فعال — کد رسمی واحد/مدرسه مانند `28000503`؛ برای واحدهای اداری فاقد کد رسمی، کد داخلی مانند `ADM-01` تولید می‌شود `[پیشنهاد فنی]`).
+   - مشخصات سازمانی و استقرار (هم‌راستا با خروجی سامانه HRM): `province` (استان)، `district` (منطقه)، `name` (نام واحد)، `unit_type` (`school` | `admin_unit` — نوع واحد سازمانی)، `education_level` (دوره)، `gender_type` (جنسیت)، `shift_type` (نوبت)، `location_type` (محل استقرار: شهری/روستایی/...)، `annex_status` (وضعیت: ضمیمه دارد/مستقل/...)، `governance_type` (نوع اداره: دولتی عادی/...)، `school_grade` (درجه مدرسه)، `complex_type` (نوع مجتمع)، `activity_status` (حالت فعالیت: فعال/...)، `is_active`.
+   - اطلاعات تماس و نشانی: `postal_code` (کد پستی ۱۰ رقمی)، `phone` (شماره تلفن)، `address`.
+   - آمار دانش‌آموزی و فضا/تجهیزات (مبتنی بر HRM): `student_count_total` (دانش‌آموزان واحد و ضمیمه‌ها)، `student_count` (دانش‌آموزان این واحد)، `dorm_student_count` (خوابگاهی)، `inclusive_student_count` (تلفیقی)، `lab_count` (آزمایشگاه)، `workshop_count` (کارگاه)، `site_computer_count` (کامپیوتر سایت)، `kitchen_count` (آشپزخانه)، `dining_hall_count` (سلف سرویس)، `janitor_room_count` (اتاق سرایداری).
+   - توسعه‌پذیری و منشأ داده: `extra_data` (`jsonb`)، `source_meta` (`jsonb` شامل `source_type` و `manual_overrides`). همچنین پارسر متن کپی‌شده از سامانه HRM (`parseHrmOrgUnitText`) در لایه `modules/ingestion` آماده می‌شود تا در آینده ورود سریع از متن HRM را پشتیبانی کند.
 
 4. **`personnel` (پرسنل مدارس و اداری)**
    - کلیدهای هویتی: `id` (UUID)، `national_code` (کد ملی ۱۰ رقمی معتبر — یکتا، کلید اصلی تطبیق بین تمام ماژول‌ها و فایل‌های اکسل آینده)، `personnel_code` (کد پرسنلی — یکتا در صورت وجود).

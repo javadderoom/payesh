@@ -1,0 +1,141 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { users } from "./auth";
+import { academicYears, teachingDisciplines } from "./catalogs";
+import { roleTypeEnum, unitTypeEnum } from "./enums";
+
+export interface SourceMeta {
+  sourceType: "manual" | "excel_upload" | "automated_connector";
+  manualOverrides: string[];
+  lastRunId?: string;
+}
+
+export const orgUnits = pgTable(
+  "org_units",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    unitCode: varchar("unit_code", { length: 32 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull(),
+    unitType: unitTypeEnum("unit_type").notNull(),
+    province: varchar("province", { length: 160 }),
+    district: varchar("district", { length: 120 }),
+    educationLevel: varchar("education_level", { length: 64 }),
+    genderType: varchar("gender_type", { length: 32 }),
+    shiftType: varchar("shift_type", { length: 32 }),
+    locationType: varchar("location_type", { length: 32 }),
+    annexStatus: varchar("annex_status", { length: 64 }),
+    governanceType: varchar("governance_type", { length: 64 }),
+    schoolGrade: integer("school_grade"),
+    complexType: varchar("complex_type", { length: 64 }),
+    activityStatus: varchar("activity_status", { length: 32 }),
+    isActive: boolean("is_active").notNull().default(true),
+
+    postalCode: varchar("postal_code", { length: 10 }),
+    phone: varchar("phone", { length: 32 }),
+    address: text("address"),
+
+    studentCountTotal: integer("student_count_total").notNull().default(0),
+    studentCount: integer("student_count").notNull().default(0),
+    dormStudentCount: integer("dorm_student_count").notNull().default(0),
+    inclusiveStudentCount: integer("inclusive_student_count").notNull().default(0),
+    labCount: integer("lab_count").notNull().default(0),
+    workshopCount: integer("workshop_count").notNull().default(0),
+    siteComputerCount: integer("site_computer_count").notNull().default(0),
+    kitchenCount: integer("kitchen_count").notNull().default(0),
+    diningHallCount: integer("dining_hall_count").notNull().default(0),
+    janitorRoomCount: integer("janitor_room_count").notNull().default(0),
+
+    extraData: jsonb("extra_data").$type<Record<string, unknown>>(),
+    sourceMeta: jsonb("source_meta").$type<SourceMeta>(),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: uuid("deleted_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    uniqueIndex("org_units_unit_code_active_uq")
+      .on(table.unitCode)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("org_units_unit_type_idx").on(table.unitType),
+    index("org_units_education_level_idx").on(table.educationLevel),
+  ]
+);
+
+export const unitStaffingNeeds = pgTable(
+  "unit_staffing_needs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    academicYearId: uuid("academic_year_id")
+      .notNull()
+      .references(() => academicYears.id, { onDelete: "restrict" }),
+    orgUnitId: uuid("org_unit_id")
+      .notNull()
+      .references(() => orgUnits.id, { onDelete: "restrict" }),
+    roleType: roleTypeEnum("role_type").notNull(),
+    teachingDisciplineId: uuid("teaching_discipline_id").references(
+      () => teachingDisciplines.id,
+      { onDelete: "restrict" }
+    ),
+    requiredHours: numeric("required_hours", {
+      precision: 6,
+      scale: 2,
+    }).notNull(),
+    requiredHeadcount: integer("required_headcount"),
+    notes: text("notes"),
+    sourceMeta: jsonb("source_meta").$type<SourceMeta>(),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: uuid("deleted_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    uniqueIndex("unit_staffing_needs_active_uq")
+      .on(
+        table.academicYearId,
+        table.orgUnitId,
+        table.roleType,
+        sql`COALESCE(${table.teachingDisciplineId}, '00000000-0000-0000-0000-000000000000')`
+      )
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("unit_staffing_needs_org_unit_idx").on(table.orgUnitId),
+    index("unit_staffing_needs_discipline_idx").on(table.teachingDisciplineId),
+  ]
+);

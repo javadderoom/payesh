@@ -17,7 +17,8 @@
     "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "vazirmatn": "^33.0.3"
+    "vazirmatn": "^33.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.8",
@@ -27,7 +28,9 @@
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
     "agentation": "^3.1.2",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.1.8",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "vitest": "^5.1.2"
   }
