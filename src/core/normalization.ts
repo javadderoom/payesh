@@ -8,6 +8,14 @@ export function normalizeDigits(input: string): string {
     .replace(/[٠-٩]/g, (ch) => String(ARABIC_DIGITS.indexOf(ch)));
 }
 
+/** Convert ASCII and Arabic-Indic digits to Persian digits for UI display. */
+export function toPersianDigits(input: string | number): string {
+  return normalizeDigits(String(input)).replace(
+    /\d/g,
+    (d) => PERSIAN_DIGITS[Number(d)]
+  );
+}
+
 /** Normalize Arabic variants (ي/ى -> ی, ك -> ک), digits, and whitespace in Persian text. */
 export function normalizePersianText(input: string): string {
   return normalizeDigits(input)

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeDigits,
   normalizePersianText,
+  toPersianDigits,
   validateIranianMobile,
   validateIranianNationalCode,
 } from "@/core/normalization";
@@ -10,6 +11,14 @@ describe("normalization", () => {
   it("normalizes Persian and Arabic-Indic digits to ASCII", () => {
     expect(normalizeDigits("۰۱۲۳۴۵۶۷۸۹")).toBe("0123456789");
     expect(normalizeDigits("٠١٢٣٤٥٦٧٨٩")).toBe("0123456789");
+  });
+
+  it("converts ASCII digits and numbers to Persian digits for UI display", () => {
+    expect(toPersianDigits("1405/09/08 - 24 ساعت")).toBe(
+      "۱۴۰۵/۰۹/۰۸ - ۲۴ ساعت"
+    );
+    expect(toPersianDigits(2026)).toBe("۲۰۲۶");
+    expect(toPersianDigits("٠٩١٢")).toBe("۰۹۱۲");
   });
 
   it("normalizes Arabic characters, digits, and whitespace in Persian text", () => {
