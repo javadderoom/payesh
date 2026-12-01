@@ -19,6 +19,7 @@ const cspDirectives = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  serverExternalPackages: ["@node-rs/argon2"],
   async headers() {
     return [
       {
