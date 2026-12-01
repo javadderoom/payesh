@@ -16,10 +16,8 @@ import {
   teachingDisciplines,
 } from "@/core/db/schema";
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
-import {
-  markManualOverrides,
-  parseHrmOrgUnitText,
-} from "@/modules/ingestion/contracts";
+import { markManualOverrides } from "@/modules/ingestion/contracts";
+import { parseHrmOrgUnitText } from "@/modules/ingestion/parsers/hrm-org-unit";
 
 const SAMPLE_HRM_TEXT = `استاناداره کل آموزش وپرورش استان مازندرانمنطقهچمستانکد واحد28000503
 نام واحدشهیدعباسعلی ناطق نوری چمستاندورهابتداییجنسیتپسرانه
