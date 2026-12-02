@@ -2,12 +2,14 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  numeric,
   pgTable,
   text,
   timestamp,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { roleTypeEnum } from "./enums";
 
 export const academicYears = pgTable("academic_years", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -37,3 +39,22 @@ export const teachingDisciplines = pgTable(
     index("teaching_disciplines_aliases_gin").using("gin", table.aliases),
   ]
 );
+
+export const positionCatalog = pgTable("position_catalog", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  code: varchar("code", { length: 48 }).notNull().unique(),
+  title: varchar("title", { length: 120 }).notNull(),
+  roleType: roleTypeEnum("role_type").notNull(),
+  defaultObligatedHours: numeric("default_obligated_hours", {
+    precision: 5,
+    scale: 2,
+  }).notNull(),
+  requiresDiscipline: boolean("requires_discipline").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

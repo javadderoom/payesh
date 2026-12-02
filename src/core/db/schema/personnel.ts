@@ -12,7 +12,11 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
-import { academicYears, teachingDisciplines } from "./catalogs";
+import {
+  academicYears,
+  positionCatalog,
+  teachingDisciplines,
+} from "./catalogs";
 import {
   assignmentStatusEnum,
   roleTypeEnum,
@@ -40,12 +44,14 @@ export const personnel = pgTable(
     mobile: varchar("mobile", { length: 11 }),
     degree: varchar("degree", { length: 64 }),
     studyField: varchar("study_field", { length: 160 }),
+    primaryPositionId: uuid("primary_position_id").references(
+      () => positionCatalog.id,
+      { onDelete: "set null" }
+    ),
     defaultObligatedHours: numeric("default_obligated_hours", {
       precision: 5,
       scale: 2,
-    })
-      .notNull()
-      .default("24.00"),
+    }),
     qualifiedRoles: text("qualified_roles")
       .array()
       .notNull()
@@ -157,6 +163,9 @@ export const assignments = pgTable(
       .notNull()
       .references(() => orgUnits.id, { onDelete: "restrict" }),
     roleType: roleTypeEnum("role_type").notNull(),
+    positionId: uuid("position_id").references(() => positionCatalog.id, {
+      onDelete: "restrict",
+    }),
     teachingDisciplineId: uuid("teaching_discipline_id").references(
       () => teachingDisciplines.id,
       { onDelete: "restrict" }

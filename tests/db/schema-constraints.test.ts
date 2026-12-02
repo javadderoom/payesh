@@ -12,6 +12,7 @@ import {
   assignments,
   orgUnits,
   personnel,
+  positionCatalog,
   roles,
   teachingDisciplines,
 } from "@/core/db/schema";
@@ -71,6 +72,12 @@ describe("database schema constraints, seeds, and ingestion contracts", () => {
       .where(eq(academicYears.code, "1405-1406"));
     expect(years).toHaveLength(1);
     expect(years[0].isCurrent).toBe(true);
+
+    const positions = await db.select().from(positionCatalog);
+    const principalPos = positions.find((p) => p.code === "principal");
+    const teacherPos = positions.find((p) => p.code === "teacher");
+    expect(principalPos?.defaultObligatedHours).toBe("36.00");
+    expect(teacherPos?.defaultObligatedHours).toBe("24.00");
   });
 
   it("allows re-creating soft-deleted unit_code and national_code while rejecting active duplicates", async () => {

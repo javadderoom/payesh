@@ -1,5 +1,5 @@
 import { db } from "./index";
-import { academicYears, roles } from "./schema";
+import { academicYears, positionCatalog, roles } from "./schema";
 
 export const DEFAULT_ROLES = [
   {
@@ -66,7 +66,73 @@ export const DEFAULT_ROLES = [
   },
 ] as const;
 
-/** Seed the 5 default roles and initial academic year 1405-1406 idempotently. */
+export const DEFAULT_POSITIONS = [
+  {
+    code: "teacher",
+    title: "آموزگار / دبیر",
+    roleType: "teacher" as const,
+    defaultObligatedHours: "24.00",
+    requiresDiscipline: true,
+  },
+  {
+    code: "principal",
+    title: "مدیر مدرسه",
+    roleType: "principal" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "vice_principal_edu",
+    title: "معاون آموزشی مدرسه",
+    roleType: "vice_principal" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "vice_principal_exec",
+    title: "معاون اجرایی مدرسه",
+    roleType: "vice_principal" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "vice_principal_parvareshi",
+    title: "معاون پرورشی مدرسه",
+    roleType: "vice_principal" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "parvareshi_trainer",
+    title: "مربی پرورشی",
+    roleType: "parvareshi_trainer" as const,
+    defaultObligatedHours: "24.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "counselor",
+    title: "مشاور",
+    roleType: "counselor" as const,
+    defaultObligatedHours: "24.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "janitor",
+    title: "خدمتگزار / سرایدار",
+    roleType: "other" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+  {
+    code: "admin_staff",
+    title: "کارمند اداری",
+    roleType: "admin_staff" as const,
+    defaultObligatedHours: "36.00",
+    requiresDiscipline: false,
+  },
+] as const;
+
+/** Seed default roles, academic year 1405-1406, and editable base positions idempotently. */
 export async function seedDefaultRolesAndCatalogs(): Promise<void> {
   for (const role of DEFAULT_ROLES) {
     await db
@@ -79,6 +145,19 @@ export async function seedDefaultRolesAndCatalogs(): Promise<void> {
         isSystem: role.isSystem,
       })
       .onConflictDoNothing({ target: roles.key });
+  }
+
+  for (const pos of DEFAULT_POSITIONS) {
+    await db
+      .insert(positionCatalog)
+      .values({
+        code: pos.code,
+        title: pos.title,
+        roleType: pos.roleType,
+        defaultObligatedHours: pos.defaultObligatedHours,
+        requiresDiscipline: pos.requiresDiscipline,
+      })
+      .onConflictDoNothing({ target: positionCatalog.code });
   }
 
   await db

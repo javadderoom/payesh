@@ -13,7 +13,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
-import { academicYears, teachingDisciplines } from "./catalogs";
+import { academicYears, positionCatalog, teachingDisciplines } from "./catalogs";
 import { roleTypeEnum, unitTypeEnum } from "./enums";
 
 export interface SourceMeta {
@@ -97,6 +97,9 @@ export const unitStaffingNeeds = pgTable(
       .notNull()
       .references(() => orgUnits.id, { onDelete: "restrict" }),
     roleType: roleTypeEnum("role_type").notNull(),
+    positionId: uuid("position_id").references(() => positionCatalog.id, {
+      onDelete: "restrict",
+    }),
     teachingDisciplineId: uuid("teaching_discipline_id").references(
       () => teachingDisciplines.id,
       { onDelete: "restrict" }
