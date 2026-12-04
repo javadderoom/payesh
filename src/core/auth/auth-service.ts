@@ -10,7 +10,7 @@ import {
   verifyDummyPassword,
   verifyPassword,
 } from "./password";
-import { checkAndConsumeRateLimit } from "./rate-limit";
+import { checkAndConsumeRateLimit, isRateLimited } from "./rate-limit";
 import {
   createSession,
   loadUserAccess,
@@ -29,6 +29,9 @@ import {
 import type { AuthResult, SessionUser } from "./types";
 
 const MAX_FAILED_LOGINS = 5;
+const MAX_FAILED_PER_ID_IP = 5;
+const MAX_FAILED_PER_IP = 10;
+const LOGIN_RATE_WINDOW_SEC = 900; // 15 minutes
 const ACCOUNT_LOCK_MS = 15 * 60 * 1000; // 15 minutes
 const OTP_TTL_MS = 3 * 60 * 1000; // 3 minutes
 const OTP_MAX_ATTEMPTS = 5;
@@ -53,16 +56,19 @@ export async function loginWithPassword(input: {
     };
   }
 
+  const idLimitKey = `login:fail:id:${cleanId}:${input.ip}`;
+  const ipLimitKey = `login:fail:ip:${input.ip}`;
+
   const [idLimit, ipLimit] = await Promise.all([
-    checkAndConsumeRateLimit(`login:id:${cleanId}:${input.ip}`, 10, 900),
-    checkAndConsumeRateLimit(`login:ip:${input.ip}`, 20, 900),
+    isRateLimited(idLimitKey, MAX_FAILED_PER_ID_IP),
+    isRateLimited(ipLimitKey, MAX_FAILED_PER_IP),
   ]);
 
   if (!idLimit.allowed || !ipLimit.allowed) {
     return {
       ok: false,
       code: "RATE_LIMITED",
-      message: "تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً چند دقیقه دیگر تلاش کنید.",
+      message: "تعداد تلاش‌های ناموفق ورود بیش از حد مجاز است. لطفاً چند دقیقه دیگر تلاش کنید.",
       retryAfterSeconds: Math.max(
         idLimit.retryAfterSeconds,
         ipLimit.retryAfterSeconds
@@ -84,6 +90,10 @@ export async function loginWithPassword(input: {
   const user = rows[0];
   if (!user || !user.isActive) {
     await verifyDummyPassword(input.password);
+    await Promise.all([
+      checkAndConsumeRateLimit(idLimitKey, MAX_FAILED_PER_ID_IP, LOGIN_RATE_WINDOW_SEC),
+      checkAndConsumeRateLimit(ipLimitKey, MAX_FAILED_PER_IP, LOGIN_RATE_WINDOW_SEC),
+    ]);
     await logAuditEvent({
       actorId: user?.id ?? null,
       action: "auth.login_failed",
@@ -113,6 +123,10 @@ export async function loginWithPassword(input: {
 
   const passwordValid = await verifyPassword(user.passwordHash, input.password);
   if (!passwordValid) {
+    await Promise.all([
+      checkAndConsumeRateLimit(idLimitKey, MAX_FAILED_PER_ID_IP, LOGIN_RATE_WINDOW_SEC),
+      checkAndConsumeRateLimit(ipLimitKey, MAX_FAILED_PER_IP, LOGIN_RATE_WINDOW_SEC),
+    ]);
     const nextFailed = user.failedLoginAttempts + 1;
     const lockUntil =
       nextFailed >= MAX_FAILED_LOGINS

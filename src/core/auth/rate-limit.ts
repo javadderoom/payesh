@@ -7,6 +7,37 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+/** Check whether a rate-limit bucket is currently exhausted without incrementing it. */
+export async function isRateLimited(
+  key: string,
+  maxAttempts: number
+): Promise<RateLimitResult> {
+  const result = await db.execute<{
+    count: number;
+    retry_after: number;
+  }>(sql`
+    SELECT
+      count,
+      GREATEST(1, CEIL(EXTRACT(EPOCH FROM (window_expires_at - NOW()))))::int AS retry_after
+    FROM rate_limit_buckets
+    WHERE key = ${key} AND window_expires_at > NOW()
+    LIMIT 1
+  `);
+
+  const row = result.rows[0];
+  if (!row) {
+    return { allowed: true, remaining: maxAttempts, retryAfterSeconds: 0 };
+  }
+
+  const count = Number(row.count);
+  const allowed = count < maxAttempts;
+  return {
+    allowed,
+    remaining: Math.max(0, maxAttempts - count),
+    retryAfterSeconds: allowed ? 0 : Number(row.retry_after),
+  };
+}
+
 /** Atomically increment and evaluate a PostgreSQL-backed rate-limit bucket. */
 export async function checkAndConsumeRateLimit(
   key: string,

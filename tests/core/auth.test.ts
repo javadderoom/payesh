@@ -231,6 +231,45 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       .where(eq(rateLimitBuckets.key, key));
     const afterReset = await checkAndConsumeRateLimit(key, 10, 900);
     expect(afterReset.allowed).toBe(true);
+
+    // Failed-only login rate limiting: 12 successful logins from one shared office IP succeed
+    const sharedUser = await createTestUser({ password: "SharedIp!2026" });
+    const sharedIp = `10.10.${Math.floor(Math.random() * 200)}.1`;
+    createdBucketKeys.push(`login:fail:ip:${sharedIp}`);
+    for (let i = 0; i < 12; i++) {
+      const ok = await loginWithPassword({
+        identifier: sharedUser.username,
+        password: "SharedIp!2026",
+        ip: sharedIp,
+        userAgent: "vitest",
+      });
+      expect(ok.ok).toBe(true);
+    }
+
+    // 10 failed logins across different usernames from one IP -> 11th blocked
+    const sprayIp = `10.20.${Math.floor(Math.random() * 200)}.1`;
+    createdBucketKeys.push(`login:fail:ip:${sprayIp}`);
+    for (let i = 0; i < 10; i++) {
+      const id = `spray_user_${i}`;
+      createdBucketKeys.push(`login:fail:id:${id}:${sprayIp}`);
+      const fail = await loginWithPassword({
+        identifier: id,
+        password: "WrongPass!2026",
+        ip: sprayIp,
+        userAgent: "vitest",
+      });
+      expect(fail.ok).toBe(false);
+    }
+    const eleventh = await loginWithPassword({
+      identifier: "spray_user_11",
+      password: "WrongPass!2026",
+      ip: sprayIp,
+      userAgent: "vitest",
+    });
+    expect(eleventh.ok).toBe(false);
+    if (!eleventh.ok) {
+      expect(eleventh.code).toBe("RATE_LIMITED");
+    }
   });
 
   it("supports SMS OTP password reset, revokes prior sessions, and strictly guards dev OTP exposure", async () => {
