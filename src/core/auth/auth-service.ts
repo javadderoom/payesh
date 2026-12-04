@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { logAuditEvent } from "@/core/audit/audit-service";
 import { db } from "@/core/db";
 import { otpCodes, sessions, users } from "@/core/db/schema";
 import { normalizeDigits } from "@/core/normalization";
@@ -83,6 +84,13 @@ export async function loginWithPassword(input: {
   const user = rows[0];
   if (!user || !user.isActive) {
     await verifyDummyPassword(input.password);
+    await logAuditEvent({
+      actorId: user?.id ?? null,
+      action: "auth.login_failed",
+      module: "auth",
+      metadata: { identifier: cleanId, reason: "invalid_or_inactive" },
+      ipAddress: input.ip,
+    });
     return {
       ok: false,
       code: "INVALID_CREDENTIALS",
@@ -121,6 +129,14 @@ export async function loginWithPassword(input: {
       .where(eq(users.id, user.id));
 
     if (lockUntil) {
+      await logAuditEvent({
+        actorId: user.id,
+        action: "auth.account_locked",
+        module: "auth",
+        entityId: user.id,
+        metadata: { failedAttempts: nextFailed },
+        ipAddress: input.ip,
+      });
       return {
         ok: false,
         code: "ACCOUNT_LOCKED",
@@ -128,6 +144,15 @@ export async function loginWithPassword(input: {
         retryAfterSeconds: ACCOUNT_LOCK_MS / 1000,
       };
     }
+
+    await logAuditEvent({
+      actorId: user.id,
+      action: "auth.login_failed",
+      module: "auth",
+      entityId: user.id,
+      metadata: { failedAttempts: nextFailed },
+      ipAddress: input.ip,
+    });
 
     return {
       ok: false,
@@ -153,6 +178,14 @@ export async function loginWithPassword(input: {
     input.userAgent
   );
   const { roleKeys, permissions } = await loadUserAccess(user.id);
+
+  await logAuditEvent({
+    actorId: user.id,
+    action: "auth.login_success",
+    module: "auth",
+    entityId: user.id,
+    ipAddress: input.ip,
+  });
 
   return {
     ok: true,
@@ -245,6 +278,14 @@ export async function requestPasswordResetOtp(input: {
     mobile: user.mobile,
     code,
     purpose: "password_reset",
+  });
+
+  await logAuditEvent({
+    actorId: user.id,
+    action: "auth.password_reset_request",
+    module: "auth",
+    entityId: user.id,
+    ipAddress: input.ip,
   });
 
   return {
@@ -367,6 +408,14 @@ export async function confirmPasswordResetOtp(input: {
       .where(and(eq(sessions.userId, user.id), isNull(sessions.revokedAt)));
   });
 
+  await logAuditEvent({
+    actorId: user.id,
+    action: "auth.password_reset_complete",
+    module: "auth",
+    entityId: user.id,
+    ipAddress: input.ip,
+  });
+
   return { ok: true };
 }
 
@@ -448,12 +497,32 @@ export async function changePassword(input: {
     await revokeAllUserSessions(user.id);
   }
 
+  await logAuditEvent({
+    actorId: user.id,
+    action: "auth.password_change",
+    module: "auth",
+    entityId: user.id,
+  });
+
   return { ok: true };
 }
 
 /** Revoke the given session on logout. */
-export async function logout(sessionId: string): Promise<void> {
+export async function logout(
+  sessionId: string,
+  actorId?: string,
+  ipAddress?: string
+): Promise<void> {
   await revokeSession(sessionId);
+  if (actorId) {
+    await logAuditEvent({
+      actorId,
+      action: "auth.logout",
+      module: "auth",
+      entityId: actorId,
+      ipAddress,
+    });
+  }
 }
 
 /** Read session cookie from Next.js request context and return validated SessionUser. */
