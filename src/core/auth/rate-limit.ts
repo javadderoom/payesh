@@ -1,5 +1,6 @@
-import { sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/core/db";
+import { rateLimitBuckets } from "@/core/db/schema";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -12,29 +13,30 @@ export async function isRateLimited(
   key: string,
   maxAttempts: number
 ): Promise<RateLimitResult> {
-  const result = await db.execute<{
-    count: number;
-    retry_after: number;
-  }>(sql`
-    SELECT
-      count,
-      GREATEST(1, CEIL(EXTRACT(EPOCH FROM (window_expires_at - NOW()))))::int AS retry_after
-    FROM rate_limit_buckets
-    WHERE key = ${key} AND window_expires_at > NOW()
-    LIMIT 1
-  `);
+  const rows = await db
+    .select({
+      count: rateLimitBuckets.count,
+      retryAfter: sql<number>`GREATEST(1, CEIL(EXTRACT(EPOCH FROM (${rateLimitBuckets.windowExpiresAt} - NOW()))))::int`,
+    })
+    .from(rateLimitBuckets)
+    .where(
+      and(
+        eq(rateLimitBuckets.key, key),
+        gt(rateLimitBuckets.windowExpiresAt, sql`NOW()`)
+      )
+    )
+    .limit(1);
 
-  const row = result.rows[0];
+  const row = rows[0];
   if (!row) {
     return { allowed: true, remaining: maxAttempts, retryAfterSeconds: 0 };
   }
 
-  const count = Number(row.count);
-  const allowed = count < maxAttempts;
+  const allowed = row.count < maxAttempts;
   return {
     allowed,
-    remaining: Math.max(0, maxAttempts - count),
-    retryAfterSeconds: allowed ? 0 : Number(row.retry_after),
+    remaining: Math.max(0, maxAttempts - row.count),
+    retryAfterSeconds: allowed ? 0 : row.retryAfter,
   };
 }
 
@@ -44,30 +46,35 @@ export async function checkAndConsumeRateLimit(
   maxAttempts: number,
   windowSeconds: number
 ): Promise<RateLimitResult> {
-  const result = await db.execute<{
-    count: number;
-    retry_after: number;
-  }>(sql`
-    INSERT INTO rate_limit_buckets (key, count, window_expires_at)
-    VALUES (${key}, 1, NOW() + (${windowSeconds} * INTERVAL '1 second'))
-    ON CONFLICT (key) DO UPDATE SET
-      count = CASE
-        WHEN rate_limit_buckets.window_expires_at <= NOW() THEN 1
-        ELSE rate_limit_buckets.count + 1
-      END,
-      window_expires_at = CASE
-        WHEN rate_limit_buckets.window_expires_at <= NOW()
-          THEN NOW() + (${windowSeconds} * INTERVAL '1 second')
-        ELSE rate_limit_buckets.window_expires_at
-      END
-    RETURNING
-      count,
-      GREATEST(1, CEIL(EXTRACT(EPOCH FROM (window_expires_at - NOW()))))::int AS retry_after
-  `);
+  const rows = await db
+    .insert(rateLimitBuckets)
+    .values({
+      key,
+      count: 1,
+      windowExpiresAt: sql`NOW() + (${windowSeconds} * INTERVAL '1 second')`,
+    })
+    .onConflictDoUpdate({
+      target: rateLimitBuckets.key,
+      set: {
+        count: sql`CASE
+          WHEN ${rateLimitBuckets.windowExpiresAt} <= NOW() THEN 1
+          ELSE ${rateLimitBuckets.count} + 1
+        END`,
+        windowExpiresAt: sql`CASE
+          WHEN ${rateLimitBuckets.windowExpiresAt} <= NOW()
+            THEN NOW() + (${windowSeconds} * INTERVAL '1 second')
+          ELSE ${rateLimitBuckets.windowExpiresAt}
+        END`,
+      },
+    })
+    .returning({
+      count: rateLimitBuckets.count,
+      retryAfter: sql<number>`GREATEST(1, CEIL(EXTRACT(EPOCH FROM (${rateLimitBuckets.windowExpiresAt} - NOW()))))::int`,
+    });
 
-  const row = result.rows[0];
-  const count = Number(row?.count ?? 1);
-  const retryAfterSeconds = Number(row?.retry_after ?? windowSeconds);
+  const row = rows[0];
+  const count = row?.count ?? 1;
+  const retryAfterSeconds = row?.retryAfter ?? windowSeconds;
   const allowed = count <= maxAttempts;
 
   return {
