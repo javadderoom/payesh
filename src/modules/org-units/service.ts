@@ -4,6 +4,7 @@ import {
   count,
   eq,
   ilike,
+  inArray,
   isNull,
   ne,
   or,
@@ -23,7 +24,11 @@ import {
   unitStaffingNeeds,
   users,
 } from "@/core/db/schema";
-import { normalizeDigits, normalizePersianText } from "@/core/normalization";
+import {
+  escapeIlikePattern,
+  normalizeDigits,
+  normalizePersianText,
+} from "@/core/normalization";
 import {
   ConflictError,
   NotFoundError,
@@ -133,10 +138,12 @@ export async function listOrgUnits(
   if (filters.search) {
     const cleanSearch = normalizePersianText(filters.search);
     if (cleanSearch) {
+      const escapedName = escapeIlikePattern(cleanSearch);
+      const escapedCode = escapeIlikePattern(normalizeDigits(cleanSearch));
       conditions.push(
         or(
-          ilike(orgUnits.name, `%${cleanSearch}%`),
-          ilike(orgUnits.unitCode, `%${normalizeDigits(cleanSearch)}%`)
+          ilike(orgUnits.name, `%${escapedName}%`),
+          ilike(orgUnits.unitCode, `%${escapedCode}%`)
         )!
       );
     }
@@ -196,7 +203,7 @@ export async function getOrgUnitDetail(
     const userRows = await db
       .select({ id: users.id, fullName: users.fullName })
       .from(users)
-      .where(or(...userIds.map((uid) => eq(users.id, uid))));
+      .where(inArray(users.id, userIds));
     for (const u of userRows) {
       actorNames.set(u.id, u.fullName);
     }
@@ -223,7 +230,7 @@ export async function createOrgUnit(
   }
 
   const editedFields = Object.entries(data)
-    .filter(([, val]) => val !== undefined)
+    .filter(([key, val]) => val !== undefined && key !== "unitType")
     .map(([key]) => key);
 
   const created = await db.transaction(async (tx) => {
@@ -231,18 +238,12 @@ export async function createOrgUnit(
 
     if (!finalUnitCode && data.unitType === "admin_unit") {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('org_units_adm_code'))`);
-      const admRows = await tx
-        .select({ unitCode: orgUnits.unitCode })
-        .from(orgUnits)
-        .where(sql`${orgUnits.unitCode} ~ '^ADM-[0-9]+$'`);
-
-      let maxNum = 0;
-      for (const row of admRows) {
-        const num = Number.parseInt(row.unitCode.slice(4), 10);
-        if (!Number.isNaN(num) && num > maxNum) {
-          maxNum = num;
-        }
-      }
+      const maxRes = await tx.execute<{ max_num: number }>(sql`
+        SELECT COALESCE(MAX(substring(${orgUnits.unitCode} FROM 5)::int), 0)::int AS max_num
+        FROM ${orgUnits}
+        WHERE ${orgUnits.unitCode} ~ '^ADM-[0-9]+$'
+      `);
+      const maxNum = Number(maxRes.rows[0]?.max_num ?? 0);
       finalUnitCode = `ADM-${String(maxNum + 1).padStart(2, "0")}`;
     }
 
@@ -325,101 +326,106 @@ export async function updateOrgUnit(
   requirePermission(actor, "org_units:edit");
   const data = parseOrThrow(updateOrgUnitSchema, input);
 
-  const [existing] = await db
-    .select()
-    .from(orgUnits)
-    .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
-    .limit(1);
-  if (!existing) {
-    throw new NotFoundError("واحد سازمانی یافت نشد.");
-  }
-
-  if (data.unitCode && data.unitCode !== existing.unitCode) {
-    const dup = await db
-      .select({ id: orgUnits.id })
-      .from(orgUnits)
-      .where(
-        and(
-          eq(orgUnits.unitCode, data.unitCode),
-          isNull(orgUnits.deletedAt),
-          ne(orgUnits.id, id)
-        )
-      )
-      .limit(1);
-    if (dup.length > 0) {
-      throw new ConflictError("واحد سازمانی دیگری با این کد فعال است.");
-    }
-  }
-
   const changedFields = Object.entries(data)
     .filter(([, val]) => val !== undefined)
     .map(([key]) => key);
 
-  const [updated] = await db
-    .update(orgUnits)
-    .set({
-      ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
-      ...(data.province !== undefined ? { province: data.province } : {}),
-      ...(data.district !== undefined ? { district: data.district } : {}),
-      ...(data.educationLevel !== undefined
-        ? { educationLevel: data.educationLevel }
-        : {}),
-      ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
-      ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
-      ...(data.locationType !== undefined
-        ? { locationType: data.locationType }
-        : {}),
-      ...(data.annexStatus !== undefined ? { annexStatus: data.annexStatus } : {}),
-      ...(data.governanceType !== undefined
-        ? { governanceType: data.governanceType }
-        : {}),
-      ...(data.schoolGrade !== undefined ? { schoolGrade: data.schoolGrade } : {}),
-      ...(data.complexType !== undefined ? { complexType: data.complexType } : {}),
-      ...(data.activityStatus !== undefined
-        ? { activityStatus: data.activityStatus }
-        : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      ...(data.postalCode !== undefined
-        ? { postalCode: data.postalCode || null }
-        : {}),
-      ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
-      ...(data.address !== undefined ? { address: data.address } : {}),
-      ...(data.studentCountTotal !== undefined
-        ? { studentCountTotal: data.studentCountTotal }
-        : {}),
-      ...(data.studentCount !== undefined
-        ? { studentCount: data.studentCount }
-        : {}),
-      ...(data.dormStudentCount !== undefined
-        ? { dormStudentCount: data.dormStudentCount }
-        : {}),
-      ...(data.inclusiveStudentCount !== undefined
-        ? { inclusiveStudentCount: data.inclusiveStudentCount }
-        : {}),
-      ...(data.labCount !== undefined ? { labCount: data.labCount } : {}),
-      ...(data.workshopCount !== undefined
-        ? { workshopCount: data.workshopCount }
-        : {}),
-      ...(data.siteComputerCount !== undefined
-        ? { siteComputerCount: data.siteComputerCount }
-        : {}),
-      ...(data.kitchenCount !== undefined
-        ? { kitchenCount: data.kitchenCount }
-        : {}),
-      ...(data.diningHallCount !== undefined
-        ? { diningHallCount: data.diningHallCount }
-        : {}),
-      ...(data.janitorRoomCount !== undefined
-        ? { janitorRoomCount: data.janitorRoomCount }
-        : {}),
-      sourceMeta: markManualOverrides(existing.sourceMeta, changedFields),
-      updatedAt: new Date(),
-      updatedBy: actor.id,
-    })
-    .where(eq(orgUnits.id, id))
-    .returning();
+  const { existing, updated } = await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(orgUnits)
+      .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
+      .for("update")
+      .limit(1);
+    if (!current) {
+      throw new NotFoundError("واحد سازمانی یافت نشد.");
+    }
+
+    if (data.unitCode && data.unitCode !== current.unitCode) {
+      const dup = await tx
+        .select({ id: orgUnits.id })
+        .from(orgUnits)
+        .where(
+          and(
+            eq(orgUnits.unitCode, data.unitCode),
+            isNull(orgUnits.deletedAt),
+            ne(orgUnits.id, id)
+          )
+        )
+        .limit(1);
+      if (dup.length > 0) {
+        throw new ConflictError("واحد سازمانی دیگری با این کد فعال است.");
+      }
+    }
+
+    const [saved] = await tx
+      .update(orgUnits)
+      .set({
+        ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
+        ...(data.province !== undefined ? { province: data.province } : {}),
+        ...(data.district !== undefined ? { district: data.district } : {}),
+        ...(data.educationLevel !== undefined
+          ? { educationLevel: data.educationLevel }
+          : {}),
+        ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
+        ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
+        ...(data.locationType !== undefined
+          ? { locationType: data.locationType }
+          : {}),
+        ...(data.annexStatus !== undefined ? { annexStatus: data.annexStatus } : {}),
+        ...(data.governanceType !== undefined
+          ? { governanceType: data.governanceType }
+          : {}),
+        ...(data.schoolGrade !== undefined ? { schoolGrade: data.schoolGrade } : {}),
+        ...(data.complexType !== undefined ? { complexType: data.complexType } : {}),
+        ...(data.activityStatus !== undefined
+          ? { activityStatus: data.activityStatus }
+          : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        ...(data.postalCode !== undefined
+          ? { postalCode: data.postalCode || null }
+          : {}),
+        ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
+        ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.studentCountTotal !== undefined
+          ? { studentCountTotal: data.studentCountTotal }
+          : {}),
+        ...(data.studentCount !== undefined
+          ? { studentCount: data.studentCount }
+          : {}),
+        ...(data.dormStudentCount !== undefined
+          ? { dormStudentCount: data.dormStudentCount }
+          : {}),
+        ...(data.inclusiveStudentCount !== undefined
+          ? { inclusiveStudentCount: data.inclusiveStudentCount }
+          : {}),
+        ...(data.labCount !== undefined ? { labCount: data.labCount } : {}),
+        ...(data.workshopCount !== undefined
+          ? { workshopCount: data.workshopCount }
+          : {}),
+        ...(data.siteComputerCount !== undefined
+          ? { siteComputerCount: data.siteComputerCount }
+          : {}),
+        ...(data.kitchenCount !== undefined
+          ? { kitchenCount: data.kitchenCount }
+          : {}),
+        ...(data.diningHallCount !== undefined
+          ? { diningHallCount: data.diningHallCount }
+          : {}),
+        ...(data.janitorRoomCount !== undefined
+          ? { janitorRoomCount: data.janitorRoomCount }
+          : {}),
+        sourceMeta: markManualOverrides(current.sourceMeta, changedFields),
+        updatedAt: new Date(),
+        updatedBy: actor.id,
+      })
+      .where(eq(orgUnits.id, id))
+      .returning();
+
+    return { existing: current, updated: saved };
+  });
 
   await logAuditEvent({
     actorId: actor.id,
@@ -632,6 +638,10 @@ export async function upsertUnitStaffingNeed(
     if (!disc) throw new NotFoundError("رشته تدریس یافت نشد.");
   }
 
+  const positionMatch = data.positionId
+    ? eq(unitStaffingNeeds.positionId, data.positionId)
+    : isNull(unitStaffingNeeds.positionId);
+
   const disciplineMatch = finalDisciplineId
     ? eq(unitStaffingNeeds.teachingDisciplineId, finalDisciplineId)
     : isNull(unitStaffingNeeds.teachingDisciplineId);
@@ -644,6 +654,7 @@ export async function upsertUnitStaffingNeed(
         eq(unitStaffingNeeds.academicYearId, data.academicYearId),
         eq(unitStaffingNeeds.orgUnitId, data.orgUnitId),
         eq(unitStaffingNeeds.roleType, resolvedRoleType),
+        positionMatch,
         disciplineMatch,
         isNull(unitStaffingNeeds.deletedAt)
       )

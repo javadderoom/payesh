@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
@@ -290,23 +290,26 @@ export async function updateTeachingDiscipline(
   return updated;
 }
 
-/** Resolve a teaching discipline by normalized name or alias (e.g., "زبان عربي" -> "عربی"). */
+/** Resolve a teaching discipline by normalized name or alias directly in PostgreSQL. */
 export async function resolveDisciplineByNameOrAlias(rawName: string) {
   const normalized = normalizePersianText(rawName);
   if (!normalized) return null;
 
-  const active = await db
+  const rows = await db
     .select()
     .from(teachingDisciplines)
-    .where(eq(teachingDisciplines.isActive, true));
+    .where(
+      and(
+        eq(teachingDisciplines.isActive, true),
+        or(
+          eq(teachingDisciplines.name, normalized),
+          sql`${teachingDisciplines.aliases} @> ARRAY[${normalized}]::text[]`
+        )
+      )
+    )
+    .limit(1);
 
-  return (
-    active.find(
-      (d) =>
-        normalizePersianText(d.name) === normalized ||
-        d.aliases.some((alias) => normalizePersianText(alias) === normalized)
-    ) ?? null
-  );
+  return rows[0] ?? null;
 }
 
 export async function listPositions(

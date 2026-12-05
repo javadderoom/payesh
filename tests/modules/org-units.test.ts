@@ -339,13 +339,52 @@ describe("org-units & staffing needs module", () => {
     );
     expect(needs).toHaveLength(2);
 
+    // Simultaneous distinct vice-principal positions in the same school (educational + executive)
+    const allPos = await db.select().from(positionCatalog);
+    const vpEdu = allPos.find((p) => p.code === "vice_principal_edu")!;
+    const vpExec = allPos.find((p) => p.code === "vice_principal_exec")!;
+
+    await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        positionId: vpEdu.id,
+        requiredHours: 36,
+      },
+      "127.0.0.1"
+    );
+    await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        positionId: vpExec.id,
+        requiredHours: 36,
+      },
+      "127.0.0.1"
+    );
+
+    const needsWithBothVps = await listUnitStaffingNeeds(
+      viewerActor,
+      school.id,
+      currentYearId
+    );
+    expect(needsWithBothVps).toHaveLength(4);
+
+    // ILIKE wildcard characters (% and _) must be escaped in search
+    const wildcardSearch = await listOrgUnits(viewerActor, {
+      search: "____%",
+    });
+    expect(wildcardSearch.items.some((i) => i.id === school.id)).toBe(false);
+
     await softDeleteUnitStaffingNeed(eduActor, needPrincipal.id, "127.0.0.1");
     const afterDel = await listUnitStaffingNeeds(
       viewerActor,
       school.id,
       currentYearId
     );
-    expect(afterDel).toHaveLength(1);
+    expect(afterDel).toHaveLength(3);
   });
 
   it("enforces org_units:view and org_units:edit RBAC permissions", async () => {

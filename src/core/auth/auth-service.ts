@@ -316,6 +316,20 @@ export async function confirmPasswordResetOtp(input: {
   newPassword: string;
   ip: string;
 }): Promise<AuthResult> {
+  const ipLimit = await checkAndConsumeRateLimit(
+    `otp:confirm:ip:${input.ip}`,
+    10,
+    900
+  );
+  if (!ipLimit.allowed) {
+    return {
+      ok: false,
+      code: "RATE_LIMITED",
+      message: "تعداد تلاش‌های تایید کد بیش از حد مجاز است. لطفاً چند دقیقه دیگر تلاش کنید.",
+      retryAfterSeconds: ipLimit.retryAfterSeconds,
+    };
+  }
+
   const strength = validatePasswordStrength(input.newPassword);
   if (!strength.valid) {
     return {

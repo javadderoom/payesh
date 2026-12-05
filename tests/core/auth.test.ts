@@ -15,6 +15,7 @@ import {
 } from "@/core/auth/password";
 import { checkAndConsumeRateLimit } from "@/core/auth/rate-limit";
 import {
+  cleanupExpiredAuthArtifacts,
   createSession,
   revokeAllUserSessions,
   revokeSession,
@@ -375,7 +376,7 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
     }
   });
 
-  it("enforces CSRF origin check and optimistic session gating in proxy.ts", () => {
+  it("enforces CSRF origin/referer/Sec-Fetch-Site checks and optimistic session gating in proxy.ts", () => {
     const csrfBad = new NextRequest("https://payesh.ir/api/org-units", {
       method: "POST",
       headers: {
@@ -384,6 +385,24 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       },
     });
     expect(proxy(csrfBad).status).toBe(403);
+
+    const secFetchCrossSite = new NextRequest("https://payesh.ir/api/org-units", {
+      method: "POST",
+      headers: {
+        host: "payesh.ir",
+        "sec-fetch-site": "cross-site",
+      },
+    });
+    expect(proxy(secFetchCrossSite).status).toBe(403);
+
+    const badRefererNoOrigin = new NextRequest("https://payesh.ir/api/org-units", {
+      method: "POST",
+      headers: {
+        host: "payesh.ir",
+        referer: "https://evil.example/attack.html",
+      },
+    });
+    expect(proxy(badRefererNoOrigin).status).toBe(403);
 
     const apiNoAuth = new NextRequest("https://payesh.ir/api/org-units", {
       method: "GET",
@@ -404,9 +423,51 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       headers: {
         host: "payesh.ir",
         origin: "https://payesh.ir",
+        "sec-fetch-site": "same-origin",
         cookie: `${SESSION_COOKIE_NAME}=dummy-token`,
       },
     });
     expect(proxy(withCookie).status).toBe(200);
+  });
+
+  it("rate-limits confirmPasswordResetOtp by IP and cleans up expired auth artifacts", async () => {
+    const ip = `10.30.${Math.floor(Math.random() * 200)}.5`;
+    createdBucketKeys.push(`otp:confirm:ip:${ip}`);
+
+    for (let i = 0; i < 10; i++) {
+      const res = await confirmPasswordResetOtp({
+        identifier: "unknown_user",
+        code: "123456",
+        newPassword: "StrongPassword!2026",
+        ip,
+      });
+      expect(res.ok).toBe(false);
+    }
+
+    const blocked = await confirmPasswordResetOtp({
+      identifier: "unknown_user",
+      code: "123456",
+      newPassword: "StrongPassword!2026",
+      ip,
+    });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.code).toBe("RATE_LIMITED");
+    }
+
+    const expiredKey = `test:expired:${Date.now()}`;
+    await db.insert(rateLimitBuckets).values({
+      key: expiredKey,
+      count: 3,
+      windowExpiresAt: new Date(Date.now() - 60_000),
+    });
+
+    const cleanup = await cleanupExpiredAuthArtifacts();
+    expect(cleanup.deletedRateLimits).toBeGreaterThanOrEqual(1);
+    const remaining = await db
+      .select()
+      .from(rateLimitBuckets)
+      .where(eq(rateLimitBuckets.key, expiredKey));
+    expect(remaining).toHaveLength(0);
   });
 });

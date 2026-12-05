@@ -103,15 +103,20 @@ export async function listUsers(
     .where(isNull(users.deletedAt))
     .orderBy(asc(users.fullName));
 
-  const roleLinks = await db
-    .select({
-      userId: userRoles.userId,
-      roleId: roles.id,
-      roleKey: roles.key,
-      roleTitle: roles.title,
-    })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id));
+  const userIds = userRows.map((u) => u.id);
+  const roleLinks =
+    userIds.length > 0
+      ? await db
+          .select({
+            userId: userRoles.userId,
+            roleId: roles.id,
+            roleKey: roles.key,
+            roleTitle: roles.title,
+          })
+          .from(userRoles)
+          .innerJoin(roles, eq(userRoles.roleId, roles.id))
+          .where(inArray(userRoles.userId, userIds))
+      : [];
 
   const rolesByUser = new Map<
     string,
@@ -190,42 +195,55 @@ export async function createUserByAdmin(
 
   const passwordHash = await hashPassword(data.temporaryPassword);
 
-  const created = await db.transaction(async (tx) => {
-    const [u] = await tx
-      .insert(users)
-      .values({
-        username: data.username,
-        nationalCode: ncCheck.normalized,
-        mobile: mobileCheck.normalized,
-        fullName: data.fullName,
-        passwordHash,
-        mustChangePassword: true,
-        isActive: true,
-        createdBy: actor.id,
-        updatedBy: actor.id,
-      })
-      .returning({
-        id: users.id,
-        username: users.username,
-        nationalCode: users.nationalCode,
-        mobile: users.mobile,
-        fullName: users.fullName,
-        mustChangePassword: users.mustChangePassword,
-        isActive: users.isActive,
-        totpEnabled: users.totpEnabled,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-      });
+  let created;
+  try {
+    created = await db.transaction(async (tx) => {
+      const [u] = await tx
+        .insert(users)
+        .values({
+          username: data.username,
+          nationalCode: ncCheck.normalized,
+          mobile: mobileCheck.normalized,
+          fullName: data.fullName,
+          passwordHash,
+          mustChangePassword: true,
+          isActive: true,
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .returning({
+          id: users.id,
+          username: users.username,
+          nationalCode: users.nationalCode,
+          mobile: users.mobile,
+          fullName: users.fullName,
+          mustChangePassword: users.mustChangePassword,
+          isActive: users.isActive,
+          totpEnabled: users.totpEnabled,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        });
 
-    for (const role of targetRoles) {
-      await tx.insert(userRoles).values({
-        userId: u.id,
-        roleId: role.id,
-      });
+      for (const role of targetRoles) {
+        await tx.insert(userRoles).values({
+          userId: u.id,
+          roleId: role.id,
+        });
+      }
+
+      return u;
+    });
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "23505"
+    ) {
+      throw new ConflictError("کاربری با این نام کاربری یا کد ملی از قبل وجود دارد.");
     }
-
-    return u;
-  });
+    throw err;
+  }
 
   await logAuditEvent({
     actorId: actor.id,

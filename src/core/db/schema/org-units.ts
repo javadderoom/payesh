@@ -135,6 +135,7 @@ export const unitStaffingNeeds = pgTable(
         table.academicYearId,
         table.orgUnitId,
         table.roleType,
+        sql`COALESCE(${table.positionId}, '00000000-0000-0000-0000-000000000000')`,
         sql`COALESCE(${table.teachingDisciplineId}, '00000000-0000-0000-0000-000000000000')`
       )
       .where(sql`${table.deletedAt} IS NULL`),

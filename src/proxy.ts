@@ -15,19 +15,35 @@ const PROTECTED_PAGE_PREFIXES = [
 const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
 
 function isSameOriginRequest(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true; // Non-browser / same-origin form or curl without Origin
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
 
   const forwardedHost = request.headers.get("x-forwarded-host");
   const host = forwardedHost ?? request.headers.get("host");
-  if (!host) return false;
 
-  try {
-    const originHost = new URL(origin).host;
-    return originHost === host;
-  } catch {
-    return false;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    if (!host) return false;
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
   }
+
+  const referer = request.headers.get("referer");
+  if (referer) {
+    if (!host) return false;
+    try {
+      return new URL(referer).host === host;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export function proxy(request: NextRequest) {

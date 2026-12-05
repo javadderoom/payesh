@@ -1,7 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/core/db";
-import { roles, sessions, userRoles, users } from "@/core/db/schema";
+import {
+  otpCodes,
+  rateLimitBuckets,
+  roles,
+  sessions,
+  userRoles,
+  users,
+} from "@/core/db/schema";
 import type { SessionUser } from "./types";
 
 export const SESSION_COOKIE_NAME = "payesh_session";
@@ -73,7 +80,7 @@ export async function loadUserAccess(
   return { roleKeys, permissions: Array.from(permSet) };
 }
 
-/** Validate a session token, slide the 2-hour idle window, and return SessionUser. */
+/** Validate a session token + load roles/permissions in a single DB query, and slide 2h idle window. */
 export async function validateAndTouchSession(
   token: string
 ): Promise<(SessionUser & { sessionId: string }) | null> {
@@ -92,9 +99,13 @@ export async function validateAndTouchSession(
       mobile: users.mobile,
       fullName: users.fullName,
       mustChangePassword: users.mustChangePassword,
+      roleKey: roles.key,
+      rolePermissions: roles.permissions,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
+    .leftJoin(userRoles, eq(users.id, userRoles.userId))
+    .leftJoin(roles, eq(userRoles.roleId, roles.id))
     .where(
       and(
         eq(sessions.tokenHash, tokenHash),
@@ -104,36 +115,44 @@ export async function validateAndTouchSession(
         eq(users.isActive, true),
         isNull(users.deletedAt)
       )
-    )
-    .limit(1);
+    );
 
-  const row = rows[0];
-  if (!row) return null;
+  const first = rows[0];
+  if (!first) return null;
 
-  const remainingIdleMs = row.idleExpiresAt.getTime() - now.getTime();
+  const remainingIdleMs = first.idleExpiresAt.getTime() - now.getTime();
   if (remainingIdleMs < SESSION_IDLE_MS - TOUCH_THROTTLE_MS) {
     const nextIdleMs = Math.min(
       now.getTime() + SESSION_IDLE_MS,
-      row.absoluteExpiresAt.getTime()
+      first.absoluteExpiresAt.getTime()
     );
     await db
       .update(sessions)
       .set({ idleExpiresAt: new Date(nextIdleMs) })
-      .where(eq(sessions.id, row.sessionId));
+      .where(eq(sessions.id, first.sessionId));
   }
 
-  const { roleKeys, permissions } = await loadUserAccess(row.userId);
+  const roleKeySet = new Set<string>();
+  const permSet = new Set<string>();
+  for (const row of rows) {
+    if (row.roleKey) roleKeySet.add(row.roleKey);
+    if (row.rolePermissions) {
+      for (const perm of row.rolePermissions) {
+        permSet.add(perm);
+      }
+    }
+  }
 
   return {
-    sessionId: row.sessionId,
-    id: row.userId,
-    username: row.username,
-    nationalCode: row.nationalCode,
-    mobile: row.mobile,
-    fullName: row.fullName,
-    mustChangePassword: row.mustChangePassword,
-    roleKeys,
-    permissions,
+    sessionId: first.sessionId,
+    id: first.userId,
+    username: first.username,
+    nationalCode: first.nationalCode,
+    mobile: first.mobile,
+    fullName: first.fullName,
+    mustChangePassword: first.mustChangePassword,
+    roleKeys: Array.from(roleKeySet),
+    permissions: Array.from(permSet),
   };
 }
 
@@ -151,4 +170,47 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
     .update(sessions)
     .set({ revokedAt: new Date() })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
+/** Remove expired rate-limit buckets, stale OTPs (>24h), and old expired/revoked sessions (>7d). */
+export async function cleanupExpiredAuthArtifacts(): Promise<{
+  deletedRateLimits: number;
+  deletedOtps: number;
+  deletedSessions: number;
+}> {
+  const now = new Date();
+  const otpCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const sessionCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  const [deletedRl, deletedOtps, deletedSessions] = await Promise.all([
+    db
+      .delete(rateLimitBuckets)
+      .where(lt(rateLimitBuckets.windowExpiresAt, now))
+      .returning({ key: rateLimitBuckets.key }),
+    db
+      .delete(otpCodes)
+      .where(
+        or(
+          lt(otpCodes.expiresAt, otpCutoff),
+          and(isNotNull(otpCodes.consumedAt), lt(otpCodes.consumedAt, otpCutoff))
+        )
+      )
+      .returning({ id: otpCodes.id }),
+    db
+      .delete(sessions)
+      .where(
+        or(
+          lt(sessions.absoluteExpiresAt, sessionCutoff),
+          lt(sessions.idleExpiresAt, sessionCutoff),
+          and(isNotNull(sessions.revokedAt), lt(sessions.revokedAt, sessionCutoff))
+        )
+      )
+      .returning({ id: sessions.id }),
+  ]);
+
+  return {
+    deletedRateLimits: deletedRl.length,
+    deletedOtps: deletedOtps.length,
+    deletedSessions: deletedSessions.length,
+  };
 }

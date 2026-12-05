@@ -26,6 +26,11 @@ export function normalizePersianText(input: string): string {
     .trim();
 }
 
+/** Escape PostgreSQL ILIKE wildcard characters (\\, %, _) for literal substring search. */
+export function escapeIlikePattern(input: string): string {
+  return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 /** Validate and normalize a 10-digit Iranian national code (کد ملی). */
 export function validateIranianNationalCode(input: string): {
   valid: boolean;
