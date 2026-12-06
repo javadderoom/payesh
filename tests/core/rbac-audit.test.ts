@@ -19,6 +19,7 @@ import {
 } from "@/core/db/schema";
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import {
+  ConflictError,
   ForbiddenError,
   hasPermission,
   requirePermission,
@@ -364,5 +365,21 @@ describe("RBAC, append-only audit log, catalogs, and admin service", () => {
       .from(users)
       .where(eq(users.id, created.id));
     expect(reloaded.mustChangePassword).toBe(true);
+
+    // Creating a second active user with the same mobile must fail with ConflictError
+    await expect(
+      createUserByAdmin(
+        superAdminActor,
+        {
+          username: `dup_mob_${unique}`,
+          nationalCode: "0010350837",
+          mobile: "09123456789",
+          fullName: "کاربر تکراری",
+          temporaryPassword: "TempUser!2026",
+          roleIds: [partnerRole.id],
+        },
+        "127.0.0.1"
+      )
+    ).rejects.toThrow(ConflictError);
   });
 });

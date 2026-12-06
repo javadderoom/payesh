@@ -470,4 +470,79 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       .where(eq(rateLimitBuckets.key, expiredKey));
     expect(remaining).toHaveLength(0);
   });
+
+  it("atomically increments login failures and OTP attempts under concurrent brute-force attempts", async () => {
+    const target = await createTestUser({ password: "RacePass!2026" });
+    for (let i = 0; i < 5; i++) {
+      createdBucketKeys.push(`login:fail:id:${target.username}:10.40.0.${i + 1}`);
+      createdBucketKeys.push(`login:fail:ip:10.40.0.${i + 1}`);
+    }
+
+    // 5 concurrent failed logins from distinct IPs must atomically lock at 5
+    const concurrentLogins = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        loginWithPassword({
+          identifier: target.username,
+          password: "WrongRace!2026",
+          ip: `10.40.0.${i + 1}`,
+          userAgent: "vitest",
+        })
+      )
+    );
+    expect(concurrentLogins.every((r) => !r.ok)).toBe(true);
+
+    const [reloadedUser] = await db
+      .select({
+        failedLoginAttempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+      })
+      .from(users)
+      .where(eq(users.id, target.id));
+    expect(reloadedUser.failedLoginAttempts).toBe(5);
+    expect(reloadedUser.lockedUntil).not.toBeNull();
+
+    // Reset OTP rate limits for this test and test atomic OTP attempt capping
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEV_EXPOSE_OTP_TO_CLIENT", "true");
+    try {
+      const otpUser = await createTestUser({ password: "OtpRace!2026" });
+      createdBucketKeys.push(`otp:req:${otpUser.username}`);
+      createdBucketKeys.push("otp:ip:10.41.0.1");
+      createdBucketKeys.push("otp:confirm:ip:10.42.0.99");
+      for (let i = 0; i < 5; i++) {
+        createdBucketKeys.push(`otp:confirm:ip:10.42.0.${i + 1}`);
+      }
+
+      const otpRes = await requestPasswordResetOtp({
+        identifier: otpUser.username,
+        ip: "10.41.0.1",
+      });
+      expect(otpRes.ok).toBe(true);
+      if (!otpRes.ok || !otpRes.devOtp) throw new Error("Expected devOtp");
+
+      // 5 concurrent wrong guesses consume all 5 allowed attempts atomically
+      const wrongTries = await Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          confirmPasswordResetOtp({
+            identifier: otpUser.username,
+            code: `00000${i}`,
+            newPassword: "NewRacePass!2026",
+            ip: `10.42.0.${i + 1}`,
+          })
+        )
+      );
+      expect(wrongTries.every((r) => !r.ok)).toBe(true);
+
+      // Even the correct OTP on the 6th attempt is rejected
+      const sixthValidTry = await confirmPasswordResetOtp({
+        identifier: otpUser.username,
+        code: otpRes.devOtp,
+        newPassword: "NewRacePass!2026",
+        ip: "10.42.0.99",
+      });
+      expect(sixthValidTry.ok).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

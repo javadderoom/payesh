@@ -6,22 +6,31 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
 import { roleTypeEnum } from "./enums";
 
-export const academicYears = pgTable("academic_years", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  code: varchar("code", { length: 16 }).notNull().unique(),
-  title: varchar("title", { length: 64 }).notNull(),
-  isCurrent: boolean("is_current").notNull().default(false),
-  startDate: timestamp("start_date", { withTimezone: true }),
-  endDate: timestamp("end_date", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const academicYears = pgTable(
+  "academic_years",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: varchar("code", { length: 16 }).notNull().unique(),
+    title: varchar("title", { length: 64 }).notNull(),
+    isCurrent: boolean("is_current").notNull().default(false),
+    startDate: timestamp("start_date", { withTimezone: true }),
+    endDate: timestamp("end_date", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("academic_years_single_current_uq")
+      .on(table.isCurrent)
+      .where(sql`${table.isCurrent} = true`),
+  ]
+);
 
 export const teachingDisciplines = pgTable(
   "teaching_disciplines",

@@ -15,6 +15,7 @@ import type { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
+import { rethrowUniqueConflict } from "@/core/db/errors";
 import { pickColumns } from "@/core/db/projection";
 import {
   academicYears,
@@ -233,72 +234,78 @@ export async function createOrgUnit(
     .filter(([key, val]) => val !== undefined && key !== "unitType")
     .map(([key]) => key);
 
-  const created = await db.transaction(async (tx) => {
-    let finalUnitCode = data.unitCode?.trim();
+  const created = await db
+    .transaction(async (tx) => {
+      let finalUnitCode = data.unitCode?.trim();
 
-    if (!finalUnitCode && data.unitType === "admin_unit") {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('org_units_adm_code'))`);
-      const maxRes = await tx.execute<{ max_num: number }>(sql`
+      if (!finalUnitCode && data.unitType === "admin_unit") {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext('org_units_adm_code'))`
+        );
+        const maxRes = await tx.execute<{ max_num: number }>(sql`
         SELECT COALESCE(MAX(substring(${orgUnits.unitCode} FROM 5)::int), 0)::int AS max_num
         FROM ${orgUnits}
         WHERE ${orgUnits.unitCode} ~ '^ADM-[0-9]+$'
       `);
-      const maxNum = Number(maxRes.rows[0]?.max_num ?? 0);
-      finalUnitCode = `ADM-${String(maxNum + 1).padStart(2, "0")}`;
-    }
+        const maxNum = Number(maxRes.rows[0]?.max_num ?? 0);
+        finalUnitCode = `ADM-${String(maxNum + 1).padStart(2, "0")}`;
+      }
 
-    if (!finalUnitCode) {
-      throw new ValidationError("کد واحد سازمانی الزامی است.");
-    }
+      if (!finalUnitCode) {
+        throw new ValidationError("کد واحد سازمانی الزامی است.");
+      }
 
-    const dup = await tx
-      .select({ id: orgUnits.id })
-      .from(orgUnits)
-      .where(and(eq(orgUnits.unitCode, finalUnitCode), isNull(orgUnits.deletedAt)))
-      .limit(1);
-    if (dup.length > 0) {
-      throw new ConflictError("واحد سازمانی فعالی با این کد از قبل وجود دارد.");
-    }
+      const dup = await tx
+        .select({ id: orgUnits.id })
+        .from(orgUnits)
+        .where(and(eq(orgUnits.unitCode, finalUnitCode), isNull(orgUnits.deletedAt)))
+        .limit(1);
+      if (dup.length > 0) {
+        throw new ConflictError("واحد سازمانی فعالی با این کد از قبل وجود دارد.");
+      }
 
-    const [row] = await tx
-      .insert(orgUnits)
-      .values({
-        unitCode: finalUnitCode,
-        name: data.name,
-        unitType: data.unitType,
-        province: data.province ?? null,
-        district: data.district ?? null,
-        educationLevel: data.educationLevel ?? null,
-        genderType: data.genderType ?? null,
-        shiftType: data.shiftType ?? null,
-        locationType: data.locationType ?? null,
-        annexStatus: data.annexStatus ?? null,
-        governanceType: data.governanceType ?? null,
-        schoolGrade: data.schoolGrade ?? null,
-        complexType: data.complexType ?? null,
-        activityStatus: data.activityStatus ?? null,
-        isActive: data.isActive,
-        postalCode: data.postalCode || null,
-        phone: data.phone || null,
-        address: data.address ?? null,
-        studentCountTotal: data.studentCountTotal ?? 0,
-        studentCount: data.studentCount ?? 0,
-        dormStudentCount: data.dormStudentCount ?? 0,
-        inclusiveStudentCount: data.inclusiveStudentCount ?? 0,
-        labCount: data.labCount ?? 0,
-        workshopCount: data.workshopCount ?? 0,
-        siteComputerCount: data.siteComputerCount ?? 0,
-        kitchenCount: data.kitchenCount ?? 0,
-        diningHallCount: data.diningHallCount ?? 0,
-        janitorRoomCount: data.janitorRoomCount ?? 0,
-        sourceMeta: markManualOverrides(null, editedFields),
-        createdBy: actor.id,
-        updatedBy: actor.id,
-      })
-      .returning();
+      const [row] = await tx
+        .insert(orgUnits)
+        .values({
+          unitCode: finalUnitCode,
+          name: data.name,
+          unitType: data.unitType,
+          province: data.province ?? null,
+          district: data.district ?? null,
+          educationLevel: data.educationLevel ?? null,
+          genderType: data.genderType ?? null,
+          shiftType: data.shiftType ?? null,
+          locationType: data.locationType ?? null,
+          annexStatus: data.annexStatus ?? null,
+          governanceType: data.governanceType ?? null,
+          schoolGrade: data.schoolGrade ?? null,
+          complexType: data.complexType ?? null,
+          activityStatus: data.activityStatus ?? null,
+          isActive: data.isActive,
+          postalCode: data.postalCode || null,
+          phone: data.phone || null,
+          address: data.address ?? null,
+          studentCountTotal: data.studentCountTotal ?? 0,
+          studentCount: data.studentCount ?? 0,
+          dormStudentCount: data.dormStudentCount ?? 0,
+          inclusiveStudentCount: data.inclusiveStudentCount ?? 0,
+          labCount: data.labCount ?? 0,
+          workshopCount: data.workshopCount ?? 0,
+          siteComputerCount: data.siteComputerCount ?? 0,
+          kitchenCount: data.kitchenCount ?? 0,
+          diningHallCount: data.diningHallCount ?? 0,
+          janitorRoomCount: data.janitorRoomCount ?? 0,
+          sourceMeta: markManualOverrides(null, editedFields),
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .returning();
 
-    return row;
-  });
+      return row;
+    })
+    .catch((err) =>
+      rethrowUniqueConflict(err, "واحد سازمانی فعالی با این کد از قبل وجود دارد.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -330,102 +337,106 @@ export async function updateOrgUnit(
     .filter(([, val]) => val !== undefined)
     .map(([key]) => key);
 
-  const { existing, updated } = await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select()
-      .from(orgUnits)
-      .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
-      .for("update")
-      .limit(1);
-    if (!current) {
-      throw new NotFoundError("واحد سازمانی یافت نشد.");
-    }
-
-    if (data.unitCode && data.unitCode !== current.unitCode) {
-      const dup = await tx
-        .select({ id: orgUnits.id })
+  const { existing, updated } = await db
+    .transaction(async (tx) => {
+      const [current] = await tx
+        .select()
         .from(orgUnits)
-        .where(
-          and(
-            eq(orgUnits.unitCode, data.unitCode),
-            isNull(orgUnits.deletedAt),
-            ne(orgUnits.id, id)
-          )
-        )
+        .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
+        .for("update")
         .limit(1);
-      if (dup.length > 0) {
-        throw new ConflictError("واحد سازمانی دیگری با این کد فعال است.");
+      if (!current) {
+        throw new NotFoundError("واحد سازمانی یافت نشد.");
       }
-    }
 
-    const [saved] = await tx
-      .update(orgUnits)
-      .set({
-        ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
-        ...(data.province !== undefined ? { province: data.province } : {}),
-        ...(data.district !== undefined ? { district: data.district } : {}),
-        ...(data.educationLevel !== undefined
-          ? { educationLevel: data.educationLevel }
-          : {}),
-        ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
-        ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
-        ...(data.locationType !== undefined
-          ? { locationType: data.locationType }
-          : {}),
-        ...(data.annexStatus !== undefined ? { annexStatus: data.annexStatus } : {}),
-        ...(data.governanceType !== undefined
-          ? { governanceType: data.governanceType }
-          : {}),
-        ...(data.schoolGrade !== undefined ? { schoolGrade: data.schoolGrade } : {}),
-        ...(data.complexType !== undefined ? { complexType: data.complexType } : {}),
-        ...(data.activityStatus !== undefined
-          ? { activityStatus: data.activityStatus }
-          : {}),
-        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-        ...(data.postalCode !== undefined
-          ? { postalCode: data.postalCode || null }
-          : {}),
-        ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
-        ...(data.address !== undefined ? { address: data.address } : {}),
-        ...(data.studentCountTotal !== undefined
-          ? { studentCountTotal: data.studentCountTotal }
-          : {}),
-        ...(data.studentCount !== undefined
-          ? { studentCount: data.studentCount }
-          : {}),
-        ...(data.dormStudentCount !== undefined
-          ? { dormStudentCount: data.dormStudentCount }
-          : {}),
-        ...(data.inclusiveStudentCount !== undefined
-          ? { inclusiveStudentCount: data.inclusiveStudentCount }
-          : {}),
-        ...(data.labCount !== undefined ? { labCount: data.labCount } : {}),
-        ...(data.workshopCount !== undefined
-          ? { workshopCount: data.workshopCount }
-          : {}),
-        ...(data.siteComputerCount !== undefined
-          ? { siteComputerCount: data.siteComputerCount }
-          : {}),
-        ...(data.kitchenCount !== undefined
-          ? { kitchenCount: data.kitchenCount }
-          : {}),
-        ...(data.diningHallCount !== undefined
-          ? { diningHallCount: data.diningHallCount }
-          : {}),
-        ...(data.janitorRoomCount !== undefined
-          ? { janitorRoomCount: data.janitorRoomCount }
-          : {}),
-        sourceMeta: markManualOverrides(current.sourceMeta, changedFields),
-        updatedAt: new Date(),
-        updatedBy: actor.id,
-      })
-      .where(eq(orgUnits.id, id))
-      .returning();
+      if (data.unitCode && data.unitCode !== current.unitCode) {
+        const dup = await tx
+          .select({ id: orgUnits.id })
+          .from(orgUnits)
+          .where(
+            and(
+              eq(orgUnits.unitCode, data.unitCode),
+              isNull(orgUnits.deletedAt),
+              ne(orgUnits.id, id)
+            )
+          )
+          .limit(1);
+        if (dup.length > 0) {
+          throw new ConflictError("واحد سازمانی دیگری با این کد فعال است.");
+        }
+      }
 
-    return { existing: current, updated: saved };
-  });
+      const [saved] = await tx
+        .update(orgUnits)
+        .set({
+          ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
+          ...(data.province !== undefined ? { province: data.province } : {}),
+          ...(data.district !== undefined ? { district: data.district } : {}),
+          ...(data.educationLevel !== undefined
+            ? { educationLevel: data.educationLevel }
+            : {}),
+          ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
+          ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
+          ...(data.locationType !== undefined
+            ? { locationType: data.locationType }
+            : {}),
+          ...(data.annexStatus !== undefined ? { annexStatus: data.annexStatus } : {}),
+          ...(data.governanceType !== undefined
+            ? { governanceType: data.governanceType }
+            : {}),
+          ...(data.schoolGrade !== undefined ? { schoolGrade: data.schoolGrade } : {}),
+          ...(data.complexType !== undefined ? { complexType: data.complexType } : {}),
+          ...(data.activityStatus !== undefined
+            ? { activityStatus: data.activityStatus }
+            : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          ...(data.postalCode !== undefined
+            ? { postalCode: data.postalCode || null }
+            : {}),
+          ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
+          ...(data.address !== undefined ? { address: data.address } : {}),
+          ...(data.studentCountTotal !== undefined
+            ? { studentCountTotal: data.studentCountTotal }
+            : {}),
+          ...(data.studentCount !== undefined
+            ? { studentCount: data.studentCount }
+            : {}),
+          ...(data.dormStudentCount !== undefined
+            ? { dormStudentCount: data.dormStudentCount }
+            : {}),
+          ...(data.inclusiveStudentCount !== undefined
+            ? { inclusiveStudentCount: data.inclusiveStudentCount }
+            : {}),
+          ...(data.labCount !== undefined ? { labCount: data.labCount } : {}),
+          ...(data.workshopCount !== undefined
+            ? { workshopCount: data.workshopCount }
+            : {}),
+          ...(data.siteComputerCount !== undefined
+            ? { siteComputerCount: data.siteComputerCount }
+            : {}),
+          ...(data.kitchenCount !== undefined
+            ? { kitchenCount: data.kitchenCount }
+            : {}),
+          ...(data.diningHallCount !== undefined
+            ? { diningHallCount: data.diningHallCount }
+            : {}),
+          ...(data.janitorRoomCount !== undefined
+            ? { janitorRoomCount: data.janitorRoomCount }
+            : {}),
+          sourceMeta: markManualOverrides(current.sourceMeta, changedFields),
+          updatedAt: new Date(),
+          updatedBy: actor.id,
+        })
+        .where(eq(orgUnits.id, id))
+        .returning();
+
+      return { existing: current, updated: saved };
+    })
+    .catch((err) =>
+      rethrowUniqueConflict(err, "واحد سازمانی دیگری با این کد فعال است.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -489,42 +500,54 @@ export async function restoreOrgUnit(
 ) {
   requirePermission(actor, "org_units:edit");
 
-  const [deletedRow] = await db
-    .select()
-    .from(orgUnits)
-    .where(eq(orgUnits.id, id))
-    .limit(1);
-  if (!deletedRow || !deletedRow.deletedAt) {
-    throw new NotFoundError("واحد سازمانی بایگانی‌شده یافت نشد.");
-  }
+  const restored = await db
+    .transaction(async (tx) => {
+      const [deletedRow] = await tx
+        .select()
+        .from(orgUnits)
+        .where(eq(orgUnits.id, id))
+        .for("update")
+        .limit(1);
+      if (!deletedRow || !deletedRow.deletedAt) {
+        throw new NotFoundError("واحد سازمانی بایگانی‌شده یافت نشد.");
+      }
 
-  const conflict = await db
-    .select({ id: orgUnits.id })
-    .from(orgUnits)
-    .where(
-      and(
-        eq(orgUnits.unitCode, deletedRow.unitCode),
-        isNull(orgUnits.deletedAt),
-        ne(orgUnits.id, id)
-      )
-    )
-    .limit(1);
-  if (conflict.length > 0) {
-    throw new ConflictError(
-      "امکان بازیابی وجود ندارد؛ واحد سازمانی فعالی با همین کد ثبت شده است."
-    );
-  }
+      const conflict = await tx
+        .select({ id: orgUnits.id })
+        .from(orgUnits)
+        .where(
+          and(
+            eq(orgUnits.unitCode, deletedRow.unitCode),
+            isNull(orgUnits.deletedAt),
+            ne(orgUnits.id, id)
+          )
+        )
+        .limit(1);
+      if (conflict.length > 0) {
+        throw new ConflictError(
+          "امکان بازیابی وجود ندارد؛ واحد سازمانی فعالی با همین کد ثبت شده است."
+        );
+      }
 
-  const [restored] = await db
-    .update(orgUnits)
-    .set({
-      deletedAt: null,
-      deletedBy: null,
-      updatedAt: new Date(),
-      updatedBy: actor.id,
+      const [row] = await tx
+        .update(orgUnits)
+        .set({
+          deletedAt: null,
+          deletedBy: null,
+          updatedAt: new Date(),
+          updatedBy: actor.id,
+        })
+        .where(eq(orgUnits.id, id))
+        .returning();
+
+      return row;
     })
-    .where(eq(orgUnits.id, id))
-    .returning();
+    .catch((err) =>
+      rethrowUniqueConflict(
+        err,
+        "امکان بازیابی وجود ندارد؛ واحد سازمانی فعالی با همین کد ثبت شده است."
+      )
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -587,23 +610,44 @@ export async function upsertUnitStaffingNeed(
   const data = parseOrThrow(upsertStaffingNeedSchema, input);
 
   let resolvedRoleType = data.roleType;
+  let resolvedPositionId: string | null = data.positionId ?? null;
   let requiresDiscipline = data.roleType === "teacher";
+  let isSingletonPositionRole = resolvedRoleType === "principal";
 
-  if (data.positionId) {
+  if (resolvedPositionId) {
     const [pos] = await db
       .select()
       .from(positionCatalog)
-      .where(eq(positionCatalog.id, data.positionId))
+      .where(eq(positionCatalog.id, resolvedPositionId))
       .limit(1);
     if (!pos) {
       throw new NotFoundError("سمت انتخاب‌شده یافت نشد.");
     }
     resolvedRoleType = pos.roleType;
     requiresDiscipline = pos.requiresDiscipline;
+    isSingletonPositionRole = resolvedRoleType === "principal";
   }
 
   if (!resolvedRoleType) {
     throw new ValidationError("تعیین سمت یا نوع نقش الزامی است.");
+  }
+
+  const activeRolePositions = await db
+    .select()
+    .from(positionCatalog)
+    .where(
+      and(
+        eq(positionCatalog.roleType, resolvedRoleType),
+        eq(positionCatalog.isActive, true)
+      )
+    );
+
+  if (activeRolePositions.length === 1) {
+    isSingletonPositionRole = true;
+    if (!resolvedPositionId) {
+      resolvedPositionId = activeRolePositions[0].id;
+      requiresDiscipline = activeRolePositions[0].requiresDiscipline;
+    }
   }
 
   if (requiresDiscipline && !data.teachingDisciplineId) {
@@ -638,105 +682,123 @@ export async function upsertUnitStaffingNeed(
     if (!disc) throw new NotFoundError("رشته تدریس یافت نشد.");
   }
 
-  const positionMatch = data.positionId
-    ? eq(unitStaffingNeeds.positionId, data.positionId)
-    : isNull(unitStaffingNeeds.positionId);
-
   const disciplineMatch = finalDisciplineId
     ? eq(unitStaffingNeeds.teachingDisciplineId, finalDisciplineId)
     : isNull(unitStaffingNeeds.teachingDisciplineId);
 
-  const existingRows = await db
-    .select()
-    .from(unitStaffingNeeds)
-    .where(
-      and(
+  const { record, existingBefore } = await db
+    .transaction(async (tx) => {
+      const positionMatch = resolvedPositionId
+        ? eq(unitStaffingNeeds.positionId, resolvedPositionId)
+        : isNull(unitStaffingNeeds.positionId);
+
+      const baseConditions = [
         eq(unitStaffingNeeds.academicYearId, data.academicYearId),
         eq(unitStaffingNeeds.orgUnitId, data.orgUnitId),
         eq(unitStaffingNeeds.roleType, resolvedRoleType),
-        positionMatch,
         disciplineMatch,
-        isNull(unitStaffingNeeds.deletedAt)
-      )
-    )
-    .limit(1);
+        isNull(unitStaffingNeeds.deletedAt),
+      ];
 
-  const now = new Date();
-  const existing = existingRows[0];
+      let existingRows = await tx
+        .select()
+        .from(unitStaffingNeeds)
+        .where(and(...baseConditions, positionMatch))
+        .for("update")
+        .limit(1);
 
-  if (existing) {
-    const [updated] = await db
-      .update(unitStaffingNeeds)
-      .set({
-        positionId: data.positionId ?? existing.positionId,
-        requiredHours: data.requiredHours.toFixed(2),
-        requiredHeadcount:
-          data.requiredHeadcount !== undefined
-            ? data.requiredHeadcount
-            : existing.requiredHeadcount,
-        notes: data.notes !== undefined ? data.notes : existing.notes,
-        sourceMeta: markManualOverrides(existing.sourceMeta, [
-          "requiredHours",
-          "requiredHeadcount",
-          "notes",
-        ]),
-        updatedAt: now,
-        updatedBy: actor.id,
-      })
-      .where(eq(unitStaffingNeeds.id, existing.id))
-      .returning();
+      // Claim a matching legacy row created without positionId for singleton-position roles (e.g. principal).
+      if (
+        existingRows.length === 0 &&
+        resolvedPositionId &&
+        isSingletonPositionRole
+      ) {
+        existingRows = await tx
+          .select()
+          .from(unitStaffingNeeds)
+          .where(and(...baseConditions, isNull(unitStaffingNeeds.positionId)))
+          .for("update")
+          .limit(1);
+      }
 
-    await logAuditEvent({
-      actorId: actor.id,
-      action: "staffing_need.update",
-      module: "org_units",
-      entityId: updated.id,
-      metadata: {
-        orgUnitId: data.orgUnitId,
-        beforeHours: existing.requiredHours,
-        afterHours: updated.requiredHours,
-      },
-      ipAddress,
-    });
+      const now = new Date();
+      const existing = existingRows[0];
 
-    return updated;
-  }
+      if (existing) {
+        const [updated] = await tx
+          .update(unitStaffingNeeds)
+          .set({
+            positionId: resolvedPositionId ?? existing.positionId,
+            requiredHours: data.requiredHours.toFixed(2),
+            requiredHeadcount:
+              data.requiredHeadcount !== undefined
+                ? data.requiredHeadcount
+                : existing.requiredHeadcount,
+            notes: data.notes !== undefined ? data.notes : existing.notes,
+            sourceMeta: markManualOverrides(existing.sourceMeta, [
+              "requiredHours",
+              "requiredHeadcount",
+              "notes",
+            ]),
+            updatedAt: now,
+            updatedBy: actor.id,
+          })
+          .where(eq(unitStaffingNeeds.id, existing.id))
+          .returning();
 
-  const [created] = await db
-    .insert(unitStaffingNeeds)
-    .values({
-      academicYearId: data.academicYearId,
-      orgUnitId: data.orgUnitId,
-      roleType: resolvedRoleType,
-      positionId: data.positionId ?? null,
-      teachingDisciplineId: finalDisciplineId,
-      requiredHours: data.requiredHours.toFixed(2),
-      requiredHeadcount: data.requiredHeadcount ?? null,
-      notes: data.notes ?? null,
-      sourceMeta: markManualOverrides(null, [
-        "requiredHours",
-        "requiredHeadcount",
-        "notes",
-      ]),
-      createdBy: actor.id,
-      updatedBy: actor.id,
+        return { record: updated, existingBefore: existing };
+      }
+
+      const [created] = await tx
+        .insert(unitStaffingNeeds)
+        .values({
+          academicYearId: data.academicYearId,
+          orgUnitId: data.orgUnitId,
+          roleType: resolvedRoleType,
+          positionId: resolvedPositionId,
+          teachingDisciplineId: finalDisciplineId,
+          requiredHours: data.requiredHours.toFixed(2),
+          requiredHeadcount: data.requiredHeadcount ?? null,
+          notes: data.notes ?? null,
+          sourceMeta: markManualOverrides(null, [
+            "requiredHours",
+            "requiredHeadcount",
+            "notes",
+          ]),
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .returning();
+
+      return { record: created, existingBefore: null };
     })
-    .returning();
+    .catch((err) =>
+      rethrowUniqueConflict(
+        err,
+        "این نیاز نیروی انسانی قبلاً برای این واحد و سال تحصیلی ثبت شده است."
+      )
+    );
 
   await logAuditEvent({
     actorId: actor.id,
-    action: "staffing_need.create",
+    action: existingBefore ? "staffing_need.update" : "staffing_need.create",
     module: "org_units",
-    entityId: created.id,
-    metadata: {
-      orgUnitId: data.orgUnitId,
-      roleType: resolvedRoleType,
-      requiredHours: created.requiredHours,
-    },
+    entityId: record.id,
+    metadata: existingBefore
+      ? {
+          orgUnitId: data.orgUnitId,
+          beforeHours: existingBefore.requiredHours,
+          afterHours: record.requiredHours,
+        }
+      : {
+          orgUnitId: data.orgUnitId,
+          roleType: resolvedRoleType,
+          requiredHours: record.requiredHours,
+        },
     ipAddress,
   });
 
-  return created;
+  return record;
 }
 
 /** Soft-delete a unit staffing need record. */

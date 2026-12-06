@@ -3,6 +3,7 @@ import { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
+import { rethrowUniqueConflict } from "@/core/db/errors";
 import {
   academicYears,
   positionCatalog,
@@ -134,7 +135,10 @@ export async function createAcademicYear(
       startDate: data.startDate ?? null,
       endDate: data.endDate ?? null,
     })
-    .returning();
+    .returning()
+    .catch((err) =>
+      rethrowUniqueConflict(err, "این سال تحصیلی قبلاً ثبت شده است.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -165,7 +169,10 @@ export async function setCurrentAcademicYear(
       throw new NotFoundError("سال تحصیلی یافت نشد.");
     }
 
-    await tx.update(academicYears).set({ isCurrent: false });
+    await tx
+      .update(academicYears)
+      .set({ isCurrent: false })
+      .where(eq(academicYears.isCurrent, true));
     const [row] = await tx
       .update(academicYears)
       .set({ isCurrent: true })
@@ -231,7 +238,10 @@ export async function createTeachingDiscipline(
       aliases: uniqueAliases,
       isActive: true,
     })
-    .returning();
+    .returning()
+    .catch((err) =>
+      rethrowUniqueConflict(err, "رشته تدریس با این کد قبلاً ثبت شده است.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -357,7 +367,10 @@ export async function createPosition(
       requiresDiscipline: data.requiresDiscipline,
       isActive: true,
     })
-    .returning();
+    .returning()
+    .catch((err) =>
+      rethrowUniqueConflict(err, "سمتی با این کد قبلاً ثبت شده است.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,

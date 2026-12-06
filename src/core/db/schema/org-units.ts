@@ -81,8 +81,15 @@ export const orgUnits = pgTable(
     uniqueIndex("org_units_unit_code_active_uq")
       .on(table.unitCode)
       .where(sql`${table.deletedAt} IS NULL`),
-    index("org_units_unit_type_idx").on(table.unitType),
-    index("org_units_education_level_idx").on(table.educationLevel),
+    index("org_units_unit_type_active_idx")
+      .on(table.unitType)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("org_units_education_level_active_idx")
+      .on(table.educationLevel)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("org_units_name_active_idx")
+      .on(table.name)
+      .where(sql`${table.deletedAt} IS NULL`),
   ]
 );
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import { db } from "@/core/db";
@@ -127,20 +127,23 @@ export async function loginWithPassword(input: {
       checkAndConsumeRateLimit(idLimitKey, MAX_FAILED_PER_ID_IP, LOGIN_RATE_WINDOW_SEC),
       checkAndConsumeRateLimit(ipLimitKey, MAX_FAILED_PER_IP, LOGIN_RATE_WINDOW_SEC),
     ]);
-    const nextFailed = user.failedLoginAttempts + 1;
-    const lockUntil =
-      nextFailed >= MAX_FAILED_LOGINS
-        ? new Date(now.getTime() + ACCOUNT_LOCK_MS)
-        : null;
-
-    await db
+    const lockUntilDate = new Date(now.getTime() + ACCOUNT_LOCK_MS);
+    const [updatedLock] = await db
       .update(users)
       .set({
-        failedLoginAttempts: nextFailed,
-        lockedUntil: lockUntil,
+        failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
+        lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_LOGINS} THEN ${lockUntilDate.toISOString()}::timestamptz ELSE NULL END`,
         updatedAt: now,
       })
-      .where(eq(users.id, user.id));
+      .where(eq(users.id, user.id))
+      .returning({
+        failedLoginAttempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+      });
+
+    const nextFailed =
+      updatedLock?.failedLoginAttempts ?? user.failedLoginAttempts + 1;
+    const lockUntil = updatedLock?.lockedUntil ?? null;
 
     if (lockUntil) {
       await logAuditEvent({
@@ -186,12 +189,10 @@ export async function loginWithPassword(input: {
       .where(eq(users.id, user.id));
   }
 
-  const { token, sessionId } = await createSession(
-    user.id,
-    input.ip,
-    input.userAgent
-  );
-  const { roleKeys, permissions } = await loadUserAccess(user.id);
+  const [{ token, sessionId }, { roleKeys, permissions }] = await Promise.all([
+    createSession(user.id, input.ip, input.userAgent),
+    loadUserAccess(user.id),
+  ]);
 
   await logAuditEvent({
     actorId: user.id,
@@ -270,22 +271,24 @@ export async function requestPasswordResetOtp(input: {
   const code = generateNumericOtp();
   const codeHash = hashOtpCode(user.id, "password_reset", code);
 
-  await db
-    .update(otpCodes)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(otpCodes.userId, user.id),
-        eq(otpCodes.purpose, "password_reset"),
-        isNull(otpCodes.consumedAt)
-      )
-    );
+  await db.transaction(async (tx) => {
+    await tx
+      .update(otpCodes)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(otpCodes.userId, user.id),
+          eq(otpCodes.purpose, "password_reset"),
+          isNull(otpCodes.consumedAt)
+        )
+      );
 
-  await db.insert(otpCodes).values({
-    userId: user.id,
-    purpose: "password_reset",
-    codeHash,
-    expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+    await tx.insert(otpCodes).values({
+      userId: user.id,
+      purpose: "password_reset",
+      codeHash,
+      expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+    });
   });
 
   await getSmsProvider().sendOtp({
@@ -368,22 +371,29 @@ export async function confirmPasswordResetOtp(input: {
   }
 
   const now = new Date();
-  const otpRows = await db
-    .select()
-    .from(otpCodes)
+  // Atomically claim one attempt in PostgreSQL so parallel guesses cannot exceed OTP_MAX_ATTEMPTS.
+  const claimedOtpRows = await db
+    .update(otpCodes)
+    .set({
+      attempts: sql`${otpCodes.attempts} + 1`,
+    })
     .where(
       and(
         eq(otpCodes.userId, user.id),
         eq(otpCodes.purpose, "password_reset"),
         isNull(otpCodes.consumedAt),
-        gt(otpCodes.expiresAt, now)
+        gt(otpCodes.expiresAt, now),
+        lt(otpCodes.attempts, OTP_MAX_ATTEMPTS)
       )
     )
-    .orderBy(desc(otpCodes.createdAt))
-    .limit(1);
+    .returning();
 
-  const otpRecord = otpRows[0];
-  if (!otpRecord || otpRecord.attempts >= OTP_MAX_ATTEMPTS) {
+  // Order defensively in case legacy pre-transaction duplicates exist.
+  claimedOtpRows.sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+  );
+  const otpRecord = claimedOtpRows[0];
+  if (!otpRecord) {
     return {
       ok: false,
       code: "OTP_INVALID_OR_EXPIRED",
@@ -399,11 +409,6 @@ export async function confirmPasswordResetOtp(input: {
   );
 
   if (!isMatch) {
-    await db
-      .update(otpCodes)
-      .set({ attempts: otpRecord.attempts + 1 })
-      .where(eq(otpCodes.id, otpRecord.id));
-
     return {
       ok: false,
       code: "OTP_INVALID_OR_EXPIRED",
@@ -413,11 +418,22 @@ export async function confirmPasswordResetOtp(input: {
 
   const newHash = await hashPassword(input.newPassword);
 
-  await db.transaction(async (tx) => {
-    await tx
+  const completed = await db.transaction(async (tx) => {
+    const [consumed] = await tx
       .update(otpCodes)
       .set({ consumedAt: now })
-      .where(eq(otpCodes.id, otpRecord.id));
+      .where(
+        and(
+          eq(otpCodes.id, otpRecord.id),
+          isNull(otpCodes.consumedAt),
+          gt(otpCodes.expiresAt, now)
+        )
+      )
+      .returning({ id: otpCodes.id });
+
+    if (!consumed) {
+      return false;
+    }
 
     await tx
       .update(users)
@@ -434,7 +450,17 @@ export async function confirmPasswordResetOtp(input: {
       .update(sessions)
       .set({ revokedAt: now })
       .where(and(eq(sessions.userId, user.id), isNull(sessions.revokedAt)));
+
+    return true;
   });
+
+  if (!completed) {
+    return {
+      ok: false,
+      code: "OTP_INVALID_OR_EXPIRED",
+      message: "کد تایید نامعتبر یا منقضی شده است.",
+    };
+  }
 
   await logAuditEvent({
     actorId: user.id,

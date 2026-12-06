@@ -8,6 +8,7 @@ import {
 import { revokeAllUserSessions } from "@/core/auth/session";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
+import { rethrowUniqueConflict } from "@/core/db/errors";
 import { roles, userRoles, users } from "@/core/db/schema";
 import {
   normalizeDigits,
@@ -174,7 +175,8 @@ export async function createUserByAdmin(
       and(
         or(
           eq(users.username, data.username),
-          eq(users.nationalCode, ncCheck.normalized)
+          eq(users.nationalCode, ncCheck.normalized),
+          eq(users.mobile, mobileCheck.normalized)
         ),
         isNull(users.deletedAt)
       )
@@ -182,7 +184,9 @@ export async function createUserByAdmin(
     .limit(1);
 
   if (duplicate.length > 0) {
-    throw new ConflictError("کاربری با این نام کاربری یا کد ملی از قبل وجود دارد.");
+    throw new ConflictError(
+      "کاربری با این نام کاربری، کد ملی یا شماره همراه از قبل وجود دارد."
+    );
   }
 
   const targetRoles = await db
@@ -195,9 +199,8 @@ export async function createUserByAdmin(
 
   const passwordHash = await hashPassword(data.temporaryPassword);
 
-  let created;
-  try {
-    created = await db.transaction(async (tx) => {
+  const created = await db
+    .transaction(async (tx) => {
       const [u] = await tx
         .insert(users)
         .values({
@@ -232,18 +235,13 @@ export async function createUserByAdmin(
       }
 
       return u;
-    });
-  } catch (err) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code?: string }).code === "23505"
-    ) {
-      throw new ConflictError("کاربری با این نام کاربری یا کد ملی از قبل وجود دارد.");
-    }
-    throw err;
-  }
+    })
+    .catch((err) =>
+      rethrowUniqueConflict(
+        err,
+        "کاربری با این نام کاربری، کد ملی یا شماره همراه از قبل وجود دارد."
+      )
+    );
 
   await logAuditEvent({
     actorId: actor.id,
@@ -511,7 +509,10 @@ export async function saveRole(
       permissions: uniquePerms,
       isSystem: false,
     })
-    .returning();
+    .returning()
+    .catch((err) =>
+      rethrowUniqueConflict(err, "نقشی با این کلید قبلاً وجود دارد.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,

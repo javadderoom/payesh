@@ -46,6 +46,9 @@ export const users = pgTable(
     uniqueIndex("users_national_code_active_uq")
       .on(table.nationalCode)
       .where(sql`${table.deletedAt} IS NULL`),
+    uniqueIndex("users_mobile_active_uq")
+      .on(table.mobile)
+      .where(sql`${table.deletedAt} IS NULL`),
   ]
 );
 

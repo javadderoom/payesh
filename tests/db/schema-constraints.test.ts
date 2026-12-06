@@ -230,5 +230,29 @@ describe("database schema constraints, seeds, and ingestion contracts", () => {
         "\nردیف\n[اعمال فیلتر](https://hrm.medu.ir/#)[رشته](https://hrm.medu.ir/#)\n1\nابتدایی\nاول\n2\n2\n35\n35"
     );
     expect(fullPageParsed).toEqual(parsed);
+
+    // Inline school name containing the word "دوره" must not truncate name before the real دوره field
+    const trickyInline = parseHrmOrgUnitText(
+      "کد واحد28000999\nنام واحددبیرستان دوره اول شهید بهشتیدورهمتوسطه اولجنسیتپسرانه"
+    );
+    expect(trickyInline.name).toBe("دبیرستان دوره اول شهید بهشتی");
+    expect(trickyInline.educationLevel).toBe("متوسطه اول");
+
+    // Multi-line standalone labels must not split on label keywords appearing inside values
+    const trickyMultiline = parseHrmOrgUnitText(`استان
+اداره کل آموزش وپرورش استان مازندران
+منطقه
+چمستان
+کد واحد
+28000888
+نام واحد
+دبیرستان دوره اول شهید بهشتی
+دوره
+متوسطه اول
+تلفن
+01144662211`);
+    expect(trickyMultiline.name).toBe("دبیرستان دوره اول شهید بهشتی");
+    expect(trickyMultiline.educationLevel).toBe("متوسطه اول");
+    expect(trickyMultiline.phone).toBe("01144662211");
   });
 });

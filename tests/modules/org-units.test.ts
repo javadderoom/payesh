@@ -385,6 +385,31 @@ describe("org-units & staffing needs module", () => {
       currentYearId
     );
     expect(afterDel).toHaveLength(3);
+
+    // Calling upsertUnitStaffingNeed with roleType="principal" (without positionId)
+    // and then with explicit principalPositionId must resolve to the same single row
+    const principalByRole = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "principal",
+        requiredHours: 36,
+      },
+      "127.0.0.1"
+    );
+    const principalByPos = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        positionId: principalPositionId,
+        requiredHours: 40,
+      },
+      "127.0.0.1"
+    );
+    expect(principalByPos.id).toBe(principalByRole.id);
+    expect(principalByPos.requiredHours).toBe("40.00");
   });
 
   it("enforces org_units:view and org_units:edit RBAC permissions", async () => {
