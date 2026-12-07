@@ -29,6 +29,13 @@
       "when": 1796577757039,
       "tag": "0003_faithful_white_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796641645875,
+      "tag": "0004_early_black_knight",
+      "breakpoints": true
     }
   ]
 }

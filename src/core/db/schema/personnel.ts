@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   index,
+  integer,
   jsonb,
   numeric,
   pgTable,
@@ -41,11 +42,33 @@ export const personnel = pgTable(
     employmentStatus: varchar("employment_status", { length: 64 })
       .notNull()
       .default("شاغل"),
+    currentStatus: varchar("current_status", { length: 64 }),
+    employmentState: varchar("employment_state", { length: 64 }),
+    payrollStatus: varchar("payroll_status", { length: 64 }),
     mobile: varchar("mobile", { length: 11 }),
+    phone: varchar("phone", { length: 32 }),
+    birthDate: timestamp("birth_date", { withTimezone: true }),
+    serviceYears: integer("service_years"),
+    serviceMonths: integer("service_months"),
+    serviceDays: integer("service_days"),
     degree: varchar("degree", { length: 64 }),
     studyField: varchar("study_field", { length: 160 }),
+    occupationalCategory: varchar("occupational_category", { length: 64 }),
+    primaryJobFamily: varchar("primary_job_family", { length: 120 }),
+    currentJobFamily: varchar("current_job_family", { length: 120 }),
+    teachingJobFamily: varchar("teaching_job_family", { length: 120 }),
+    primaryPostTitle: varchar("primary_post_title", { length: 160 }),
+    educationalPostTitle: varchar("educational_post_title", { length: 160 }),
     primaryPositionId: uuid("primary_position_id").references(
       () => positionCatalog.id,
+      { onDelete: "set null" }
+    ),
+    primaryDisciplineId: uuid("primary_discipline_id").references(
+      () => teachingDisciplines.id,
+      { onDelete: "set null" }
+    ),
+    currentDisciplineId: uuid("current_discipline_id").references(
+      () => teachingDisciplines.id,
       { onDelete: "set null" }
     ),
     defaultObligatedHours: numeric("default_obligated_hours", {
@@ -86,7 +109,18 @@ export const personnel = pgTable(
       .where(
         sql`${table.deletedAt} IS NULL AND ${table.personnelCode} IS NOT NULL`
       ),
-    index("personnel_name_idx").on(table.lastName, table.firstName),
+    index("personnel_name_active_idx")
+      .on(table.lastName, table.firstName)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("personnel_primary_discipline_active_idx")
+      .on(table.primaryDisciplineId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("personnel_current_discipline_active_idx")
+      .on(table.currentDisciplineId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("personnel_employment_state_active_idx")
+      .on(table.employmentState)
+      .where(sql`${table.deletedAt} IS NULL`),
     index("personnel_qualified_roles_gin").using("gin", table.qualifiedRoles),
   ]
 );
@@ -208,11 +242,14 @@ export const assignments = pgTable(
     }),
   },
   (table) => [
-    index("assignments_year_unit_idx").on(table.academicYearId, table.orgUnitId),
-    index("assignments_year_personnel_idx").on(
-      table.academicYearId,
-      table.personnelId
-    ),
-    index("assignments_discipline_idx").on(table.teachingDisciplineId),
+    index("assignments_year_unit_active_idx")
+      .on(table.academicYearId, table.orgUnitId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("assignments_year_personnel_active_idx")
+      .on(table.academicYearId, table.personnelId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("assignments_discipline_active_idx")
+      .on(table.teachingDisciplineId)
+      .where(sql`${table.deletedAt} IS NULL`),
   ]
 );

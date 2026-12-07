@@ -20,10 +20,12 @@ export function formatJalaliDate(date: Date | string | null): string {
   return `${jy}/${pad2(jm)}/${pad2(jd)}`;
 }
 
-/** Parse a Jalali date string (YYYY/MM/DD or YYYY-MM-DD) into a UTC midnight Date. */
+/** Parse a Jalali date string (YYYY/MM/DD, YYYY-MM-DD, or YYYYMMDD) into a UTC midnight Date. */
 export function parseJalaliDate(input: string): Date {
   const normalized = normalizeDigits(input).trim();
-  const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(normalized);
+  const match =
+    /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(normalized) ??
+    /^(\d{4})(\d{2})(\d{2})$/.exec(normalized);
   if (!match) {
     throw new Error(`Invalid Jalali date format: "${input}"`);
   }

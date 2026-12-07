@@ -13,6 +13,9 @@ describe("jalali date utilities", () => {
   it("parses Jalali date strings with Persian digits to UTC Date", () => {
     const parsed = parseJalaliDate("۱۴۰۵/۰۱/۰۱");
     expect(parsed.toISOString()).toBe("2026-03-21T00:00:00.000Z");
+
+    const compact = parseJalaliDate("13850505");
+    expect(compact.toISOString()).toBe("2006-07-27T00:00:00.000Z");
   });
 
   it("throws on invalid Jalali dates", () => {
