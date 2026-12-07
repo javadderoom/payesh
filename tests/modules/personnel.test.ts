@@ -387,6 +387,40 @@ describe("personnel, yearly obligated profiles & dual-role assignments", () => {
       personnelId: person.id,
     });
     expect(activeAssigns.items).toHaveLength(1);
+
+    // Switching role from teacher -> principal without teachingDisciplineId clears discipline cleanly,
+    // while explicit teachingDisciplineId on principal still rejects with ValidationError
+    const switchableTeacher = await createAssignment(
+      hrActor,
+      {
+        academicYearId: currentYearId,
+        personnelId: person.id,
+        orgUnitId: testSchoolId,
+        roleType: "teacher",
+        teachingDisciplineId: arabicDisciplineId,
+        obligatedHours: 6,
+      },
+      "127.0.0.1"
+    );
+    await expect(
+      updateAssignment(
+        hrActor,
+        switchableTeacher.id,
+        { roleType: "principal", teachingDisciplineId: arabicDisciplineId },
+        "127.0.0.1"
+      )
+    ).rejects.toThrow(ValidationError);
+
+    const switchedToPrincipal = await updateAssignment(
+      hrActor,
+      switchableTeacher.id,
+      { roleType: "principal", obligatedHours: 10 },
+      "127.0.0.1"
+    );
+    expect(switchedToPrincipal.roleType).toBe("principal");
+    expect(switchedToPrincipal.teachingDisciplineId).toBeNull();
+
+    await softDeleteAssignment(hrActor, switchableTeacher.id, "127.0.0.1");
   });
 
   it("soft-deletes and restores personnel while enforcing RBAC", async () => {
@@ -426,6 +460,24 @@ describe("personnel, yearly obligated profiles & dual-role assignments", () => {
       "127.0.0.1"
     );
     createdPersonnelIds.push(tempPerson.id);
+
+    // Personnel with active assignment cannot be soft-deleted until assignment is removed/ended
+    const blockingAssign = await createAssignment(
+      hrActor,
+      {
+        academicYearId: currentYearId,
+        personnelId: tempPerson.id,
+        orgUnitId: testSchoolId,
+        roleType: "principal",
+        obligatedHours: 12,
+      },
+      "127.0.0.1"
+    );
+    await expect(
+      softDeletePersonnel(hrActor, tempPerson.id, "127.0.0.1")
+    ).rejects.toThrow(ConflictError);
+
+    await softDeleteAssignment(hrActor, blockingAssign.id, "127.0.0.1");
 
     await softDeletePersonnel(hrActor, tempPerson.id, "127.0.0.1");
     const afterDelete = await listPersonnel(partnerActor, {

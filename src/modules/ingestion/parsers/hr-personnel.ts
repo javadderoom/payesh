@@ -30,6 +30,7 @@ export interface ParsedHrPersonnelRecord {
   studyField: string | null;
   occupationalCategory: string | null;
   primaryJobFamily: string | null;
+  currentJobFamily: string | null;
   teachingJobFamily: string | null;
   primaryPostTitle: string | null;
   educationalPostTitle: string | null;
@@ -223,6 +224,62 @@ function inferStaffCategory(
   return "school_staff";
 }
 
+function buildColumnMap(headerRow: string[]) {
+  const colIndex = new Map<string, number>();
+  headerRow.forEach((h, idx) => {
+    const normalized = normalizePersianText(h);
+    if (normalized) colIndex.set(normalized, idx);
+  });
+
+  const findCol = (...names: string[]): number => {
+    for (const name of names) {
+      const idx = colIndex.get(normalizePersianText(name));
+      if (idx !== undefined) return idx;
+    }
+    return -1;
+  };
+
+  return {
+    firstName: findCol("نام"),
+    lastName: findCol("نام خانوادگی", "نام خانوادگي"),
+    fatherName: findCol("نام پدر"),
+    gender: findCol("جنسیت", "جنسيت"),
+    personnelCode: findCol("شماره پرسنلی", "شماره پرسنلي", "کد پرسنلی"),
+    nationalCode: findCol("کد ملی", "کد ملي"),
+    employeeNumber: findCol("شماره مستخدم"),
+    birthDate: findCol("تاریخ تولد", "تاريخ تولد"),
+    veteranType: findCol("ایثارگری", "ايثارگري"),
+    veteranRelation: findCol("نسبت با ایثارگر", "نسبت با ايثارگر"),
+    veteranPercent: findCol("درصد ایثارگری", "درصد ايثارگري"),
+    combatMonths: findCol("مدت رزمندگی", "مدت رزمندگي"),
+    captivityMonths: findCol("مدت اسارت"),
+    primaryJobFamily: findCol("رشته شغلی اصلی", "رشته شغلي اصلي"),
+    occupationalCategory: findCol("رسته"),
+    teachingJobFamily: findCol("رشته شغلی آموزشی", "رشته شغلي آموزشي"),
+    primaryPostTitle: findCol("پست اصلی", "پست اصلي"),
+    educationalPostTitle: findCol("پست آموزشی", "پست آموزشي"),
+    degree: findCol("مدرک تحصیلی", "مدرک تحصيلي"),
+    studyField: findCol("رشته تحصیلی", "رشته تحصيلي"),
+    orgUnitName: findCol("واحد سازمانی", "واحد سازماني"),
+    district: findCol("منطقه"),
+    serviceYears: findCol("سابقه سال بازنشستگی", "سابقه سال بازنشستگي"),
+    serviceMonths: findCol("سابقه ماه بازنشستگی", "سابقه ماه بازنشستگي"),
+    serviceDays: findCol("سابقه روز بازنشستگی", "سابقه روز بازنشستگي"),
+    currentStatus: findCol("وضعیت جاری", "وضعيت جاري"),
+    employmentStatus: findCol("وضعیت اشتغال", "وضعيت اشتغال"),
+    employmentState: findCol("حالت اشتغال"),
+    payrollStatus: findCol("وضعیت حقوق بگیری", "وضعيت حقوق بگيري"),
+    teachingDiscipline: findCol("رشته تدریس", "رشته تدريس"),
+    employmentType: findCol("کد نوع استخدام"),
+    phone: findCol("شماره تلفن"),
+    mobile: findCol("شماره موبایل"),
+  };
+}
+
+function cellAt(row: string[], idx: number): string | undefined {
+  return idx >= 0 ? row[idx] : undefined;
+}
+
 /** Parse and cleanse a CSV export from the Ministry Personnel system. */
 export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
   const rows = splitCsvLines(rawCsv);
@@ -230,46 +287,33 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
     return { records: [], rejectedRows: [] };
   }
 
-  const headers = rows[0].map((h) => normalizePersianText(h));
-  const colIndex = new Map<string, number>();
-  headers.forEach((h, idx) => {
-    if (h) colIndex.set(h, idx);
-  });
-
-  const getCell = (row: string[], ...names: string[]): string | undefined => {
-    for (const name of names) {
-      const idx = colIndex.get(normalizePersianText(name));
-      if (idx !== undefined) return row[idx];
-    }
-    return undefined;
-  };
-
+  const cols = buildColumnMap(rows[0]);
   const records: ParsedHrPersonnelRecord[] = [];
   const rejectedRows: RejectedHrPersonnelRow[] = [];
+  const seenNationalCodes = new Set<string>();
+  const seenPersonnelCodes = new Set<string>();
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     const rowNumber = r + 1;
 
-    const firstName = normalizePersianText(getCell(row, "نام") ?? "");
-    const lastName = normalizePersianText(
-      getCell(row, "نام خانوادگی", "نام خانوادگي") ?? ""
-    );
+    const firstName = normalizePersianText(cellAt(row, cols.firstName) ?? "");
+    const lastName = normalizePersianText(cellAt(row, cols.lastName) ?? "");
     const fullName = `${firstName} ${lastName}`.trim();
-    const personnelCode = stripDecimalZero(
-      getCell(row, "شماره پرسنلی", "شماره پرسنلي", "کد پرسنلی")
-    );
+    const personnelCode = stripDecimalZero(cellAt(row, cols.personnelCode));
     const employmentStatus =
-      cleanOptionalText(getCell(row, "وضعیت اشتغال", "وضعيت اشتغال")) ?? "شاغل";
+      cleanOptionalText(cellAt(row, cols.employmentStatus)) ?? "شاغل";
 
-    const rawNcDigits = stripDecimalZero(
-      getCell(row, "کد ملی", "کد ملي")
-    ).replace(/\D/g, "");
-    const paddedNc =
-      rawNcDigits && rawNcDigits !== "0"
+    const rawNcDigits = stripDecimalZero(cellAt(row, cols.nationalCode)).replace(
+      /\D/g,
+      ""
+    );
+    // Only 8-10 digit national codes may lose 1-2 leading zeros in Excel; shorter stubs are invalid.
+    const candidateNc =
+      rawNcDigits.length >= 8 && rawNcDigits.length <= 10
         ? rawNcDigits.padStart(10, "0")
         : rawNcDigits;
-    const ncValidation = validateIranianNationalCode(paddedNc);
+    const ncValidation = validateIranianNationalCode(candidateNc);
 
     if (!firstName || !lastName || !personnelCode || !ncValidation.valid) {
       const reasons: string[] = [];
@@ -288,18 +332,36 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
       continue;
     }
 
+    if (
+      seenNationalCodes.has(ncValidation.normalized) ||
+      seenPersonnelCodes.has(personnelCode)
+    ) {
+      rejectedRows.push({
+        rowNumber,
+        personnelCode,
+        fullName,
+        rawNationalCode: rawNcDigits || null,
+        employmentStatus,
+        reason: "کد ملی یا شماره پرسنلی در همین فایل تکراری است",
+      });
+      continue;
+    }
+    seenNationalCodes.add(ncValidation.normalized);
+    seenPersonnelCodes.add(personnelCode);
+
     const warnings: string[] = [];
-    if (rawNcDigits.length < 10 && rawNcDigits.length > 0) {
+    if (rawNcDigits.length < 10 && rawNcDigits.length >= 8) {
       warnings.push("صفرهای ابتدایی کد ملی بازیابی شد");
     }
 
-    const rawGender = stripDecimalZero(getCell(row, "جنسیت", "جنسيت"));
+    const rawGender = stripDecimalZero(cellAt(row, cols.gender));
     const gender: "مرد" | "زن" | null =
       rawGender === "1" ? "مرد" : rawGender === "2" ? "زن" : null;
 
-    const rawBirth = stripDecimalZero(
-      getCell(row, "تاریخ تولد", "تاريخ تولد")
-    ).replace(/\D/g, "");
+    const rawBirth = stripDecimalZero(cellAt(row, cols.birthDate)).replace(
+      /\D/g,
+      ""
+    );
     let birthDate: Date | null = null;
     if (/^\d{8}$/.test(rawBirth)) {
       try {
@@ -310,39 +372,33 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
     }
 
     const { phone, mobile } = resolveContacts(
-      getCell(row, "شماره تلفن"),
-      getCell(row, "شماره موبایل"),
+      cellAt(row, cols.phone),
+      cellAt(row, cols.mobile),
       warnings
     );
 
-    const occupationalCategory = cleanOptionalText(getCell(row, "رسته"));
+    const occupationalCategory = cleanOptionalText(
+      cellAt(row, cols.occupationalCategory)
+    );
     const primaryJobFamily = cleanOptionalText(
-      getCell(row, "رشته شغلی اصلی", "رشته شغلي اصلي")
+      cellAt(row, cols.primaryJobFamily)
     );
     const teachingJobFamily = cleanOptionalText(
-      getCell(row, "رشته شغلی آموزشی", "رشته شغلي آموزشي")
+      cellAt(row, cols.teachingJobFamily)
     );
     const primaryPostTitle = cleanOptionalText(
-      getCell(row, "پست اصلی", "پست اصلي")
+      cellAt(row, cols.primaryPostTitle)
     );
     const educationalPostTitle = cleanOptionalText(
-      getCell(row, "پست آموزشی", "پست آموزشي")
+      cellAt(row, cols.educationalPostTitle)
     );
-    const currentStatus = cleanOptionalText(
-      getCell(row, "وضعیت جاری", "وضعيت جاري")
-    );
-    const employmentState = cleanOptionalText(
-      getCell(row, "حالت اشتغال")
-    );
-    const payrollStatus = cleanOptionalText(
-      getCell(row, "وضعیت حقوق بگیری", "وضعيت حقوق بگيري")
-    );
+    const currentStatus = cleanOptionalText(cellAt(row, cols.currentStatus));
+    const employmentState = cleanOptionalText(cellAt(row, cols.employmentState));
+    const payrollStatus = cleanOptionalText(cellAt(row, cols.payrollStatus));
     const rawTeachingDiscipline = cleanOptionalText(
-      getCell(row, "رشته تدریس", "رشته تدريس")
+      cellAt(row, cols.teachingDiscipline)
     );
-    const rawOrgUnitName = cleanOptionalText(
-      getCell(row, "واحد سازمانی", "واحد سازماني")
-    );
+    const rawOrgUnitName = cleanOptionalText(cellAt(row, cols.orgUnitName));
 
     if (employmentState?.startsWith("9")) {
       warnings.push("انتقال موقت به سایر واحدها");
@@ -351,26 +407,20 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
       warnings.push("دانشجو متعهد خدمت");
     }
 
-    const employeeNumberRaw = stripDecimalZero(getCell(row, "شماره مستخدم"));
+    const employeeNumberRaw = stripDecimalZero(cellAt(row, cols.employeeNumber));
     const employeeNumber =
       employeeNumberRaw && !/^(0|1+)$/.test(employeeNumberRaw)
         ? employeeNumberRaw
         : null;
 
-    const veteranType = cleanOptionalText(
-      getCell(row, "ایثارگری", "ايثارگري")
-    );
+    const veteranType = cleanOptionalText(cellAt(row, cols.veteranType));
     const veteranRelation = cleanOptionalText(
-      getCell(row, "نسبت با ایثارگر", "نسبت با ايثارگر")
+      cellAt(row, cols.veteranRelation)
     );
-    const veteranPercent = parseOptionalInt(
-      getCell(row, "درصد ایثارگری", "درصد ايثارگري")
-    );
-    const combatMonths = parseOptionalInt(
-      getCell(row, "مدت رزمندگی", "مدت رزمندگي")
-    );
-    const captivityMonths = parseOptionalInt(getCell(row, "مدت اسارت"));
-    const district = cleanOptionalText(getCell(row, "منطقه"));
+    const veteranPercent = parseOptionalInt(cellAt(row, cols.veteranPercent));
+    const combatMonths = parseOptionalInt(cellAt(row, cols.combatMonths));
+    const captivityMonths = parseOptionalInt(cellAt(row, cols.captivityMonths));
+    const district = cleanOptionalText(cellAt(row, cols.district));
 
     const extraData: Record<string, unknown> = {
       ...(employeeNumber ? { employeeNumber } : {}),
@@ -390,16 +440,14 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
       personnelCode,
       firstName,
       lastName,
-      fatherName: cleanOptionalText(getCell(row, "نام پدر")),
+      fatherName: cleanOptionalText(cellAt(row, cols.fatherName)),
       gender,
       staffCategory: inferStaffCategory(
         primaryPostTitle,
         teachingJobFamily,
         rawOrgUnitName
       ),
-      employmentType: cleanOptionalText(
-        getCell(row, "کد نوع استخدام", "کد نوع استخدام ")
-      ),
+      employmentType: cleanOptionalText(cellAt(row, cols.employmentType)),
       employmentStatus,
       currentStatus,
       employmentState,
@@ -407,23 +455,14 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
       mobile,
       phone,
       birthDate,
-      serviceYears: parseOptionalInt(
-        getCell(row, "سابقه سال بازنشستگی", "سابقه سال بازنشستگي")
-      ),
-      serviceMonths: parseOptionalInt(
-        getCell(row, "سابقه ماه بازنشستگی", "سابقه ماه بازنشستگي")
-      ),
-      serviceDays: parseOptionalInt(
-        getCell(row, "سابقه روز بازنشستگی", "سابقه روز بازنشستگي")
-      ),
-      degree: cleanOptionalText(
-        getCell(row, "مدرک تحصیلی", "مدرک تحصيلي")
-      ),
-      studyField: cleanOptionalText(
-        getCell(row, "رشته تحصیلی", "رشته تحصيلي")
-      ),
+      serviceYears: parseOptionalInt(cellAt(row, cols.serviceYears)),
+      serviceMonths: parseOptionalInt(cellAt(row, cols.serviceMonths)),
+      serviceDays: parseOptionalInt(cellAt(row, cols.serviceDays)),
+      degree: cleanOptionalText(cellAt(row, cols.degree)),
+      studyField: cleanOptionalText(cellAt(row, cols.studyField)),
       occupationalCategory,
       primaryJobFamily,
+      currentJobFamily: primaryJobFamily,
       teachingJobFamily,
       primaryPostTitle,
       educationalPostTitle,

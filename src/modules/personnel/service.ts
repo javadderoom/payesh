@@ -251,6 +251,7 @@ async function resolveAssignmentRoleSpec(
     roleType?: RoleType;
     positionId?: string | null;
     teachingDisciplineId?: string | null;
+    allowClearInheritedDiscipline?: boolean;
   }
 ): Promise<{
   roleType: RoleType;
@@ -294,13 +295,17 @@ async function resolveAssignmentRoleSpec(
     }
   }
 
-  const disciplineId = input.teachingDisciplineId ?? null;
+  let disciplineId = input.teachingDisciplineId ?? null;
   if (requiresDiscipline || resolvedRoleType === "teacher") {
     if (!disciplineId) {
       throw new ValidationError("برای ابلاغ تدریس، انتخاب رشته تدریس الزامی است.");
     }
   } else if (resolvedRoleType !== "other" && disciplineId !== null) {
-    throw new ValidationError("برای سمت‌های غیرتدریسی نباید رشته تدریس ثبت شود.");
+    if (input.allowClearInheritedDiscipline) {
+      disciplineId = null;
+    } else {
+      throw new ValidationError("برای سمت‌های غیرتدریسی نباید رشته تدریس ثبت شود.");
+    }
   }
 
   if (disciplineId) {
@@ -460,15 +465,23 @@ export async function getPersonnelDetail(
 ) {
   requirePermission(actor, "personnel:view");
 
-  const [person] = await db
-    .select()
+  const [detailRow] = await db
+    .select({
+      person: personnel,
+      primaryPositionTitle: positionCatalog.title,
+    })
     .from(personnel)
+    .leftJoin(
+      positionCatalog,
+      eq(personnel.primaryPositionId, positionCatalog.id)
+    )
     .where(and(eq(personnel.id, id), isNull(personnel.deletedAt)))
     .limit(1);
 
-  if (!person) {
+  if (!detailRow) {
     throw new NotFoundError("پرونده پرسنلی یافت نشد.");
   }
+  const person = detailRow.person;
 
   const userIds = Array.from(
     new Set([person.createdBy, person.updatedBy].filter((v): v is string => Boolean(v)))
@@ -483,7 +496,6 @@ export async function getPersonnelDetail(
 
   const [
     actorRows,
-    positionRows,
     disciplineRows,
     qualifiedDisciplinesRows,
     yearlyProfileRows,
@@ -494,13 +506,6 @@ export async function getPersonnelDetail(
           .select({ id: users.id, fullName: users.fullName })
           .from(users)
           .where(inArray(users.id, userIds))
-      : Promise.resolve([]),
-    person.primaryPositionId
-      ? db
-          .select({ id: positionCatalog.id, title: positionCatalog.title })
-          .from(positionCatalog)
-          .where(eq(positionCatalog.id, person.primaryPositionId))
-          .limit(1)
       : Promise.resolve([]),
     discIds.length > 0
       ? db
@@ -596,7 +601,7 @@ export async function getPersonnelDetail(
     ...person,
     createdByName: person.createdBy ? (actorNames.get(person.createdBy) ?? null) : null,
     updatedByName: person.updatedBy ? (actorNames.get(person.updatedBy) ?? null) : null,
-    primaryPositionTitle: positionRows[0]?.title ?? null,
+    primaryPositionTitle: detailRow.primaryPositionTitle ?? null,
     primaryDisciplineName: person.primaryDisciplineId
       ? (discNames.get(person.primaryDisciplineId) ?? null)
       : null,
@@ -622,12 +627,11 @@ export async function createPersonnel(
   const normalizedMobile = normalizeAndValidateMobile(data.mobile);
 
   const editedFields = Object.entries(data)
-    .filter(
-      ([key, val]) =>
-        val !== undefined &&
-        key !== "qualifiedDisciplineIds" &&
-        key !== "extraData"
-    )
+    .filter(([key, val]) => {
+      if (val === undefined || key === "extraData") return false;
+      if (Array.isArray(val) && val.length === 0) return false;
+      return true;
+    })
     .map(([key]) => key);
 
   const created = await db
@@ -957,6 +961,23 @@ export async function softDeletePersonnel(
       .limit(1);
     if (!row) {
       throw new NotFoundError("پرونده پرسنلی یافت نشد.");
+    }
+
+    const activeAssigns = await tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(
+        and(
+          eq(assignments.personnelId, id),
+          eq(assignments.status, "active"),
+          isNull(assignments.deletedAt)
+        )
+      )
+      .limit(1);
+    if (activeAssigns.length > 0) {
+      throw new ConflictError(
+        "امکان بایگانی پرسنل دارای ابلاغ فعال وجود ندارد؛ ابتدا ابلاغ‌ها را پایان دهید یا حذف کنید."
+      );
     }
 
     const now = new Date();
@@ -1372,6 +1393,10 @@ export async function updateAssignment(
       endDate: nextEnd,
     });
 
+    const roleOrPositionChanged =
+      (data.roleType !== undefined && data.roleType !== current.roleType) ||
+      (data.positionId !== undefined && data.positionId !== current.positionId);
+
     const nextPositionId =
       data.positionId !== undefined
         ? data.positionId
@@ -1386,6 +1411,8 @@ export async function updateAssignment(
         data.teachingDisciplineId !== undefined
           ? data.teachingDisciplineId
           : current.teachingDisciplineId,
+      allowClearInheritedDiscipline:
+        data.teachingDisciplineId === undefined && roleOrPositionChanged,
     });
 
     const [saved] = await tx

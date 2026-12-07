@@ -54,5 +54,16 @@ describe("HR personnel CSV parser", () => {
     const dummyMob = parsed.records.find((r) => r.personnelCode === "20041205")!;
     expect(dummyMob.mobile).toBeNull();
     expect(dummyMob.warnings).toContain("شماره تماس ساختگی است");
+    expect(dummyMob.currentJobFamily).toBe(dummyMob.primaryJobFamily);
+
+    // Rejects short numeric stub ("19.0" -> must NOT become "0000000019") & intra-file duplicates
+    const withShortStubAndDup = parseHrPersonnelCsv(
+      SAMPLE_HR_CSV +
+        `\nتست ,کدکوتاه ,علی ,1.0,20099991.0,19.0,0.0,13700101.0,  , ,0.0,0.0,0.0,دبيري,آموزشی وفرهنگی , ,دبیر ,نامشخص ,ليسانس ,رياضي , ,چمستان ,1.0,0.0,0.0,حاضردرمحل کار ,شاغل ,1 عادي ,حقوق بگير ,رياضي ,پيماني , ,0.0\nرقيه ,آريا ,اکبر ,2.0,20982435.0,6259927894.0,0.0,13620622.0,  , ,0.0,0.0,0.0,آموزگاري,آموزشی وفرهنگی , ,آموزگار ,نامشخص ,ليسانس ,جغرافيا , ,چمستان ,4.0,1.0,0.0,حاضردرمحل کار ,شاغل ,1 عادي ,حقوق بگير ,پايه چهارم ,پيماني , ,0.0`
+    );
+    expect(withShortStubAndDup.records).toHaveLength(5);
+    expect(withShortStubAndDup.rejectedRows).toHaveLength(4);
+    expect(withShortStubAndDup.rejectedRows[2]?.personnelCode).toBe("20099991");
+    expect(withShortStubAndDup.rejectedRows[3]?.reason).toContain("تکراری");
   });
 });
