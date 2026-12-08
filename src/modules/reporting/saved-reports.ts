@@ -199,6 +199,9 @@ export async function deleteSavedReport(
   ipAddress?: string
 ) {
   requirePermission(actor, "reports:view");
+  if (!z.string().uuid().safeParse(id).success) {
+    throw new ValidationError("شناسه گزارش ذخیره‌شده نامعتبر است.");
+  }
 
   const existing = await db.transaction(async (tx) => {
     const [row] = await tx

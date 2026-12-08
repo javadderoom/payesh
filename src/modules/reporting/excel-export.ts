@@ -44,7 +44,7 @@ export async function exportReportToExcelBuffer(
       pageSize: EXCEL_EXPORT_MAX_ROWS,
     },
     ipAddress,
-    { maxPageSize: EXCEL_EXPORT_MAX_ROWS, skipAudit: true }
+    { maxPageSize: EXCEL_EXPORT_MAX_ROWS, skipAudit: true, skipCount: true }
   );
 
   const workbook = new Workbook();
@@ -56,29 +56,37 @@ export async function exportReportToExcelBuffer(
     views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
   });
 
-  worksheet.columns = result.columns.map((col) => {
-    const maxDataLen = result.rows.reduce((max, row) => {
-      const str = String(neutralizeExcelCell(row[col.key]) ?? "");
-      return Math.max(max, str.length);
-    }, col.label.length);
+  const maxLengths = new Map<string, number>();
+  for (const col of result.columns) {
+    maxLengths.set(col.key, col.label.length);
+  }
 
-    return {
-      header: String(neutralizeExcelCell(col.label)),
-      key: col.key,
-      width: Math.min(48, Math.max(14, maxDataLen + 4)),
-    };
+  // Neutralize cell payloads once while tracking column widths.
+  const safeRows: Array<Record<string, unknown>> = result.rows.map((row) => {
+    const safeRow: Record<string, unknown> = {};
+    for (const col of result.columns) {
+      const safeVal = neutralizeExcelCell(row[col.key]);
+      safeRow[col.key] = safeVal;
+      const len = String(safeVal ?? "").length;
+      if (len > (maxLengths.get(col.key) ?? 0)) {
+        maxLengths.set(col.key, len);
+      }
+    }
+    return safeRow;
   });
+
+  worksheet.columns = result.columns.map((col) => ({
+    header: String(neutralizeExcelCell(col.label)),
+    key: col.key,
+    width: Math.min(48, Math.max(14, (maxLengths.get(col.key) ?? col.label.length) + 4)),
+  }));
 
   const headerRow = worksheet.getRow(1);
   headerRow.font = { bold: true };
   headerRow.alignment = { horizontal: "right", vertical: "middle" };
   headerRow.height = 24;
 
-  for (const row of result.rows) {
-    const safeRow: Record<string, unknown> = {};
-    for (const col of result.columns) {
-      safeRow[col.key] = neutralizeExcelCell(row[col.key]);
-    }
+  for (const safeRow of safeRows) {
     const added = worksheet.addRow(safeRow);
     added.alignment = { horizontal: "right", vertical: "middle" };
   }

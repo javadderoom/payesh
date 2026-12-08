@@ -364,11 +364,45 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
     );
 
     expect(res.rows).toHaveLength(2);
+    expect(res.total).toBe(2);
     const schoolBRow = res.rows.find((r) => r.org_unit_id === schoolBId || r.obligated_hours === 6);
     expect(schoolBRow).toBeDefined();
     expect(schoolBRow?.obligated_hours).toBe(6);
     expect(schoolBRow?.non_obligated_hours).toBe(6);
     expect(schoolBRow?.total_hours).toBe(12);
+
+    // Single-query COUNT(*) OVER() accuracy on limited page and out-of-range fallback
+    const pageOne = await executeReport(
+      partnerActor,
+      {
+        dataset: "assignments",
+        filters: [
+          { field: "academic_year_id", operator: "eq", value: currentYearId },
+          { field: "teaching_discipline_id", operator: "eq", value: arabicId },
+        ],
+        page: 1,
+        pageSize: 1,
+      },
+      "127.0.0.1"
+    );
+    expect(pageOne.rows).toHaveLength(1);
+    expect(pageOne.total).toBe(2);
+
+    const outOfRange = await executeReport(
+      partnerActor,
+      {
+        dataset: "assignments",
+        filters: [
+          { field: "academic_year_id", operator: "eq", value: currentYearId },
+          { field: "teaching_discipline_id", operator: "eq", value: arabicId },
+        ],
+        page: 99,
+        pageSize: 1,
+      },
+      "127.0.0.1"
+    );
+    expect(outOfRange.rows).toHaveLength(0);
+    expect(outOfRange.total).toBe(2);
   });
 
   it("computes two-way school_staffing_balance including unmet deficits, undeclared surpluses, and dual-role splits", async () => {
@@ -445,6 +479,7 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
       "127.0.0.1"
     );
     const teacherGroup = grouped.rows.find((r) => r.role_type === "teacher");
+    expect(grouped.total).toBe(2);
     expect(teacherGroup?.sum_req).toBe(48);
     expect(teacherGroup?.sum_assigned).toBe(24);
   });
@@ -547,6 +582,10 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
 
     const visibleToPartner = await listSavedReports(partnerActor);
     expect(visibleToPartner.some((t) => t.id === template.id)).toBe(true);
+
+    await expect(
+      deleteSavedReport(execActor, "not-a-valid-uuid", "127.0.0.1")
+    ).rejects.toThrow(ValidationError);
 
     await deleteSavedReport(execActor, template.id, "127.0.0.1");
     const afterDelete = await listSavedReports(partnerActor);

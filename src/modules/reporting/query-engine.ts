@@ -472,7 +472,7 @@ export async function executeReport(
   actor: SessionUser | null | undefined,
   rawSpec: ReportQuerySpec,
   ipAddress?: string,
-  options?: { maxPageSize?: number; skipAudit?: boolean }
+  options?: { maxPageSize?: number; skipAudit?: boolean; skipCount?: boolean }
 ): Promise<ReportResult> {
   requirePermission(actor, "reports:view");
 
@@ -510,9 +510,14 @@ export async function executeReport(
       ? sql`ORDER BY ${sql.join(built.orderExpressions, sql`, `)}`
       : sql``;
 
+  const includeTotalCount = !options?.skipCount;
+  const selectWithOptionalTotal = includeTotalCount
+    ? sql`${sql.join(built.selectExpressions, sql`, `)}, COUNT(*) OVER()::int AS __total_count`
+    : sql.join(built.selectExpressions, sql`, `);
+
   const dataQuery = sql`
     WITH ds AS (${built.datasetDef.baseQuery})
-    SELECT ${sql.join(built.selectExpressions, sql`, `)}
+    SELECT ${selectWithOptionalTotal}
     FROM ds
     ${whereClause}
     ${groupByClause}
@@ -522,23 +527,30 @@ export async function executeReport(
     OFFSET ${offset}
   `;
 
-  const countQuery = sql`
-    WITH ds AS (${built.datasetDef.baseQuery}),
-    cnt_src AS (
-      SELECT 1
-      FROM ds
-      ${whereClause}
-      ${groupByClause}
-      ${havingClause}
-    )
-    SELECT COUNT(*)::int AS total FROM cnt_src
-  `;
+  const rawResult = await db.execute<Record<string, unknown>>(dataQuery);
 
-  const [rawResult, countResult] = await Promise.all([
-    db.execute<Record<string, unknown>>(dataQuery),
-    db.execute<{ total: number }>(countQuery),
-  ]);
-  const total = Number(countResult.rows[0]?.total ?? 0);
+  let total = rawResult.rows.length;
+  if (includeTotalCount) {
+    if (rawResult.rows.length > 0) {
+      total = Number(rawResult.rows[0]?.__total_count ?? 0);
+    } else if (offset > 0) {
+      const countQuery = sql`
+        WITH ds AS (${built.datasetDef.baseQuery}),
+        cnt_src AS (
+          SELECT 1
+          FROM ds
+          ${whereClause}
+          ${groupByClause}
+          ${havingClause}
+        )
+        SELECT COUNT(*)::int AS total FROM cnt_src
+      `;
+      const countResult = await db.execute<{ total: number }>(countQuery);
+      total = Number(countResult.rows[0]?.total ?? 0);
+    } else {
+      total = 0;
+    }
+  }
 
   const outputKeys = built.outputColumns.map((c) => c.key);
   const rows: Array<Record<string, unknown>> = rawResult.rows.map((rawRow) => {
