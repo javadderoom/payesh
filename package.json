@@ -11,6 +11,7 @@
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
   },
   "dependencies": {
+    "@cj-tech-master/excelts": "^10.2.0",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "glisse": "^1.0.2",
