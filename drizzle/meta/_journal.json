@@ -50,6 +50,13 @@
       "when": 1796831888531,
       "tag": "0006_organic_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796832139866,
+      "tag": "0007_sparkling_warbird",
+      "breakpoints": true
     }
   ]
 }

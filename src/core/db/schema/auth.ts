@@ -102,7 +102,11 @@ export const sessions = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("sessions_user_id_idx").on(table.userId)]
+  (table) => [
+    index("sessions_user_id_idx").on(table.userId),
+    index("sessions_idle_expires_at_idx").on(table.idleExpiresAt),
+    index("sessions_absolute_expires_at_idx").on(table.absoluteExpiresAt),
+  ]
 );
 
 export const otpCodes = pgTable(
@@ -121,16 +125,23 @@ export const otpCodes = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("otp_codes_user_purpose_idx").on(table.userId, table.purpose)]
+  (table) => [
+    index("otp_codes_user_purpose_idx").on(table.userId, table.purpose),
+    index("otp_codes_expires_at_idx").on(table.expiresAt),
+  ]
 );
 
-export const rateLimitBuckets = pgTable("rate_limit_buckets", {
-  key: varchar("key", { length: 160 }).primaryKey(),
-  count: integer("count").notNull().default(0),
-  windowExpiresAt: timestamp("window_expires_at", {
-    withTimezone: true,
-  }).notNull(),
-});
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    key: varchar("key", { length: 160 }).primaryKey(),
+    count: integer("count").notNull().default(0),
+    windowExpiresAt: timestamp("window_expires_at", {
+      withTimezone: true,
+    }).notNull(),
+  },
+  (table) => [index("rate_limit_buckets_window_idx").on(table.windowExpiresAt)]
+);
 
 export const auditLogs = pgTable(
   "audit_logs",
