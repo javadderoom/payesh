@@ -1,8 +1,7 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
-import { logAuditEvent } from "@/core/audit/audit-service";
+import { withAudit } from "@/core/audit/with-audit";
 import type { SessionUser } from "@/core/auth/types";
-import { db } from "@/core/db";
 import { rethrowUniqueConflict } from "@/core/db/errors";
 import {
   academicYears,
@@ -22,8 +21,8 @@ export async function upsertPersonnelYearlyProfile(
   requirePermission(actor, "personnel:edit");
   const data = parseOrThrow(upsertYearlyProfileSchema, input);
 
-  const { record, existingBefore } = await db
-    .transaction(async (tx) => {
+  const { record } = await withAudit(
+    async (tx) => {
       const [year] = await tx
         .select({ id: academicYears.id })
         .from(academicYears)
@@ -85,29 +84,28 @@ export async function upsertPersonnelYearlyProfile(
         .returning();
 
       return { record: created, existingBefore: null };
-    })
-    .catch((err) =>
-      rethrowUniqueConflict(
-        err,
-        "پروفایل موظفی سالانه برای این پرسنل و سال تحصیلی قبلاً ثبت شده است."
-      )
-    );
-
-  await logAuditEvent({
-    actorId: actor.id,
-    action: existingBefore
-      ? "personnel_yearly_profile.update"
-      : "personnel_yearly_profile.create",
-    module: "personnel",
-    entityId: record.id,
-    metadata: {
-      academicYearId: data.academicYearId,
-      personnelId: data.personnelId,
-      beforeHours: existingBefore?.obligatedHoursTarget ?? null,
-      afterHours: record.obligatedHoursTarget,
     },
-    ipAddress,
-  });
+    ({ record, existingBefore }) => ({
+      actorId: actor.id,
+      action: existingBefore
+        ? "personnel_yearly_profile.update"
+        : "personnel_yearly_profile.create",
+      module: "personnel",
+      entityId: record.id,
+      metadata: {
+        academicYearId: data.academicYearId,
+        personnelId: data.personnelId,
+        beforeHours: existingBefore?.obligatedHoursTarget ?? null,
+        afterHours: record.obligatedHoursTarget,
+      },
+      ipAddress,
+    })
+  ).catch((err) =>
+    rethrowUniqueConflict(
+      err,
+      "پروفایل موظفی سالانه برای این پرسنل و سال تحصیلی قبلاً ثبت شده است."
+    )
+  );
 
   return record;
 }

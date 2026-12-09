@@ -15,8 +15,9 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
+import { withAudit } from "@/core/audit/with-audit";
 import type { SessionUser } from "@/core/auth/types";
-import { db } from "@/core/db";
+import { db, type DbTransaction } from "@/core/db";
 import { rethrowUniqueConflict } from "@/core/db/errors";
 import { pickColumns } from "@/core/db/projection";
 import {
@@ -139,7 +140,7 @@ function normalizeAndValidateMobile(
 }
 
 async function validatePersonnelReferences(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: DbTransaction,
   refs: {
     primaryPositionId?: string | null;
     primaryDisciplineId?: string | null;
@@ -467,8 +468,8 @@ export async function createPersonnel(
     })
     .map(([key]) => key);
 
-  const created = await db
-    .transaction(async (tx) => {
+  const created = await withAudit(
+    async (tx) => {
       const dupConditions = [eq(personnel.nationalCode, normalizedNc)];
       if (data.personnelCode) {
         dupConditions.push(eq(personnel.personnelCode, data.personnelCode));
@@ -553,25 +554,24 @@ export async function createPersonnel(
       }
 
       return row;
-    })
-    .catch((err) =>
-      rethrowUniqueConflict(
-        err,
-        "پرسنلی با این کد ملی یا شماره پرسنلی از قبل وجود دارد."
-      )
-    );
-
-  await logAuditEvent({
-    actorId: actor.id,
-    action: "personnel.create",
-    module: "personnel",
-    entityId: created.id,
-    metadata: {
-      nationalCode: created.nationalCode,
-      fullName: `${created.firstName} ${created.lastName}`,
     },
-    ipAddress,
-  });
+    (row) => ({
+      actorId: actor.id,
+      action: "personnel.create",
+      module: "personnel",
+      entityId: row.id,
+      metadata: {
+        nationalCode: row.nationalCode,
+        fullName: `${row.firstName} ${row.lastName}`,
+      },
+      ipAddress,
+    })
+  ).catch((err) =>
+    rethrowUniqueConflict(
+      err,
+      "پرسنلی با این کد ملی یا شماره پرسنلی از قبل وجود دارد."
+    )
+  );
 
   return created;
 }
@@ -596,8 +596,8 @@ export async function updatePersonnel(
     .filter(([key, val]) => val !== undefined && key !== "extraData")
     .map(([key]) => key);
 
-  const { existing, updated } = await db
-    .transaction(async (tx) => {
+  const { existing, updated } = await withAudit(
+    async (tx) => {
       const [current] = await tx
         .select()
         .from(personnel)
@@ -745,34 +745,33 @@ export async function updatePersonnel(
       }
 
       return { existing: current, updated: saved };
-    })
-    .catch((err) =>
-      rethrowUniqueConflict(
-        err,
-        "پرسنل دیگری با این کد ملی یا شماره پرسنلی فعال است."
-      )
-    );
-
-  await logAuditEvent({
-    actorId: actor.id,
-    action: "personnel.update",
-    module: "personnel",
-    entityId: updated.id,
-    metadata: {
-      changedFields,
-      before: {
-        currentDisciplineId: existing.currentDisciplineId,
-        currentJobFamily: existing.currentJobFamily,
-        employmentStatus: existing.employmentStatus,
-      },
-      after: {
-        currentDisciplineId: updated.currentDisciplineId,
-        currentJobFamily: updated.currentJobFamily,
-        employmentStatus: updated.employmentStatus,
-      },
     },
-    ipAddress,
-  });
+    (result) => ({
+      actorId: actor.id,
+      action: "personnel.update",
+      module: "personnel",
+      entityId: result.updated.id,
+      metadata: {
+        changedFields,
+        before: {
+          currentDisciplineId: result.existing.currentDisciplineId,
+          currentJobFamily: result.existing.currentJobFamily,
+          employmentStatus: result.existing.employmentStatus,
+        },
+        after: {
+          currentDisciplineId: result.updated.currentDisciplineId,
+          currentJobFamily: result.updated.currentJobFamily,
+          employmentStatus: result.updated.employmentStatus,
+        },
+      },
+      ipAddress,
+    })
+  ).catch((err) =>
+    rethrowUniqueConflict(
+      err,
+      "پرسنل دیگری با این کد ملی یا شماره پرسنلی فعال است."
+    )
+  );
 
   return updated;
 }
@@ -785,7 +784,7 @@ export async function softDeletePersonnel(
 ) {
   requirePermission(actor, "personnel:edit");
 
-  const existing = await db.transaction(async (tx) => {
+  await withAudit(async (tx) => {
     const [row] = await tx
       .select()
       .from(personnel)
@@ -825,19 +824,17 @@ export async function softDeletePersonnel(
       .where(eq(personnel.id, id));
 
     return row;
-  });
-
-  await logAuditEvent({
+  }, (row) => ({
     actorId: actor.id,
     action: "personnel.delete",
     module: "personnel",
-    entityId: id,
+    entityId: row.id,
     metadata: {
-      nationalCode: existing.nationalCode,
-      fullName: `${existing.firstName} ${existing.lastName}`,
+      nationalCode: row.nationalCode,
+      fullName: `${row.firstName} ${row.lastName}`,
     },
     ipAddress,
-  });
+  }));
 }
 
 /** Restore a soft-deleted personnel profile if no active nationalCode/personnelCode conflict exists. */
@@ -848,8 +845,8 @@ export async function restorePersonnel(
 ) {
   requirePermission(actor, "personnel:edit");
 
-  const restored = await db
-    .transaction(async (tx) => {
+  const restored = await withAudit(
+    async (tx) => {
       const [deletedRow] = await tx
         .select()
         .from(personnel)
@@ -894,25 +891,24 @@ export async function restorePersonnel(
         .returning();
 
       return row;
-    })
-    .catch((err) =>
-      rethrowUniqueConflict(
-        err,
-        "امکان بازیابی وجود ندارد؛ پرسنل فعالی با همین کد ملی یا شماره پرسنلی ثبت شده است."
-      )
-    );
-
-  await logAuditEvent({
-    actorId: actor.id,
-    action: "personnel.restore",
-    module: "personnel",
-    entityId: restored.id,
-    metadata: {
-      nationalCode: restored.nationalCode,
-      fullName: `${restored.firstName} ${restored.lastName}`,
     },
-    ipAddress,
-  });
+    (row) => ({
+      actorId: actor.id,
+      action: "personnel.restore",
+      module: "personnel",
+      entityId: row.id,
+      metadata: {
+        nationalCode: row.nationalCode,
+        fullName: `${row.firstName} ${row.lastName}`,
+      },
+      ipAddress,
+    })
+  ).catch((err) =>
+    rethrowUniqueConflict(
+      err,
+      "امکان بازیابی وجود ندارد؛ پرسنل فعالی با همین کد ملی یا شماره پرسنلی ثبت شده است."
+    )
+  );
 
   return restored;
 }

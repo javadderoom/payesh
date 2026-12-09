@@ -8,6 +8,7 @@ import {
 } from "@/core/auth/session";
 import type { SessionUser } from "@/core/auth/types";
 import { logAuditEvent, queryAuditLogs } from "@/core/audit/audit-service";
+import { withAudit } from "@/core/audit/with-audit";
 import { db, pool } from "@/core/db";
 import {
   academicYears,
@@ -200,6 +201,58 @@ describe("RBAC, append-only audit log, catalogs, and admin service", () => {
     });
     expect(logs.items.some((l) => l.action === "report.execute")).toBe(true);
     expect(logs.items.some((l) => l.action === "report.export")).toBe(true);
+  });
+
+  it("commits the mutation and its audit row in one transaction", async () => {
+    const roleKey = `with_audit_${Date.now()}`;
+    const action = `test.with_audit.${Date.now()}`;
+    createdRoleKeys.push(roleKey);
+
+    const created = await withAudit(
+      async (tx) => {
+        const [row] = await tx
+          .insert(roles)
+          .values({ key: roleKey, title: "نقش تست ممیزی", permissions: [] })
+          .returning();
+        return row;
+      },
+      (row) => ({
+        actorId: realAdminId,
+        action,
+        module: "test",
+        entityId: row.id,
+      })
+    );
+
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, action));
+    expect(logs).toHaveLength(1);
+    expect(logs[0].entityId).toBe(created.id);
+
+    // A failing audit callback must roll the mutation back.
+    const failingKey = `with_audit_fail_${Date.now()}`;
+    await expect(
+      withAudit(
+        async (tx) => {
+          await tx.insert(roles).values({
+            key: failingKey,
+            title: "نقش ناموفق",
+            permissions: [],
+          });
+        },
+        () => {
+          throw new ConflictError("audit failure");
+        }
+      )
+    ).rejects.toThrow(ConflictError);
+
+    const leftover = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.key, failingKey));
+    expect(leftover).toHaveLength(0);
   });
 
   it("records login_success and login_failed events in audit_logs", async () => {

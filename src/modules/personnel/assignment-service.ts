@@ -1,8 +1,8 @@
 import { and, count, desc, eq, isNull, type SQL } from "drizzle-orm";
 import type { z } from "zod";
-import { logAuditEvent } from "@/core/audit/audit-service";
+import { withAudit } from "@/core/audit/with-audit";
 import type { SessionUser } from "@/core/auth/types";
-import { db } from "@/core/db";
+import { db, type DbTransaction } from "@/core/db";
 import { pickColumns } from "@/core/db/projection";
 import {
   academicYears,
@@ -70,7 +70,7 @@ export interface ListAssignmentsFilters {
 }
 
 async function resolveAssignmentRoleSpec(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: DbTransaction,
   input: {
     roleType?: RoleType;
     positionId?: string | null;
@@ -257,7 +257,7 @@ export async function createAssignment(
     .filter(([key, val]) => val !== undefined && key !== "extraData")
     .map(([key]) => key);
 
-  const created = await db.transaction(async (tx) => {
+  const created = await withAudit(async (tx) => {
     const [year] = await tx
       .select({ id: academicYears.id })
       .from(academicYears)
@@ -309,23 +309,21 @@ export async function createAssignment(
       .returning();
 
     return row;
-  });
-
-  await logAuditEvent({
+  }, (row) => ({
     actorId: actor.id,
     action: "assignment.create",
     module: "personnel",
-    entityId: created.id,
+    entityId: row.id,
     metadata: {
-      academicYearId: created.academicYearId,
-      personnelId: created.personnelId,
-      orgUnitId: created.orgUnitId,
-      roleType: created.roleType,
-      obligatedHours: created.obligatedHours,
-      nonObligatedHours: created.nonObligatedHours,
+      academicYearId: row.academicYearId,
+      personnelId: row.personnelId,
+      orgUnitId: row.orgUnitId,
+      roleType: row.roleType,
+      obligatedHours: row.obligatedHours,
+      nonObligatedHours: row.nonObligatedHours,
     },
     ipAddress,
-  });
+  }));
 
   return created;
 }
@@ -344,7 +342,7 @@ export async function updateAssignment(
     .filter(([key, val]) => val !== undefined && key !== "extraData")
     .map(([key]) => key);
 
-  const { existing, updated } = await db.transaction(async (tx) => {
+  const { updated } = await withAudit(async (tx) => {
     const [current] = await tx
       .select()
       .from(assignments)
@@ -430,9 +428,7 @@ export async function updateAssignment(
       .returning();
 
     return { existing: current, updated: saved };
-  });
-
-  await logAuditEvent({
+  }, ({ existing, updated }) => ({
     actorId: actor.id,
     action: "assignment.update",
     module: "personnel",
@@ -451,7 +447,7 @@ export async function updateAssignment(
       },
     },
     ipAddress,
-  });
+  }));
 
   return updated;
 }
@@ -464,7 +460,7 @@ export async function softDeleteAssignment(
 ) {
   requirePermission(actor, "personnel:edit");
 
-  const existing = await db.transaction(async (tx) => {
+  await withAudit(async (tx) => {
     const [row] = await tx
       .select()
       .from(assignments)
@@ -487,18 +483,16 @@ export async function softDeleteAssignment(
       .where(eq(assignments.id, id));
 
     return row;
-  });
-
-  await logAuditEvent({
+  }, (row) => ({
     actorId: actor.id,
     action: "assignment.delete",
     module: "personnel",
-    entityId: id,
+    entityId: row.id,
     metadata: {
-      personnelId: existing.personnelId,
-      orgUnitId: existing.orgUnitId,
-      roleType: existing.roleType,
+      personnelId: row.personnelId,
+      orgUnitId: row.orgUnitId,
+      roleType: row.roleType,
     },
     ipAddress,
-  });
+  }));
 }

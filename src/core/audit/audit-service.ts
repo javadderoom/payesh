@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import type { SessionUser } from "@/core/auth/types";
-import { db } from "@/core/db";
+import { db, type DbTransaction } from "@/core/db";
 import { auditLogs, users } from "@/core/db/schema";
 import { requirePermission } from "@/core/rbac/permissions";
 
@@ -36,16 +36,24 @@ export interface AuditLogRow {
   createdAt: Date;
 }
 
-/** Append an immutable audit event to audit_logs (never throws into caller flow on logging? No, strict DB insert). */
-export async function logAuditEvent(input: AuditEventInput): Promise<void> {
-  await db.insert(auditLogs).values({
+/** Append an immutable audit event to audit_logs; pass a transaction to make it atomic with the change. */
+export async function logAuditEvent(
+  input: AuditEventInput,
+  executor?: DbTransaction
+): Promise<void> {
+  const values = {
     actorId: input.actorId ?? null,
     action: input.action.slice(0, 64),
     module: input.module.slice(0, 64),
     entityId: input.entityId ? input.entityId.slice(0, 64) : null,
     metadata: input.metadata ?? null,
     ipAddress: input.ipAddress ? input.ipAddress.slice(0, 64) : null,
-  });
+  };
+  if (executor) {
+    await executor.insert(auditLogs).values(values);
+  } else {
+    await db.insert(auditLogs).values(values);
+  }
 }
 
 /** Query audit logs with pagination; requires admin:view_audit_logs. */
