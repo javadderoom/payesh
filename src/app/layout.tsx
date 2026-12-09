@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Agentation } from "agentation";
+import { DevAgentation } from "./dev-agentation";
 import "./globals.css";
 
 // Nonce-based CSP requires per-request rendering so Next can stamp the nonce
@@ -21,7 +21,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl">
       <body className="min-h-screen antialiased selection:bg-sky-100 selection:text-sky-900">
         {children}
-        {process.env.NODE_ENV === "development" && <Agentation />}
+        {process.env.NODE_ENV === "development" && <DevAgentation />}
       </body>
     </html>
   );
