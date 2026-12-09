@@ -17,8 +17,10 @@ import { checkAndConsumeRateLimit } from "@/core/auth/rate-limit";
 import {
   cleanupExpiredAuthArtifacts,
   createSession,
+  getSessionCookieOptions,
   revokeAllUserSessions,
   revokeSession,
+  SESSION_ABSOLUTE_MS,
   SESSION_COOKIE_NAME,
   validateAndTouchSession,
 } from "@/core/auth/session";
@@ -154,6 +156,37 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
     const s3 = await createSession(user.id, "127.0.0.1", "vitest");
     await revokeAllUserSessions(user.id);
     expect(await validateAndTouchSession(s3.token)).toBeNull();
+  });
+
+  it("issues the session cookie for the absolute cap and slides the DB idle window on activity", async () => {
+    const options = getSessionCookieOptions();
+    expect(options.maxAge).toBe(SESSION_ABSOLUTE_MS / 1000);
+    expect(options.httpOnly).toBe(true);
+    expect(options.sameSite).toBe("lax");
+    expect(options.path).toBe("/");
+
+    const user = await createTestUser();
+    const { token, sessionId } = await createSession(
+      user.id,
+      "127.0.0.1",
+      "vitest"
+    );
+
+    // Activity below the idle cap must extend the DB window, not just validate.
+    const nearIdleExpiry = new Date(Date.now() + 60 * 60 * 1000);
+    await db
+      .update(sessions)
+      .set({ idleExpiresAt: nearIdleExpiry })
+      .where(eq(sessions.id, sessionId));
+
+    expect(await validateAndTouchSession(token)).not.toBeNull();
+    const [touched] = await db
+      .select({ idleExpiresAt: sessions.idleExpiresAt })
+      .from(sessions)
+      .where(eq(sessions.id, sessionId));
+    expect(touched.idleExpiresAt.getTime()).toBeGreaterThan(
+      nearIdleExpiry.getTime()
+    );
   });
 
   it("prevents user enumeration, rejects inactive/deleted users, and locks after 5 bad attempts", async () => {

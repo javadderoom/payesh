@@ -20,7 +20,14 @@ function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function getSessionCookieOptions(maxAgeSeconds = SESSION_IDLE_MS / 1000) {
+/**
+ * Cookie lifetime matches the absolute session cap; the 2h sliding idle
+ * window is enforced server-side by `sessions.idle_expires_at`. A shorter
+ * cookie would log active users out even while the DB session is valid.
+ */
+export function getSessionCookieOptions(
+  maxAgeSeconds = SESSION_ABSOLUTE_MS / 1000
+) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
