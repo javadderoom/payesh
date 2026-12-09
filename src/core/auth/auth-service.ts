@@ -128,11 +128,12 @@ export async function loginWithPassword(input: {
       checkAndConsumeRateLimit(ipLimitKey, MAX_FAILED_PER_IP, LOGIN_RATE_WINDOW_SEC),
     ]);
     const lockUntilDate = new Date(now.getTime() + ACCOUNT_LOCK_MS);
+    const nextFailedAttempts = sql`CASE WHEN ${users.lockedUntil} IS NOT NULL AND ${users.lockedUntil} <= ${now} THEN 1 ELSE ${users.failedLoginAttempts} + 1 END`;
     const [updatedLock] = await db
       .update(users)
       .set({
-        failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
-        lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_LOGINS} THEN ${lockUntilDate.toISOString()}::timestamptz ELSE NULL END`,
+        failedLoginAttempts: nextFailedAttempts,
+        lockedUntil: sql`CASE WHEN (${nextFailedAttempts}) >= ${MAX_FAILED_LOGINS} THEN ${lockUntilDate.toISOString()}::timestamptz ELSE NULL END`,
         updatedAt: now,
       })
       .where(eq(users.id, user.id))

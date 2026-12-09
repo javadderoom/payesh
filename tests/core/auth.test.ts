@@ -232,6 +232,31 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       expect(lockedRes.code).toBe("ACCOUNT_LOCKED");
     }
 
+    // Lock expiry gives a clean slate: one new failure must not re-lock.
+    await db
+      .update(users)
+      .set({ lockedUntil: new Date(Date.now() - 1000) })
+      .where(eq(users.id, user.id));
+    const afterExpiryRes = await loginWithPassword({
+      identifier: user.username,
+      password: "WrongPass!2026",
+      ip: "10.0.1.1",
+      userAgent: "vitest",
+    });
+    expect(afterExpiryRes.ok).toBe(false);
+    if (!afterExpiryRes.ok) {
+      expect(afterExpiryRes.code).toBe("INVALID_CREDENTIALS");
+    }
+    const [afterExpiry] = await db
+      .select({
+        failedLoginAttempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+      })
+      .from(users)
+      .where(eq(users.id, user.id));
+    expect(afterExpiry.failedLoginAttempts).toBe(1);
+    expect(afterExpiry.lockedUntil).toBeNull();
+
     // Inactive user rejected
     const inactive = await createTestUser({
       password: "ValidUser!2026",
