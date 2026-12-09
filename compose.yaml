@@ -18,6 +18,7 @@ services:
       start_period: 10s
 
   web:
+    profiles: ["web"]
     build:
       context: .
       dockerfile: Dockerfile
