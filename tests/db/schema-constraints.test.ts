@@ -4,7 +4,7 @@ try {
   // Ignore if already provided by environment
 }
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/core/db";
 import {
@@ -255,6 +255,12 @@ describe("database schema constraints, seeds, and ingestion contracts", () => {
     expect(trickyMultiline.name).toBe("دبیرستان دوره اول شهید بهشتی");
     expect(trickyMultiline.educationLevel).toBe("متوسطه اول");
     expect(trickyMultiline.phone).toBe("01144662211");
+  });
+
+  it("runs against the dedicated test database", async () => {
+    const result = await db.execute(sql`select current_database() as name`);
+    const name = (result.rows[0] as { name?: string } | undefined)?.name;
+    expect(name).toMatch(/_test$/);
   });
 
   it("enforces append-only audit logs at the database level", async () => {

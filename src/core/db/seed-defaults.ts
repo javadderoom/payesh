@@ -1,3 +1,4 @@
+import { eq, sql } from "drizzle-orm";
 import { db } from "./index";
 import { academicYears, positionCatalog, roles } from "./schema";
 
@@ -160,12 +161,32 @@ export async function seedDefaultRolesAndCatalogs(): Promise<void> {
       .onConflictDoNothing({ target: positionCatalog.code });
   }
 
-  await db
-    .insert(academicYears)
-    .values({
-      code: "1405-1406",
-      title: "سال تحصیلی ۱۴۰۵-۱۴۰۶",
-      isCurrent: true,
-    })
-    .onConflictDoNothing({ target: academicYears.code });
+  // Serialize seeding across concurrent test files/instances: a second
+  // "current" academic year violates the partial unique index.
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('payesh:seed:academic_year'))`
+    );
+    const [currentYear] = await tx
+      .select({ id: academicYears.id, code: academicYears.code })
+      .from(academicYears)
+      .where(eq(academicYears.isCurrent, true))
+      .limit(1);
+    const shouldBeCurrent = !currentYear || currentYear.code === "1405-1406";
+
+    await tx
+      .insert(academicYears)
+      .values({
+        code: "1405-1406",
+        title: "سال تحصیلی ۱۴۰۵-۱۴۰۶",
+        isCurrent: shouldBeCurrent,
+      })
+      .onConflictDoUpdate({
+        target: academicYears.code,
+        set: {
+          title: "سال تحصیلی ۱۴۰۵-۱۴۰۶",
+          isCurrent: shouldBeCurrent,
+        },
+      });
+  });
 }
