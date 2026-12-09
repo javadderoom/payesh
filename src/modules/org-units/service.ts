@@ -19,6 +19,7 @@ import { rethrowUniqueConflict } from "@/core/db/errors";
 import { pickColumns } from "@/core/db/projection";
 import {
   academicYears,
+  assignments,
   orgUnits,
   positionCatalog,
   teachingDisciplines,
@@ -462,25 +463,67 @@ export async function softDeleteOrgUnit(
 ) {
   requirePermission(actor, "org_units:edit");
 
-  const [existing] = await db
-    .select()
-    .from(orgUnits)
-    .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
-    .limit(1);
-  if (!existing) {
-    throw new NotFoundError("واحد سازمانی یافت نشد.");
-  }
+  const existing = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(orgUnits)
+      .where(and(eq(orgUnits.id, id), isNull(orgUnits.deletedAt)))
+      .for("update")
+      .limit(1);
+    if (!row) {
+      throw new NotFoundError("واحد سازمانی یافت نشد.");
+    }
 
-  const now = new Date();
-  await db
-    .update(orgUnits)
-    .set({
-      deletedAt: now,
-      deletedBy: actor.id,
-      updatedAt: now,
-      updatedBy: actor.id,
-    })
-    .where(eq(orgUnits.id, id));
+    // Archiving must not silently hide active hours from balance reports.
+    const [activeAssignmentCount] = await tx
+      .select({ value: count() })
+      .from(assignments)
+      .where(
+        and(
+          eq(assignments.orgUnitId, id),
+          eq(assignments.status, "active"),
+          isNull(assignments.deletedAt)
+        )
+      );
+
+    const [currentYear] = await tx
+      .select({ id: academicYears.id })
+      .from(academicYears)
+      .where(eq(academicYears.isCurrent, true))
+      .limit(1);
+
+    const [currentYearNeedCount] = currentYear
+      ? await tx
+          .select({ value: count() })
+          .from(unitStaffingNeeds)
+          .where(
+            and(
+              eq(unitStaffingNeeds.orgUnitId, id),
+              eq(unitStaffingNeeds.academicYearId, currentYear.id),
+              isNull(unitStaffingNeeds.deletedAt)
+            )
+          )
+      : [{ value: 0 }];
+
+    if (activeAssignmentCount.value > 0 || currentYearNeedCount.value > 0) {
+      throw new ConflictError(
+        `امکان بایگانی واحد سازمانی وجود ندارد؛ ${activeAssignmentCount.value} ابلاغ فعال و ${currentYearNeedCount.value} نیاز ساعتی سال تحصیلی جاری دارد. ابتدا آن‌ها را پایان دهید یا حذف کنید.`
+      );
+    }
+
+    const now = new Date();
+    await tx
+      .update(orgUnits)
+      .set({
+        deletedAt: now,
+        deletedBy: actor.id,
+        updatedAt: now,
+        updatedBy: actor.id,
+      })
+      .where(eq(orgUnits.id, id));
+
+    return row;
+  });
 
   await logAuditEvent({
     actorId: actor.id,

@@ -5,8 +5,10 @@ import type { SessionUser } from "@/core/auth/types";
 import { db, pool } from "@/core/db";
 import {
   academicYears,
+  assignments,
   auditLogs,
   orgUnits,
+  personnel,
   positionCatalog,
   teachingDisciplines,
   unitStaffingNeeds,
@@ -34,6 +36,7 @@ describe("org-units & staffing needs module", () => {
   const createdOrgUnitIds: string[] = [];
   const createdDisciplineIds: string[] = [];
   const createdUserIds: string[] = [];
+  const createdPersonnelIds: string[] = [];
 
   let eduActor: SessionUser;
   let viewerActor: SessionUser;
@@ -120,11 +123,19 @@ describe("org-units & staffing needs module", () => {
   afterAll(async () => {
     if (createdOrgUnitIds.length > 0) {
       await db
+        .delete(assignments)
+        .where(inArray(assignments.orgUnitId, createdOrgUnitIds));
+      await db
         .delete(unitStaffingNeeds)
         .where(inArray(unitStaffingNeeds.orgUnitId, createdOrgUnitIds));
       await db
         .delete(orgUnits)
         .where(inArray(orgUnits.id, createdOrgUnitIds));
+    }
+    if (createdPersonnelIds.length > 0) {
+      await db
+        .delete(personnel)
+        .where(inArray(personnel.id, createdPersonnelIds));
     }
     if (createdDisciplineIds.length > 0) {
       await db
@@ -264,6 +275,78 @@ describe("org-units & staffing needs module", () => {
     await softDeleteOrgUnit(eduActor, second.id, "127.0.0.1");
     const restored = await restoreOrgUnit(eduActor, first.id, "127.0.0.1");
     expect(restored.deletedAt).toBeNull();
+  });
+
+  it("blocks archiving a unit with active hours, then allows it after cleanup", async () => {
+    const code = `GUARD-${Math.floor(10000 + Math.random() * 90000)}`;
+    const school = await createOrgUnit(
+      eduActor,
+      { unitCode: code, name: "مدرسه محافظت بایگانی", unitType: "school" },
+      "127.0.0.1"
+    );
+    createdOrgUnitIds.push(school.id);
+
+    // Current-year staffing need blocks archiving.
+    const need = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "principal",
+        requiredHours: 36,
+      },
+      "127.0.0.1"
+    );
+    await expect(
+      softDeleteOrgUnit(eduActor, school.id, "127.0.0.1")
+    ).rejects.toThrow(ConflictError);
+
+    const [stillActive] = await db
+      .select({ deletedAt: orgUnits.deletedAt })
+      .from(orgUnits)
+      .where(eq(orgUnits.id, school.id));
+    expect(stillActive.deletedAt).toBeNull();
+
+    await softDeleteUnitStaffingNeed(eduActor, need.id, "127.0.0.1");
+
+    // Active assignment blocks archiving too.
+    const unique = Math.floor(100000 + Math.random() * 900000);
+    const [person] = await db
+      .insert(personnel)
+      .values({
+        nationalCode: `96${unique}22`,
+        firstName: "آزمون",
+        lastName: "بایگانی",
+      })
+      .returning();
+    createdPersonnelIds.push(person.id);
+
+    const [assignment] = await db
+      .insert(assignments)
+      .values({
+        academicYearId: currentYearId,
+        personnelId: person.id,
+        orgUnitId: school.id,
+        roleType: "teacher",
+        obligatedHours: "12.00",
+      })
+      .returning();
+
+    await expect(
+      softDeleteOrgUnit(eduActor, school.id, "127.0.0.1")
+    ).rejects.toThrow(ConflictError);
+
+    await db
+      .update(assignments)
+      .set({ status: "ended" })
+      .where(eq(assignments.id, assignment.id));
+
+    await softDeleteOrgUnit(eduActor, school.id, "127.0.0.1");
+    const [archived] = await db
+      .select({ deletedAt: orgUnits.deletedAt })
+      .from(orgUnits)
+      .where(eq(orgUnits.id, school.id));
+    expect(archived.deletedAt).not.toBeNull();
   });
 
   it("manages hour-based unit staffing needs and validates discipline requirements", async () => {
