@@ -4,6 +4,26 @@ import { SESSION_COOKIE_NAME } from "@/core/auth/session";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+function buildCsp(nonce: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
+function withCsp(response: NextResponse, csp: string): NextResponse {
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
 const PROTECTED_PAGE_PREFIXES = [
   "/org-units",
   "/personnel",
@@ -47,12 +67,21 @@ function isSameOriginRequest(request: NextRequest): boolean {
 }
 
 export function proxy(request: NextRequest) {
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const csp = buildCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
   const { pathname } = request.nextUrl;
 
   if (MUTATING_METHODS.has(request.method) && !isSameOriginRequest(request)) {
-    return NextResponse.json(
-      { error: "درخواست غیرمجاز (عدم تطابق مبدا)" },
-      { status: 403 }
+    return withCsp(
+      NextResponse.json(
+        { error: "درخواست غیرمجاز (عدم تطابق مبدا)" },
+        { status: 403 }
+      ),
+      csp
     );
   }
 
@@ -65,12 +94,15 @@ export function proxy(request: NextRequest) {
       pathname.startsWith(prefix)
     );
     if (!isPublicApi && !hasSessionCookie) {
-      return NextResponse.json(
-        { error: "احراز هویت الزامی است." },
-        { status: 401 }
+      return withCsp(
+        NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 }),
+        csp
       );
     }
-    return NextResponse.next();
+    return withCsp(
+      NextResponse.next({ request: { headers: requestHeaders } }),
+      csp
+    );
   }
 
   const isProtectedPage = PROTECTED_PAGE_PREFIXES.some((prefix) =>
@@ -79,10 +111,13 @@ export function proxy(request: NextRequest) {
   if (isProtectedPage && !hasSessionCookie) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return withCsp(NextResponse.redirect(loginUrl), csp);
   }
 
-  return NextResponse.next();
+  return withCsp(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    csp
+  );
 }
 
 export const config = {

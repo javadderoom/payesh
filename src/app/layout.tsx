@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { Agentation } from "agentation";
 import "./globals.css";
 
+// Nonce-based CSP requires per-request rendering so Next can stamp the nonce
+// on its inline scripts; this admin app is session-backed and dynamic anyway.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "پایش | سامانه یکپارچه اداره آموزش و پرورش منطقه",
   description:

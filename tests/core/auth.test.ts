@@ -48,6 +48,9 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
 
   beforeAll(async () => {
     await seedDefaultRolesAndCatalogs();
+    // This suite is the only rate-limit producer; start from a clean slate
+    // so repeated runs on the dedicated test DB stay deterministic.
+    await db.delete(rateLimitBuckets);
   });
 
   afterAll(async () => {
@@ -486,6 +489,21 @@ describe("core authentication, sessions, rate limiting, and proxy", () => {
       },
     });
     expect(proxy(withCookie).status).toBe(200);
+
+    // Nonce-based CSP: unique per request, no unsafe-inline for scripts.
+    const cspOne =
+      proxy(
+        new NextRequest("https://payesh.ir/", { headers: { host: "payesh.ir" } })
+      ).headers.get("content-security-policy") ?? "";
+    const cspTwo =
+      proxy(
+        new NextRequest("https://payesh.ir/", { headers: { host: "payesh.ir" } })
+      ).headers.get("content-security-policy") ?? "";
+    expect(cspOne).toMatch(
+      /script-src 'self' 'nonce-[a-f0-9]{32}' 'strict-dynamic'/
+    );
+    expect(cspOne).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(cspTwo).not.toBe(cspOne);
   });
 
   it("rate-limits confirmPasswordResetOtp by IP and cleans up expired auth artifacts", async () => {
