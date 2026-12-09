@@ -108,7 +108,6 @@ describe("RBAC, append-only audit log, catalogs, and admin service", () => {
 
   afterAll(async () => {
     if (createdUserIds.length > 0) {
-      await db.delete(auditLogs).where(inArray(auditLogs.actorId, createdUserIds));
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
     if (createdRoleKeys.length > 0) {

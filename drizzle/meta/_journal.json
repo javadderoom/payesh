@@ -36,6 +36,13 @@
       "when": 1796641645875,
       "tag": "0004_early_black_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796829201323,
+      "tag": "0005_audit_logs_immutable",
+      "breakpoints": true
     }
   ]
 }

@@ -136,9 +136,9 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    actorId: uuid("actor_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
+    // Intentionally no FK: the append-only log must never be mutated by
+    // ON DELETE actions, and historical actor ids must stay intact.
+    actorId: uuid("actor_id"),
     action: varchar("action", { length: 64 }).notNull(),
     module: varchar("module", { length: 64 }).notNull(),
     entityId: varchar("entity_id", { length: 64 }),

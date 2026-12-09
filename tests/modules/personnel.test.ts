@@ -167,9 +167,6 @@ describe("personnel, yearly obligated profiles & dual-role assignments", () => {
         .where(inArray(teachingDisciplines.id, createdDisciplineIds));
     }
     if (createdUserIds.length > 0) {
-      await db
-        .delete(auditLogs)
-        .where(inArray(auditLogs.actorId, createdUserIds));
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
     await pool.end();

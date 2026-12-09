@@ -143,7 +143,6 @@ describe("org-units & staffing needs module", () => {
         .where(inArray(teachingDisciplines.id, createdDisciplineIds));
     }
     if (createdUserIds.length > 0) {
-      await db.delete(auditLogs).where(inArray(auditLogs.actorId, createdUserIds));
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
     await pool.end();

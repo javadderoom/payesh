@@ -10,6 +10,7 @@ import { db, pool } from "@/core/db";
 import {
   academicYears,
   assignments,
+  auditLogs,
   orgUnits,
   personnel,
   positionCatalog,
@@ -254,5 +255,38 @@ describe("database schema constraints, seeds, and ingestion contracts", () => {
     expect(trickyMultiline.name).toBe("دبیرستان دوره اول شهید بهشتی");
     expect(trickyMultiline.educationLevel).toBe("متوسطه اول");
     expect(trickyMultiline.phone).toBe("01144662211");
+  });
+
+  it("enforces append-only audit logs at the database level", async () => {
+    const updateError = await db
+      .transaction(async (tx) => {
+        const [row] = await tx
+          .insert(auditLogs)
+          .values({ action: "test.immutable", module: "test" })
+          .returning({ id: auditLogs.id });
+        await tx
+          .update(auditLogs)
+          .set({ action: "test.changed" })
+          .where(eq(auditLogs.id, row.id));
+      })
+      .catch((error: unknown) => error);
+    expect(updateError).toBeInstanceOf(Error);
+    expect((updateError as { cause?: Error }).cause?.message).toMatch(
+      /append-only/
+    );
+
+    const deleteError = await db
+      .transaction(async (tx) => {
+        const [row] = await tx
+          .insert(auditLogs)
+          .values({ action: "test.immutable", module: "test" })
+          .returning({ id: auditLogs.id });
+        await tx.delete(auditLogs).where(eq(auditLogs.id, row.id));
+      })
+      .catch((error: unknown) => error);
+    expect(deleteError).toBeInstanceOf(Error);
+    expect((deleteError as { cause?: Error }).cause?.message).toMatch(
+      /append-only/
+    );
   });
 });

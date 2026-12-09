@@ -342,9 +342,6 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
         .where(inArray(teachingDisciplines.id, createdDisciplineIds));
     }
     if (createdUserIds.length > 0) {
-      await db
-        .delete(auditLogs)
-        .where(inArray(auditLogs.actorId, createdUserIds));
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
     await pool.end();
