@@ -1,4 +1,4 @@
-import type { SourceMeta } from "@/core/db/schema/org-units";
+import type { SourceMeta } from "@/core/db/schema/shared";
 
 export type IngestionSourceType = SourceMeta["sourceType"];
 

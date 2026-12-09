@@ -626,7 +626,8 @@ export async function createPersonnel(
   const normalizedNc = normalizeAndValidateNationalCode(data.nationalCode);
   const normalizedMobile = normalizeAndValidateMobile(data.mobile);
 
-  const editedFields = Object.entries(data)
+  // Only fields the user actually sent are manual edits; Zod defaults are not.
+  const editedFields = Object.entries(input as Record<string, unknown>)
     .filter(([key, val]) => {
       if (val === undefined || key === "extraData") return false;
       if (Array.isArray(val) && val.length === 0) return false;

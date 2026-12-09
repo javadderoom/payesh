@@ -2,12 +2,15 @@ import { sql, type SQL } from "drizzle-orm";
 import type { SessionUser } from "@/core/auth/types";
 import { hasPermission, type PermissionKey } from "@/core/rbac/permissions";
 
-export type DatasetKey =
-  | "org_units"
-  | "personnel"
-  | "assignments"
-  | "school_staffing_balance"
-  | "personnel_load_balance";
+export const DATASET_KEYS = [
+  "org_units",
+  "personnel",
+  "assignments",
+  "school_staffing_balance",
+  "personnel_load_balance",
+] as const;
+
+export type DatasetKey = (typeof DATASET_KEYS)[number];
 
 export type ReportColumnType =
   | "uuid"

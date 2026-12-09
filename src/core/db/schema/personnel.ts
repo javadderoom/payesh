@@ -23,7 +23,8 @@ import {
   roleTypeEnum,
   staffCategoryEnum,
 } from "./enums";
-import { orgUnits, type SourceMeta } from "./org-units";
+import { orgUnits } from "./org-units";
+import type { SourceMeta } from "./shared";
 
 export const personnel = pgTable(
   "personnel",

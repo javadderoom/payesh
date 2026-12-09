@@ -15,12 +15,7 @@ import {
 import { users } from "./auth";
 import { academicYears, positionCatalog, teachingDisciplines } from "./catalogs";
 import { roleTypeEnum, unitTypeEnum } from "./enums";
-
-export interface SourceMeta {
-  sourceType: "manual" | "excel_upload" | "automated_connector";
-  manualOverrides: string[];
-  lastRunId?: string;
-}
+import type { SourceMeta } from "./shared";
 
 export const orgUnits = pgTable(
   "org_units",

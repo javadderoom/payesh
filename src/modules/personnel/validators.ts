@@ -1,19 +1,12 @@
 import { z } from "zod";
+import {
+  ASSIGNMENT_STATUSES,
+  ROLE_TYPES as PERSONNEL_ROLE_TYPES,
+  STAFF_CATEGORIES,
+} from "@/core/domain-constants";
 import { normalizeDigits, normalizePersianText } from "@/core/normalization";
 
-export const PERSONNEL_ROLE_TYPES = [
-  "principal",
-  "vice_principal",
-  "teacher",
-  "counselor",
-  "parvareshi_trainer",
-  "admin_staff",
-  "other",
-] as const;
-
-export const STAFF_CATEGORIES = ["school_staff", "admin_staff", "both"] as const;
-
-export const ASSIGNMENT_STATUSES = ["active", "transferred", "ended"] as const;
+export { PERSONNEL_ROLE_TYPES, STAFF_CATEGORIES, ASSIGNMENT_STATUSES };
 
 const optionalNormalizedText = (maxLen: number) =>
   z

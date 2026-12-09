@@ -1,15 +1,6 @@
 import { z } from "zod";
+import { ROLE_TYPES } from "@/core/domain-constants";
 import { normalizeDigits, normalizePersianText } from "@/core/normalization";
-
-const ROLE_TYPES = [
-  "principal",
-  "vice_principal",
-  "teacher",
-  "counselor",
-  "parvareshi_trainer",
-  "admin_staff",
-  "other",
-] as const;
 
 const optionalNormalizedText = (maxLen: number) =>
   z

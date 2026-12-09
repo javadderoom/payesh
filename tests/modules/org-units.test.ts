@@ -209,6 +209,8 @@ describe("org-units & staffing needs module", () => {
     expect(school.phone).toBe("01144661234");
     expect(school.createdBy).toBe(eduActor.id);
     expect(school.sourceMeta?.manualOverrides).toContain("name");
+    expect(school.sourceMeta?.manualOverrides).not.toContain("isActive");
+    expect(school.sourceMeta?.manualOverrides).not.toContain("unitType");
 
     const updated = await updateOrgUnit(
       eduActor,

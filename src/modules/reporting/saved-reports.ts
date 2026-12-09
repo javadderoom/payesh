@@ -12,7 +12,7 @@ import {
   requirePermission,
   ValidationError,
 } from "@/core/rbac/permissions";
-import { getPermittedDatasets, REPORT_DATASETS } from "./datasets";
+import { getPermittedDatasets, DATASET_KEYS, REPORT_DATASETS } from "./datasets";
 import { type ReportQuerySpec, validateReportSpec } from "./query-engine";
 
 const saveReportSchema = z.object({
@@ -30,13 +30,7 @@ const saveReportSchema = z.object({
     .transform(normalizePersianText)
     .optional()
     .nullable(),
-  datasetKey: z.enum([
-    "org_units",
-    "personnel",
-    "assignments",
-    "school_staffing_balance",
-    "personnel_load_balance",
-  ]),
+  datasetKey: z.enum(DATASET_KEYS),
   querySpec: z.record(z.string(), z.unknown()),
   isShared: z.boolean().optional().default(false),
   sharedRoleKeys: z.array(z.string().trim().min(1)).max(20).optional().default([]),

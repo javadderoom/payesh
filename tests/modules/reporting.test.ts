@@ -617,6 +617,15 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
       )
     ).rejects.toThrow(ValidationError);
 
+    // pageSize above the shared hard cap is rejected, not silently clamped.
+    await expect(
+      executeReport(
+        execActor,
+        { dataset: "personnel", pageSize: 501 },
+        "127.0.0.1"
+      )
+    ).rejects.toThrow(ValidationError);
+
     // Saved report CRUD
     const template = await saveReportTemplate(
       execActor,

@@ -1,27 +1,20 @@
 import { pgEnum } from "drizzle-orm/pg-core";
+import {
+  ASSIGNMENT_STATUSES,
+  ROLE_TYPES,
+  STAFF_CATEGORIES,
+} from "@/core/domain-constants";
 
 export const unitTypeEnum = pgEnum("unit_type", ["school", "admin_unit"]);
 
 export const staffCategoryEnum = pgEnum("staff_category", [
-  "school_staff",
-  "admin_staff",
-  "both",
+  ...STAFF_CATEGORIES,
 ]);
 
-export const roleTypeEnum = pgEnum("role_type", [
-  "principal",
-  "vice_principal",
-  "teacher",
-  "counselor",
-  "parvareshi_trainer",
-  "admin_staff",
-  "other",
-]);
+export const roleTypeEnum = pgEnum("role_type", [...ROLE_TYPES]);
 
 export const assignmentStatusEnum = pgEnum("assignment_status", [
-  "active",
-  "transferred",
-  "ended",
+  ...ASSIGNMENT_STATUSES,
 ]);
 
 export const ingestionSourceEnum = pgEnum("ingestion_source", [

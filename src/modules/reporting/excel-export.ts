@@ -1,7 +1,7 @@
 import { Workbook } from "@cj-tech-master/excelts";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
-import { formatJalaliDate } from "@/core/jalali";
+import { formatJalaliDate, todayInTehran } from "@/core/jalali";
 import { requirePermission } from "@/core/rbac/permissions";
 import { executeReport, type ReportQuerySpec } from "./query-engine";
 
@@ -96,7 +96,7 @@ export async function exportReportToExcelBuffer(
     ? rawBuffer
     : Buffer.from(rawBuffer);
 
-  const dateTag = formatJalaliDate(new Date()).replace(/\//g, "-");
+  const dateTag = formatJalaliDate(todayInTehran()).replace(/\//g, "-");
   const filename = `payesh-${result.dataset}-${dateTag}.xlsx`;
 
   await logAuditEvent({

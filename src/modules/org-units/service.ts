@@ -231,7 +231,8 @@ export async function createOrgUnit(
     throw new ValidationError("کد رسمی واحد برای مدارس الزامی است.");
   }
 
-  const editedFields = Object.entries(data)
+  // Only fields the user actually sent are manual edits; Zod defaults are not.
+  const editedFields = Object.entries(input as Record<string, unknown>)
     .filter(([key, val]) => val !== undefined && key !== "unitType")
     .map(([key]) => key);
 

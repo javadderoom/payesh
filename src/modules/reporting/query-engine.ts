@@ -14,6 +14,7 @@ import {
   ValidationError,
 } from "@/core/rbac/permissions";
 import {
+  DATASET_KEYS,
   type DatasetKey,
   REPORT_DATASETS,
   type ReportColumnDef,
@@ -86,21 +87,26 @@ const orderSpecSchema = z.object({
   direction: z.enum(["asc", "desc"]).optional().default("asc"),
 });
 
+/** Default hard cap for interactive queries; exports may pass a higher `maxPageSize`. */
+export const REPORT_MAX_PAGE_SIZE = 500;
+/** Outer bound accepted by the spec schema (Excel export uses the full range). */
+export const REPORT_PAGE_SIZE_HARD_MAX = 10_000;
+
 export const reportQuerySpecSchema = z.object({
-  dataset: z.enum([
-    "org_units",
-    "personnel",
-    "assignments",
-    "school_staffing_balance",
-    "personnel_load_balance",
-  ]),
+  dataset: z.enum(DATASET_KEYS),
   columns: z.array(columnSpecSchema).max(40).optional(),
   filters: z.array(filterSpecSchema).max(30).optional(),
   groupBy: z.array(z.string().trim().min(1)).max(15).optional(),
   having: z.array(havingSpecSchema).max(15).optional(),
   orderBy: z.array(orderSpecSchema).max(10).optional(),
   page: z.coerce.number().int().min(1).max(10000).optional().default(1),
-  pageSize: z.coerce.number().int().min(1).max(10000).optional().default(50),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(REPORT_PAGE_SIZE_HARD_MAX)
+    .optional()
+    .default(50),
 });
 
 export type ReportColumnSpec = z.output<typeof columnSpecSchema>;
@@ -500,9 +506,14 @@ export async function executeReport(
     }
   }
 
-  const maxPageSize = options?.maxPageSize ?? 500;
+  const maxPageSize = options?.maxPageSize ?? REPORT_MAX_PAGE_SIZE;
+  if (built.spec.pageSize > maxPageSize) {
+    throw new ValidationError(
+      `حداکثر تعداد سطر در هر صفحه ${maxPageSize.toLocaleString("fa-IR")} است.`
+    );
+  }
   const page = built.spec.page;
-  const pageSize = Math.min(maxPageSize, Math.max(1, built.spec.pageSize));
+  const pageSize = built.spec.pageSize;
   const offset = (page - 1) * pageSize;
 
   const whereClause =
