@@ -596,7 +596,7 @@ export async function updatePersonnel(
     .filter(([key, val]) => val !== undefined && key !== "extraData")
     .map(([key]) => key);
 
-  const { existing, updated } = await withAudit(
+  const { updated } = await withAudit(
     async (tx) => {
       const [current] = await tx
         .select()

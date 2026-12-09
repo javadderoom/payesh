@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { withAudit } from "@/core/audit/with-audit";
 import type { SessionUser } from "@/core/auth/types";
