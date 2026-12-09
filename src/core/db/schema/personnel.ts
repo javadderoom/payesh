@@ -205,6 +205,9 @@ export const assignments = pgTable(
       () => teachingDisciplines.id,
       { onDelete: "restrict" }
     ),
+    disciplineKey: uuid("discipline_key").generatedAlwaysAs(
+      sql`COALESCE(teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)`
+    ),
     decreeNumber: varchar("decree_number", { length: 64 }),
     obligatedHours: numeric("obligated_hours", {
       precision: 5,
@@ -252,5 +255,11 @@ export const assignments = pgTable(
     index("assignments_discipline_active_idx")
       .on(table.teachingDisciplineId)
       .where(sql`${table.deletedAt} IS NULL`),
+    index("assignments_balance_idx").on(
+      table.academicYearId,
+      table.orgUnitId,
+      table.roleType,
+      table.disciplineKey
+    ),
   ]
 );

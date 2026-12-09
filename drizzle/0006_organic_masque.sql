@@ -1,0 +1,4 @@
+ALTER TABLE "unit_staffing_needs" ADD COLUMN "discipline_key" uuid GENERATED ALWAYS AS (COALESCE(teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)) STORED;--> statement-breakpoint
+ALTER TABLE "assignments" ADD COLUMN "discipline_key" uuid GENERATED ALWAYS AS (COALESCE(teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)) STORED;--> statement-breakpoint
+CREATE INDEX "unit_staffing_needs_balance_idx" ON "unit_staffing_needs" USING btree ("academic_year_id","org_unit_id","role_type","discipline_key");--> statement-breakpoint
+CREATE INDEX "assignments_balance_idx" ON "assignments" USING btree ("academic_year_id","org_unit_id","role_type","discipline_key");

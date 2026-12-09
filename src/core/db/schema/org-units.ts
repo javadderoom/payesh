@@ -106,6 +106,9 @@ export const unitStaffingNeeds = pgTable(
       () => teachingDisciplines.id,
       { onDelete: "restrict" }
     ),
+    disciplineKey: uuid("discipline_key").generatedAlwaysAs(
+      sql`COALESCE(teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)`
+    ),
     requiredHours: numeric("required_hours", {
       precision: 6,
       scale: 2,
@@ -143,5 +146,11 @@ export const unitStaffingNeeds = pgTable(
       .where(sql`${table.deletedAt} IS NULL`),
     index("unit_staffing_needs_org_unit_idx").on(table.orgUnitId),
     index("unit_staffing_needs_discipline_idx").on(table.teachingDisciplineId),
+    index("unit_staffing_needs_balance_idx").on(
+      table.academicYearId,
+      table.orgUnitId,
+      table.roleType,
+      table.disciplineKey
+    ),
   ]
 );

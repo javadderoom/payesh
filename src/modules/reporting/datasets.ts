@@ -368,12 +368,13 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
           usn.org_unit_id,
           usn.role_type,
           usn.teaching_discipline_id,
+          usn.discipline_key,
           SUM(usn.required_hours)::double precision AS required_hours,
           COALESCE(SUM(usn.required_headcount), 0)::int AS required_headcount
         FROM unit_staffing_needs usn
         JOIN org_units ou ON ou.id = usn.org_unit_id AND ou.deleted_at IS NULL
         WHERE usn.deleted_at IS NULL
-        GROUP BY usn.academic_year_id, usn.org_unit_id, usn.role_type, usn.teaching_discipline_id
+        GROUP BY usn.academic_year_id, usn.org_unit_id, usn.role_type, usn.teaching_discipline_id, usn.discipline_key
       ) n
       FULL OUTER JOIN (
         SELECT
@@ -381,6 +382,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
           a.org_unit_id,
           a.role_type,
           a.teaching_discipline_id,
+          a.discipline_key,
           SUM(a.obligated_hours)::double precision AS assigned_obligated_hours,
           SUM(a.non_obligated_hours)::double precision AS assigned_non_obligated_hours,
           SUM(a.obligated_hours + a.non_obligated_hours)::double precision AS total_assigned_hours,
@@ -389,13 +391,12 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
         JOIN personnel p ON p.id = a.personnel_id AND p.deleted_at IS NULL
         JOIN org_units ou ON ou.id = a.org_unit_id AND ou.deleted_at IS NULL
         WHERE a.deleted_at IS NULL AND a.status = 'active'
-        GROUP BY a.academic_year_id, a.org_unit_id, a.role_type, a.teaching_discipline_id
+        GROUP BY a.academic_year_id, a.org_unit_id, a.role_type, a.teaching_discipline_id, a.discipline_key
       ) a
         ON n.academic_year_id = a.academic_year_id
         AND n.org_unit_id = a.org_unit_id
         AND n.role_type = a.role_type
-        AND COALESCE(n.teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)
-          = COALESCE(a.teaching_discipline_id, '00000000-0000-0000-0000-000000000000'::uuid)
+        AND n.discipline_key = a.discipline_key
       JOIN academic_years ay ON ay.id = COALESCE(n.academic_year_id, a.academic_year_id)
       JOIN org_units ou ON ou.id = COALESCE(n.org_unit_id, a.org_unit_id) AND ou.deleted_at IS NULL
       LEFT JOIN teaching_disciplines td ON td.id = COALESCE(n.teaching_discipline_id, a.teaching_discipline_id)
@@ -472,24 +473,19 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
         td_prim.name AS primary_discipline_name,
         td_curr.name AS current_discipline_name,
         p.qualified_roles AS qualified_roles,
-        COALESCE((
-          SELECT string_agg(td_q.name, '، ' ORDER BY td_q.name)
-          FROM personnel_qualified_disciplines pqd
-          JOIN teaching_disciplines td_q ON td_q.id = pqd.teaching_discipline_id
-          WHERE pqd.personnel_id = p.id
-        ), '') AS qualified_disciplines,
+        COALESCE(qd.qualified_disciplines, '') AS qualified_disciplines,
         COALESCE(
           pyp.obligated_hours_target,
           p.default_obligated_hours,
           pc.default_obligated_hours,
           24
         )::double precision AS obligated_target,
-        COALESCE(SUM(a.obligated_hours), 0)::double precision AS assigned_obligated_hours,
-        COALESCE(SUM(a.non_obligated_hours), 0)::double precision AS assigned_non_obligated_hours,
-        COALESCE(SUM(a.obligated_hours + a.non_obligated_hours), 0)::double precision AS total_assigned_hours,
-        COUNT(a.id)::int AS assignment_count,
+        COALESCE(a_stats.assigned_obligated_hours, 0)::double precision AS assigned_obligated_hours,
+        COALESCE(a_stats.assigned_non_obligated_hours, 0)::double precision AS assigned_non_obligated_hours,
+        COALESCE(a_stats.total_assigned_hours, 0)::double precision AS total_assigned_hours,
+        COALESCE(a_stats.assignment_count, 0)::int AS assignment_count,
         (
-          COALESCE(SUM(a.obligated_hours), 0)
+          COALESCE(a_stats.assigned_obligated_hours, 0)
           - COALESCE(pyp.obligated_hours_target, p.default_obligated_hours, pc.default_obligated_hours, 24)
         )::double precision AS obligated_gap
       FROM personnel p
@@ -501,26 +497,33 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
         ON pyp.personnel_id = p.id
         AND pyp.academic_year_id = ay.id
         AND pyp.deleted_at IS NULL
-      LEFT JOIN assignments a
-        ON a.personnel_id = p.id
-        AND a.academic_year_id = ay.id
-        AND a.deleted_at IS NULL
-        AND a.status = 'active'
-        AND EXISTS (
-          SELECT 1 FROM org_units ou_chk
-          WHERE ou_chk.id = a.org_unit_id AND ou_chk.deleted_at IS NULL
-        )
+      LEFT JOIN (
+        SELECT
+          a.personnel_id,
+          a.academic_year_id,
+          SUM(a.obligated_hours)::double precision AS assigned_obligated_hours,
+          SUM(a.non_obligated_hours)::double precision AS assigned_non_obligated_hours,
+          SUM(a.obligated_hours + a.non_obligated_hours)::double precision AS total_assigned_hours,
+          COUNT(*)::int AS assignment_count
+        FROM assignments a
+        WHERE a.deleted_at IS NULL
+          AND a.status = 'active'
+          AND EXISTS (
+            SELECT 1 FROM org_units ou_chk
+            WHERE ou_chk.id = a.org_unit_id AND ou_chk.deleted_at IS NULL
+          )
+        GROUP BY a.personnel_id, a.academic_year_id
+      ) a_stats
+        ON a_stats.personnel_id = p.id AND a_stats.academic_year_id = ay.id
+      LEFT JOIN (
+        SELECT
+          pqd.personnel_id,
+          string_agg(td_q.name, '، ' ORDER BY td_q.name) AS qualified_disciplines
+        FROM personnel_qualified_disciplines pqd
+        JOIN teaching_disciplines td_q ON td_q.id = pqd.teaching_discipline_id
+        GROUP BY pqd.personnel_id
+      ) qd ON qd.personnel_id = p.id
       WHERE p.deleted_at IS NULL
-      GROUP BY
-        ay.id,
-        ay.code,
-        ay.title,
-        p.id,
-        pc.title,
-        pc.default_obligated_hours,
-        td_prim.name,
-        td_curr.name,
-        pyp.obligated_hours_target
     `,
     defaultColumns: [
       "academic_year_code",
