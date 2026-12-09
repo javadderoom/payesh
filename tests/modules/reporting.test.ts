@@ -405,6 +405,63 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
     expect(outOfRange.total).toBe(2);
   });
 
+  it("keeps pagination deterministic when the sort key has ties", async () => {
+    const sharedName = `مدرسه تکراری ${unique}`;
+    const tieA = await createOrgUnit(
+      hrEduActor,
+      {
+        unitCode: `TIE-A-${unique}`,
+        name: sharedName,
+        unitType: "school",
+      },
+      "127.0.0.1"
+    );
+    const tieB = await createOrgUnit(
+      hrEduActor,
+      {
+        unitCode: `TIE-B-${unique}`,
+        name: sharedName,
+        unitType: "school",
+      },
+      "127.0.0.1"
+    );
+    createdOrgUnitIds.push(tieA.id, tieB.id);
+
+    // Default order is by name, which is identical for both rows.
+    const pageOne = await executeReport(
+      execActor,
+      {
+        dataset: "org_units",
+        filters: [
+          { field: "unit_code", operator: "contains", value: `TIE-` },
+        ],
+        page: 1,
+        pageSize: 1,
+      },
+      "127.0.0.1"
+    );
+    const pageTwo = await executeReport(
+      execActor,
+      {
+        dataset: "org_units",
+        filters: [
+          { field: "unit_code", operator: "contains", value: `TIE-` },
+        ],
+        page: 2,
+        pageSize: 1,
+      },
+      "127.0.0.1"
+    );
+
+    expect(pageOne.total).toBe(2);
+    expect(pageOne.rows).toHaveLength(1);
+    expect(pageTwo.rows).toHaveLength(1);
+    expect(pageOne.rows[0].unit_code).not.toBe(pageTwo.rows[0].unit_code);
+    expect(new Set([pageOne.rows[0].unit_code, pageTwo.rows[0].unit_code])).toEqual(
+      new Set([tieA.unitCode, tieB.unitCode])
+    );
+  });
+
   it("computes two-way school_staffing_balance including unmet deficits, undeclared surpluses, and dual-role splits", async () => {
     const res = await executeReport(
       execActor,

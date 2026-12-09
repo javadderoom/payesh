@@ -455,6 +455,21 @@ export function validateReportSpec(
     }
   }
 
+  // Stable pagination: grouped rows are unique by their GROUP BY columns;
+  // flat rows by the dataset's declared unique key.
+  if (isGroupedQuery) {
+    for (const groupExpr of groupByExpressions) {
+      orderExpressions.push(sql`${groupExpr} ASC`);
+    }
+  } else {
+    for (const key of datasetDef.tiebreakColumns) {
+      const tiebreak = datasetDef.columns[key];
+      if (tiebreak) {
+        orderExpressions.push(sql`${tiebreak.sqlRef} ASC`);
+      }
+    }
+  }
+
   return {
     spec,
     datasetDef,

@@ -33,6 +33,8 @@ export interface ReportDatasetDef {
   baseQuery: SQL;
   defaultColumns: readonly string[];
   defaultOrderBy: { field: string; direction: "asc" | "desc" };
+  /** Column keys forming a unique row key; always appended to ORDER BY for stable pagination. */
+  tiebreakColumns: readonly string[];
   columns: Readonly<Record<string, ReportColumnDef>>;
 }
 
@@ -123,6 +125,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "is_active",
     ],
     defaultOrderBy: { field: "name", direction: "asc" },
+    tiebreakColumns: ["id"],
     columns: toColumnRecord([
       col("id", "شناسه", "uuid", true, false),
       col("unit_code", "کد واحد", "string"),
@@ -209,6 +212,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "default_obligated_hours",
     ],
     defaultOrderBy: { field: "last_name", direction: "asc" },
+    tiebreakColumns: ["id"],
     columns: toColumnRecord([
       col("id", "شناسه", "uuid", true, false),
       col("national_code", "کد ملی", "string"),
@@ -295,6 +299,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "status",
     ],
     defaultOrderBy: { field: "full_name", direction: "asc" },
+    tiebreakColumns: ["id"],
     columns: toColumnRecord([
       col("id", "شناسه ابلاغ", "uuid", true, false),
       col("academic_year_id", "شناسه سال تحصیلی", "uuid", true, false),
@@ -406,6 +411,12 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "balance_status",
     ],
     defaultOrderBy: { field: "balance_hours", direction: "asc" },
+    tiebreakColumns: [
+      "academic_year_id",
+      "org_unit_id",
+      "role_type",
+      "teaching_discipline_id",
+    ],
     columns: toColumnRecord([
       col("academic_year_id", "شناسه سال تحصیلی", "uuid", true, false),
       col("academic_year_code", "کد سال تحصیلی", "string"),
@@ -521,6 +532,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "qualified_disciplines",
     ],
     defaultOrderBy: { field: "obligated_gap", direction: "asc" },
+    tiebreakColumns: ["academic_year_id", "personnel_id"],
     columns: toColumnRecord([
       col("academic_year_id", "شناسه سال تحصیلی", "uuid", true, false),
       col("academic_year_code", "کد سال تحصیلی", "string"),
