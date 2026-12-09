@@ -265,6 +265,9 @@ export async function requestPasswordResetOtp(input: {
 
   const user = rows[0];
   if (!user) {
+    // Equalize timing with the existing-user path so identifiers cannot be
+    // enumerated by response time.
+    await verifyDummyPassword("Payesh#DummyTimingEqualizer99");
     return { ok: true, message: GENERIC_OTP_SENT_MSG };
   }
 

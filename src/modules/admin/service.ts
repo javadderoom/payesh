@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import {
@@ -293,6 +293,46 @@ export async function updateUserRoles(
   }
 
   await db.transaction(async (tx) => {
+    // Serialize concurrent role edits and never strip the last administrator.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+
+    const currentRoleRows = await tx
+      .select({ permissions: roles.permissions })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, userId));
+    const currentlyHasAdmin = currentRoleRows.some((r) =>
+      r.permissions.includes("admin:manage_users_roles")
+    );
+    const willHaveAdmin = targetRoles.some((r) =>
+      r.permissions.includes("admin:manage_users_roles")
+    );
+    if (currentlyHasAdmin && !willHaveAdmin) {
+      const otherAdmins = await tx
+        .select({ userId: userRoles.userId })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(users, eq(userRoles.userId, users.id))
+        .where(
+          and(
+            ne(userRoles.userId, userId),
+            eq(users.isActive, true),
+            isNull(users.deletedAt),
+            sql`${roles.permissions} @> ARRAY['admin:manage_users_roles']::text[]`
+          )
+        )
+        .limit(1);
+      if (otherAdmins.length === 0) {
+        throw new ValidationError(
+          "امکان حذف آخرین دسترسی مدیریت کاربران و نقش‌ها وجود ندارد؛ ابتدا نقش مدیر را به کاربر دیگری بدهید."
+        );
+      }
+    }
+
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
     for (const roleId of uniqueRoleIds) {
       await tx.insert(userRoles).values({ userId, roleId });

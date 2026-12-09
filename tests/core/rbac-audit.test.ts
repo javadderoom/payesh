@@ -15,6 +15,7 @@ import {
   positionCatalog,
   roles,
   teachingDisciplines,
+  userRoles,
   users,
 } from "@/core/db/schema";
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
@@ -24,6 +25,7 @@ import {
   hasPermission,
   requirePermission,
   UnauthorizedError,
+  ValidationError,
 } from "@/core/rbac/permissions";
 import {
   createUserByAdmin,
@@ -104,6 +106,14 @@ describe("RBAC, append-only audit log, catalogs, and admin service", () => {
     realAdminId = adminRow.id;
     createdUserIds.push(adminRow.id);
     superAdminActor.id = realAdminId;
+
+    const [superAdminRole] = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.key, "super_admin"));
+    await db
+      .insert(userRoles)
+      .values({ userId: realAdminId, roleId: superAdminRole.id });
   });
 
   afterAll(async () => {
@@ -380,5 +390,15 @@ describe("RBAC, append-only audit log, catalogs, and admin service", () => {
         "127.0.0.1"
       )
     ).rejects.toThrow(ConflictError);
+  });
+
+  it("refuses to strip the last administrator permission", async () => {
+    const [partnerRole] = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.key, "partner_viewer"));
+    await expect(
+      updateUserRoles(superAdminActor, realAdminId, [partnerRole.id], "127.0.0.1")
+    ).rejects.toThrow(ValidationError);
   });
 });
