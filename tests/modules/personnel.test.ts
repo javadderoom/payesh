@@ -31,7 +31,7 @@ import {
   updateAssignment,
   updatePersonnel,
   upsertPersonnelYearlyProfile,
-} from "@/modules/personnel/service";
+} from "@/modules/personnel";
 
 describe("personnel, yearly obligated profiles & dual-role assignments", () => {
   const createdPersonnelIds: string[] = [];

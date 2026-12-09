@@ -23,7 +23,7 @@ import {
   createAssignment,
   createPersonnel,
   upsertPersonnelYearlyProfile,
-} from "@/modules/personnel/service";
+} from "@/modules/personnel";
 import { exportReportToExcelBuffer } from "@/modules/reporting/excel-export";
 import { executeReport } from "@/modules/reporting/query-engine";
 import {
