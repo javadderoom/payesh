@@ -66,6 +66,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               value={identifier}
               onValueChange={setIdentifier}
               autoComplete="username"
+              dir="ltr"
               icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
@@ -80,6 +81,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               value={password}
               onValueChange={setPassword}
               autoComplete="current-password"
+              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز عبور خود را وارد کنید"
               size="lg"

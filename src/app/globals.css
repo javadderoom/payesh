@@ -93,6 +93,13 @@
     0 1px 2px rgb(15 23 42 / 0.05);
 }
 
+/* Fields that hold Latin text or digits (usernames, codes, passwords) read
+   left-to-right, but their text stays anchored to the right edge of the RTL
+   form, next to the field icon. */
+.auth-stage .lg-input > input[dir="ltr"] {
+  text-align: right;
+}
+
 /* Fields on the card are marked "glass on glass" and lose their frost by
    default; restore it so they read as glass too, not as flat grey pills. */
 .auth-stage .lg-glass[data-within].lg-input {

@@ -70,6 +70,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               value={currentPassword}
               onValueChange={setCurrentPassword}
               autoComplete="current-password"
+              dir="ltr"
               icon={<LockKeyhole className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز فعلی خود را وارد کنید"
               size="lg"
@@ -84,6 +85,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               value={newPassword}
               onValueChange={setNewPassword}
               autoComplete="new-password"
+              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="حداقل ۸ کاراکتر"
               size="lg"
@@ -98,6 +100,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               value={confirmPassword}
               onValueChange={setConfirmPassword}
               autoComplete="new-password"
+              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز جدید را دوباره وارد کنید"
               size="lg"

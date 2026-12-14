@@ -99,6 +99,7 @@ export function ForgotPasswordForm() {
               value={identifier}
               onValueChange={setIdentifier}
               autoComplete="username"
+              dir="ltr"
               icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
@@ -119,7 +120,9 @@ export function ForgotPasswordForm() {
           {devOtp ? (
             <AuthNotice>
               کد تایید در محیط توسعه:{" "}
-              <span className="font-bold tracking-widest">{devOtp}</span>
+              <span dir="ltr" className="inline-block font-bold tracking-widest">
+                {devOtp}
+              </span>
             </AuthNotice>
           ) : null}
 
@@ -130,6 +133,7 @@ export function ForgotPasswordForm() {
                 onValueChange={setCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                dir="ltr"
                 icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
                 placeholder="کد ۶ رقمی"
                 size="lg"
@@ -144,6 +148,7 @@ export function ForgotPasswordForm() {
                 value={newPassword}
                 onValueChange={setNewPassword}
                 autoComplete="new-password"
+                dir="ltr"
                 icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
                 placeholder="حداقل ۸ کاراکتر"
                 size="lg"
@@ -158,6 +163,7 @@ export function ForgotPasswordForm() {
                 value={confirmPassword}
                 onValueChange={setConfirmPassword}
                 autoComplete="new-password"
+                dir="ltr"
                 icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
                 placeholder="رمز جدید را دوباره وارد کنید"
                 size="lg"
