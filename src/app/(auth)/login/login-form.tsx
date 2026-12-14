@@ -67,7 +67,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
 
@@ -81,7 +81,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               placeholder="رمز عبور خود را وارد کنید"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
         </div>

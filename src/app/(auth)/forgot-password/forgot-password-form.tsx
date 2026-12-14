@@ -99,7 +99,7 @@ export function ForgotPasswordForm() {
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
 
@@ -147,7 +147,7 @@ export function ForgotPasswordForm() {
                 placeholder="کد ۶ رقمی"
                 size="lg"
                 required
-                className="min-h-11"
+                className="min-h-11 w-full"
               />
             </AuthField>
 
@@ -161,7 +161,7 @@ export function ForgotPasswordForm() {
                 placeholder="حداقل ۸ کاراکتر"
                 size="lg"
                 required
-                className="min-h-11"
+                className="min-h-11 w-full"
               />
             </AuthField>
 
@@ -175,7 +175,7 @@ export function ForgotPasswordForm() {
                 placeholder="رمز جدید را دوباره وارد کنید"
                 size="lg"
                 required
-                className="min-h-11"
+                className="min-h-11 w-full"
               />
             </AuthField>
           </div>

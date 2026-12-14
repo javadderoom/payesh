@@ -71,7 +71,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               placeholder="رمز فعلی خود را وارد کنید"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
 
@@ -85,7 +85,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               placeholder="حداقل ۸ کاراکتر"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
 
@@ -99,7 +99,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
               placeholder="رمز جدید را دوباره وارد کنید"
               size="lg"
               required
-              className="min-h-11"
+              className="min-h-11 w-full"
             />
           </AuthField>
         </div>
