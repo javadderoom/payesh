@@ -40,3 +40,25 @@
     color: #0f172a;
   }
 }
+
+@layer components {
+  /* Layered aurora backdrop for the signed-out pages. The frosted glass only
+     reads as glass when there is colour behind it to bend. */
+  .auth-stage {
+    background:
+      radial-gradient(70rem 44rem at 88% -12%, rgb(186 230 253 / 0.85), transparent 62%),
+      radial-gradient(56rem 38rem at -8% 12%, rgb(224 231 255 / 0.9), transparent 58%),
+      radial-gradient(64rem 42rem at 52% 118%, rgb(252 231 243 / 0.8), transparent 62%),
+      linear-gradient(180deg, #f8fafc 0%, #eef4fb 100%);
+  }
+
+  .auth-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgb(15 23 42 / 0.06) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+    pointer-events: none;
+  }
+}

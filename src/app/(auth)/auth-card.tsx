@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import { Activity, CircleAlert } from "lucide-react";
+import { Glass } from "glisse";
+
+/**
+ * Shared chrome for every signed-out page: brand header, the glass card and
+ * the access note. Keeps login, forgot-password and change-password identical.
+ */
+export function AuthCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-5">
+      <header className="flex flex-col items-center gap-2 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-600/25 ring-1 ring-white/50">
+          <Activity className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <div className="space-y-0.5">
+          <p className="text-lg font-bold tracking-tight text-slate-900">
+            سامانه پایش
+          </p>
+          <p className="text-xs text-slate-500">
+            مدیریت منابع انسانی اداره آموزش و پرورش منطقه
+          </p>
+        </div>
+      </header>
+
+      <Glass className="w-full rounded-[28px] p-6 shadow-[0_30px_80px_-40px_rgba(2,32,71,0.45)] ring-1 ring-white/60 sm:p-8">
+        {children}
+      </Glass>
+
+      <p className="text-[11px] text-slate-400">
+        دسترسی مخصوص کارکنان اداره است.
+      </p>
+    </div>
+  );
+}
+
+/** Label + control, with the same spacing on every auth form. */
+export function AuthField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-medium text-slate-700">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Inline error chip shown above the submit button. */
+export function AuthError({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 rounded-xl bg-red-50/80 px-3 py-2 text-[13px] leading-5 text-red-700 ring-1 ring-red-200/70"
+    >
+      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </p>
+  );
+}

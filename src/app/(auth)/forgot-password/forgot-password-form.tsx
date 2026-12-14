@@ -3,7 +3,9 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Glass, Input } from "glisse";
+import { Button, Input } from "glisse";
+import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { AuthCard, AuthError, AuthField } from "../auth-card";
 
 interface ApiReply {
   ok: boolean;
@@ -78,116 +80,127 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Glass className="rounded-3xl p-6 sm:p-8">
+    <AuthCard>
       {step === "request" ? (
-        <form onSubmit={handleRequest} className="flex flex-col gap-4">
+        <form onSubmit={handleRequest} className="flex flex-col gap-5">
           <header className="space-y-1">
-            <h1 className="text-xl font-bold text-slate-900">بازنشانی رمز عبور</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-lg font-bold text-slate-900">بازنشانی رمز عبور</h1>
+            <p className="text-[13px] leading-6 text-slate-500">
               شناسه کاربری یا کد ملی خود را وارد کنید تا کد تایید پیامک شود.
             </p>
           </header>
 
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            شناسه کاربری یا کد ملی
+          <AuthField label="شناسه کاربری یا کد ملی">
             <Input
               value={identifier}
               onValueChange={setIdentifier}
               autoComplete="username"
+              icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+              placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
               required
-              style={{ minHeight: 44 }}
+              className="min-h-11"
             />
-          </label>
+          </AuthField>
 
-          {error ? (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          ) : null}
+          {error ? <AuthError message={error} /> : null}
 
           <Button
             type="submit"
             variant="filled"
             size="lg"
             loading={loading}
-            className="min-h-[44px]"
+            tint="#0b6bcb"
+            className="min-h-11 w-full font-semibold"
           >
             دریافت کد تایید
           </Button>
 
-          <Link href="/login" className="text-center text-sm text-sky-700 hover:underline">
+          <Link
+            href="/login"
+            className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
+          >
             بازگشت به ورود
           </Link>
         </form>
       ) : (
-        <form onSubmit={handleConfirm} className="flex flex-col gap-4">
+        <form onSubmit={handleConfirm} className="flex flex-col gap-5">
           <header className="space-y-1">
-            <h1 className="text-xl font-bold text-slate-900">تعیین رمز جدید</h1>
-            <p className="text-sm text-slate-600">{notice}</p>
+            <h1 className="text-lg font-bold text-slate-900">تعیین رمز جدید</h1>
+            <p className="text-[13px] leading-6 text-slate-500">{notice}</p>
             {devOtp ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                کد تایید در محیط توسعه: <span className="font-bold">{devOtp}</span>
+              <p className="mt-1 rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200/70">
+                کد تایید در محیط توسعه:{" "}
+                <span className="font-bold tracking-widest">{devOtp}</span>
               </p>
             ) : null}
           </header>
 
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            کد تایید پیامک‌شده
-            <Input
-              value={code}
-              onValueChange={setCode}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              size="lg"
-              required
-              style={{ minHeight: 44 }}
-            />
-          </label>
+          <div className="flex flex-col gap-3.5">
+            <AuthField label="کد تایید پیامک‌شده">
+              <Input
+                value={code}
+                onValueChange={setCode}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                placeholder="کد ۶ رقمی"
+                size="lg"
+                required
+                className="min-h-11"
+              />
+            </AuthField>
 
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            رمز عبور جدید
-            <Input
-              type="password"
-              value={newPassword}
-              onValueChange={setNewPassword}
-              autoComplete="new-password"
-              size="lg"
-              required
-              style={{ minHeight: 44 }}
-            />
-          </label>
+            <AuthField label="رمز عبور جدید">
+              <Input
+                type="password"
+                value={newPassword}
+                onValueChange={setNewPassword}
+                autoComplete="new-password"
+                icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+                placeholder="حداقل ۸ کاراکتر"
+                size="lg"
+                required
+                className="min-h-11"
+              />
+            </AuthField>
 
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            تکرار رمز جدید
-            <Input
-              type="password"
-              value={confirmPassword}
-              onValueChange={setConfirmPassword}
-              autoComplete="new-password"
-              size="lg"
-              required
-              style={{ minHeight: 44 }}
-            />
-          </label>
+            <AuthField label="تکرار رمز جدید">
+              <Input
+                type="password"
+                value={confirmPassword}
+                onValueChange={setConfirmPassword}
+                autoComplete="new-password"
+                icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+                placeholder="رمز جدید را دوباره وارد کنید"
+                size="lg"
+                required
+                className="min-h-11"
+              />
+            </AuthField>
+          </div>
 
-          {error ? (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          ) : null}
+          {error ? <AuthError message={error} /> : null}
 
           <Button
             type="submit"
             variant="filled"
             size="lg"
             loading={loading}
-            className="min-h-[44px]"
+            tint="#0b6bcb"
+            className="min-h-11 w-full font-semibold"
           >
             ثبت رمز جدید
           </Button>
+
+          <Link
+            href="/login"
+            className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
+          >
+            بازگشت به ورود
+          </Link>
         </form>
       )}
-    </Glass>
+    </AuthCard>
   );
 }

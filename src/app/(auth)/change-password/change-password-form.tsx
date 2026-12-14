@@ -3,7 +3,9 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Glass, Input } from "glisse";
+import { Button, Input } from "glisse";
+import { KeyRound, LockKeyhole } from "lucide-react";
+import { AuthCard, AuthError, AuthField } from "../auth-card";
 
 interface ApiReply {
   ok: boolean;
@@ -47,72 +49,74 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
   }
 
   return (
-    <Glass className="rounded-3xl p-6 sm:p-8">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <AuthCard>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <header className="space-y-1">
-          <h1 className="text-xl font-bold text-slate-900">تغییر رمز عبور</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-lg font-bold text-slate-900">تغییر رمز عبور</h1>
+          <p className="text-[13px] leading-6 text-slate-500">
             {mustChange
               ? "برای ادامه، ابتدا باید رمز عبور خود را تغییر دهید."
               : "رمز فعلی و رمز جدید خود را وارد کنید."}
           </p>
         </header>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          رمز عبور فعلی
-          <Input
-            type="password"
-            value={currentPassword}
-            onValueChange={setCurrentPassword}
-            autoComplete="current-password"
-            size="lg"
-            required
-            style={{ minHeight: 44 }}
-          />
-        </label>
+        <div className="flex flex-col gap-3.5">
+          <AuthField label="رمز عبور فعلی">
+            <Input
+              type="password"
+              value={currentPassword}
+              onValueChange={setCurrentPassword}
+              autoComplete="current-password"
+              icon={<LockKeyhole className="h-4 w-4" aria-hidden="true" />}
+              placeholder="رمز فعلی خود را وارد کنید"
+              size="lg"
+              required
+              className="min-h-11"
+            />
+          </AuthField>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          رمز عبور جدید
-          <Input
-            type="password"
-            value={newPassword}
-            onValueChange={setNewPassword}
-            autoComplete="new-password"
-            size="lg"
-            required
-            style={{ minHeight: 44 }}
-          />
-        </label>
+          <AuthField label="رمز عبور جدید">
+            <Input
+              type="password"
+              value={newPassword}
+              onValueChange={setNewPassword}
+              autoComplete="new-password"
+              icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              placeholder="حداقل ۸ کاراکتر"
+              size="lg"
+              required
+              className="min-h-11"
+            />
+          </AuthField>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          تکرار رمز جدید
-          <Input
-            type="password"
-            value={confirmPassword}
-            onValueChange={setConfirmPassword}
-            autoComplete="new-password"
-            size="lg"
-            required
-            style={{ minHeight: 44 }}
-          />
-        </label>
+          <AuthField label="تکرار رمز جدید">
+            <Input
+              type="password"
+              value={confirmPassword}
+              onValueChange={setConfirmPassword}
+              autoComplete="new-password"
+              icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              placeholder="رمز جدید را دوباره وارد کنید"
+              size="lg"
+              required
+              className="min-h-11"
+            />
+          </AuthField>
+        </div>
 
-        {error ? (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
-        ) : null}
+        {error ? <AuthError message={error} /> : null}
 
         <Button
           type="submit"
           variant="filled"
           size="lg"
           loading={loading}
-          className="min-h-[44px]"
+          tint="#0b6bcb"
+          className="min-h-11 w-full font-semibold"
         >
           ذخیره رمز جدید
         </Button>
       </form>
-    </Glass>
+    </AuthCard>
   );
 }
