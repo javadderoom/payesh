@@ -3,9 +3,15 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input } from "glisse";
+import { Input } from "glisse";
 import { KeyRound, LockKeyhole } from "lucide-react";
-import { AuthCard, AuthError, AuthField } from "../auth-card";
+import {
+  AuthCard,
+  AuthError,
+  AuthField,
+  AuthHeading,
+  AuthSubmit,
+} from "../auth-card";
 
 interface ApiReply {
   ok: boolean;
@@ -51,14 +57,11 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
   return (
     <AuthCard>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <header className="space-y-1">
-          <h1 className="text-lg font-bold text-slate-900">تغییر رمز عبور</h1>
-          <p className="text-[13px] leading-6 text-slate-500">
-            {mustChange
-              ? "برای ادامه، ابتدا باید رمز عبور خود را تغییر دهید."
-              : "رمز فعلی و رمز جدید خود را وارد کنید."}
-          </p>
-        </header>
+        <AuthHeading title="تغییر رمز عبور">
+          {mustChange
+            ? "برای ادامه، ابتدا باید رمز عبور خود را تغییر دهید."
+            : "رمز فعلی و رمز جدید خود را وارد کنید."}
+        </AuthHeading>
 
         <div className="flex flex-col gap-3.5">
           <AuthField label="رمز عبور فعلی">
@@ -106,16 +109,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
 
         {error ? <AuthError message={error} /> : null}
 
-        <Button
-          type="submit"
-          variant="filled"
-          size="lg"
-          loading={loading}
-          tint="#0b6bcb"
-          className="min-h-11 w-full font-semibold"
-        >
-          ذخیره رمز جدید
-        </Button>
+        <AuthSubmit loading={loading}>ذخیره رمز جدید</AuthSubmit>
       </form>
     </AuthCard>
   );

@@ -3,10 +3,16 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Button, Input } from "glisse";
+import { Input } from "glisse";
 import { KeyRound, UserRound } from "lucide-react";
-import { AuthCard, AuthError, AuthField } from "../auth-card";
+import {
+  AuthCard,
+  AuthError,
+  AuthField,
+  AuthHeading,
+  AuthLink,
+  AuthSubmit,
+} from "../auth-card";
 
 interface LoginResponse {
   ok: boolean;
@@ -50,12 +56,9 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
   return (
     <AuthCard>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <header className="space-y-1">
-          <h1 className="text-lg font-bold text-slate-900">ورود به حساب</h1>
-          <p className="text-[13px] leading-6 text-slate-500">
-            برای ادامه، شناسه کاربری یا کد ملی و رمز عبور خود را وارد کنید.
-          </p>
-        </header>
+        <AuthHeading title="ورود به حساب">
+          برای ادامه، شناسه کاربری یا کد ملی و رمز عبور خود را وارد کنید.
+        </AuthHeading>
 
         <div className="flex flex-col gap-3.5">
           <AuthField label="شناسه کاربری یا کد ملی">
@@ -88,23 +91,9 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
         {error ? <AuthError message={error} /> : null}
 
-        <Button
-          type="submit"
-          variant="filled"
-          size="lg"
-          loading={loading}
-          tint="#0b6bcb"
-          className="min-h-11 w-full font-semibold"
-        >
-          ورود
-        </Button>
+        <AuthSubmit loading={loading}>ورود</AuthSubmit>
 
-        <Link
-          href="/forgot-password"
-          className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
-        >
-          رمز عبور را فراموش کرده‌اید؟
-        </Link>
+        <AuthLink href="/forgot-password">رمز عبور را فراموش کرده‌اید؟</AuthLink>
       </form>
     </AuthCard>
   );

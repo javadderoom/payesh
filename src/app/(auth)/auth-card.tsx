@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Activity, CircleAlert } from "lucide-react";
-import { Glass } from "glisse";
+import { Button, Glass } from "glisse";
 
 /**
  * Shared chrome for every signed-out page: brand header, the glass card and
@@ -41,6 +42,71 @@ export function AuthCard({ children }: { children: ReactNode }) {
         دسترسی مخصوص کارکنان اداره است.
       </p>
     </div>
+  );
+}
+
+/** Page title and one-line explainer, identical on every auth screen. */
+export function AuthHeading({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <header className="space-y-1">
+      <h1 className="text-lg font-bold text-slate-900">{title}</h1>
+      <p className="text-[13px] leading-6 text-slate-500">{children}</p>
+    </header>
+  );
+}
+
+/** Full-width primary action, so every auth form submits the same way. */
+export function AuthSubmit({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="submit"
+      variant="filled"
+      size="lg"
+      loading={loading}
+      tint="#0b6bcb"
+      className="min-h-11 w-full font-semibold"
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** Quiet text link for switching between the signed-out pages. */
+export function AuthLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** Soft amber note, e.g. the development-only OTP hint. */
+export function AuthNotice({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-xl bg-amber-50/80 px-3 py-2 text-xs leading-5 text-amber-800 ring-1 ring-amber-200/70">
+      {children}
+    </p>
   );
 }
 

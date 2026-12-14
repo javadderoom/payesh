@@ -2,10 +2,17 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
-import Link from "next/link";
-import { Button, Input } from "glisse";
+import { Input } from "glisse";
 import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
-import { AuthCard, AuthError, AuthField } from "../auth-card";
+import {
+  AuthCard,
+  AuthError,
+  AuthField,
+  AuthHeading,
+  AuthLink,
+  AuthNotice,
+  AuthSubmit,
+} from "../auth-card";
 
 interface ApiReply {
   ok: boolean;
@@ -83,12 +90,9 @@ export function ForgotPasswordForm() {
     <AuthCard>
       {step === "request" ? (
         <form onSubmit={handleRequest} className="flex flex-col gap-5">
-          <header className="space-y-1">
-            <h1 className="text-lg font-bold text-slate-900">بازنشانی رمز عبور</h1>
-            <p className="text-[13px] leading-6 text-slate-500">
-              شناسه کاربری یا کد ملی خود را وارد کنید تا کد تایید پیامک شود.
-            </p>
-          </header>
+          <AuthHeading title="بازنشانی رمز عبور">
+            شناسه کاربری یا کد ملی خود را وارد کنید تا کد تایید پیامک شود.
+          </AuthHeading>
 
           <AuthField label="شناسه کاربری یا کد ملی">
             <Input
@@ -105,36 +109,19 @@ export function ForgotPasswordForm() {
 
           {error ? <AuthError message={error} /> : null}
 
-          <Button
-            type="submit"
-            variant="filled"
-            size="lg"
-            loading={loading}
-            tint="#0b6bcb"
-            className="min-h-11 w-full font-semibold"
-          >
-            دریافت کد تایید
-          </Button>
+          <AuthSubmit loading={loading}>دریافت کد تایید</AuthSubmit>
 
-          <Link
-            href="/login"
-            className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
-          >
-            بازگشت به ورود
-          </Link>
+          <AuthLink href="/login">بازگشت به ورود</AuthLink>
         </form>
       ) : (
         <form onSubmit={handleConfirm} className="flex flex-col gap-5">
-          <header className="space-y-1">
-            <h1 className="text-lg font-bold text-slate-900">تعیین رمز جدید</h1>
-            <p className="text-[13px] leading-6 text-slate-500">{notice}</p>
-            {devOtp ? (
-              <p className="mt-1 rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200/70">
-                کد تایید در محیط توسعه:{" "}
-                <span className="font-bold tracking-widest">{devOtp}</span>
-              </p>
-            ) : null}
-          </header>
+          <AuthHeading title="تعیین رمز جدید">{notice}</AuthHeading>
+          {devOtp ? (
+            <AuthNotice>
+              کد تایید در محیط توسعه:{" "}
+              <span className="font-bold tracking-widest">{devOtp}</span>
+            </AuthNotice>
+          ) : null}
 
           <div className="flex flex-col gap-3.5">
             <AuthField label="کد تایید پیامک‌شده">
@@ -182,23 +169,9 @@ export function ForgotPasswordForm() {
 
           {error ? <AuthError message={error} /> : null}
 
-          <Button
-            type="submit"
-            variant="filled"
-            size="lg"
-            loading={loading}
-            tint="#0b6bcb"
-            className="min-h-11 w-full font-semibold"
-          >
-            ثبت رمز جدید
-          </Button>
+          <AuthSubmit loading={loading}>ثبت رمز جدید</AuthSubmit>
 
-          <Link
-            href="/login"
-            className="text-center text-[13px] font-medium text-sky-800/80 transition-colors hover:text-sky-900 hover:underline"
-          >
-            بازگشت به ورود
-          </Link>
+          <AuthLink href="/login">بازگشت به ورود</AuthLink>
         </form>
       )}
     </AuthCard>
