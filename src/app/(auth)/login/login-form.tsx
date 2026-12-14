@@ -61,12 +61,11 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         </AuthHeading>
 
         <div className="flex flex-col gap-3.5">
-          <AuthField label="شناسه کاربری یا کد ملی">
+          <AuthField label="شناسه کاربری یا کد ملی" dir="ltr">
             <Input
               value={identifier}
               onValueChange={setIdentifier}
               autoComplete="username"
-              dir="ltr"
               icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
@@ -75,13 +74,12 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
             />
           </AuthField>
 
-          <AuthField label="رمز عبور">
+          <AuthField label="رمز عبور" dir="ltr">
             <Input
               type="password"
               value={password}
               onValueChange={setPassword}
               autoComplete="current-password"
-              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز عبور خود را وارد کنید"
               size="lg"

@@ -93,19 +93,6 @@
     0 1px 2px rgb(15 23 42 / 0.05);
 }
 
-/* Fields that hold Latin text or digits (usernames, codes, passwords): the
-   Persian placeholder keeps the form's RTL reading direction while the field
-   is empty, and the typed value reads left-to-right from the left edge. */
-.auth-stage .lg-input > input[dir="ltr"]:placeholder-shown {
-  direction: rtl;
-  text-align: right;
-}
-
-.auth-stage .lg-input > input[dir="ltr"]:not(:placeholder-shown) {
-  direction: ltr;
-  text-align: left;
-}
-
 /* Fields on the card are marked "glass on glass" and lose their frost by
    default; restore it so they read as glass too, not as flat grey pills. */
 .auth-stage .lg-glass[data-within].lg-input {

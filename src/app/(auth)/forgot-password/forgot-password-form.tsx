@@ -94,12 +94,11 @@ export function ForgotPasswordForm() {
             شناسه کاربری یا کد ملی خود را وارد کنید تا کد تایید پیامک شود.
           </AuthHeading>
 
-          <AuthField label="شناسه کاربری یا کد ملی">
+          <AuthField label="شناسه کاربری یا کد ملی" dir="ltr">
             <Input
               value={identifier}
               onValueChange={setIdentifier}
               autoComplete="username"
-              dir="ltr"
               icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="مثلاً k.mohammadi یا ۱۲۳۴۵۶۷۸۹۰"
               size="lg"
@@ -127,13 +126,12 @@ export function ForgotPasswordForm() {
           ) : null}
 
           <div className="flex flex-col gap-3.5">
-            <AuthField label="کد تایید پیامک‌شده">
+            <AuthField label="کد تایید پیامک‌شده" dir="ltr">
               <Input
                 value={code}
                 onValueChange={setCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                dir="ltr"
                 icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
                 placeholder="کد ۶ رقمی"
                 size="lg"
@@ -142,13 +140,12 @@ export function ForgotPasswordForm() {
               />
             </AuthField>
 
-            <AuthField label="رمز عبور جدید">
+            <AuthField label="رمز عبور جدید" dir="ltr">
               <Input
                 type="password"
                 value={newPassword}
                 onValueChange={setNewPassword}
                 autoComplete="new-password"
-                dir="ltr"
                 icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
                 placeholder="حداقل ۸ کاراکتر"
                 size="lg"
@@ -157,13 +154,12 @@ export function ForgotPasswordForm() {
               />
             </AuthField>
 
-            <AuthField label="تکرار رمز جدید">
+            <AuthField label="تکرار رمز جدید" dir="ltr">
               <Input
                 type="password"
                 value={confirmPassword}
                 onValueChange={setConfirmPassword}
                 autoComplete="new-password"
-                dir="ltr"
                 icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
                 placeholder="رمز جدید را دوباره وارد کنید"
                 size="lg"

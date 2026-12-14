@@ -110,18 +110,22 @@ export function AuthNotice({ children }: { children: ReactNode }) {
   );
 }
 
-/** Label + control, with the same spacing on every auth form. */
+/** Label + control, with the same spacing on every auth form. `dir` sets the
+ *  direction of the control itself (Latin text and digits read LTR, so their
+ *  icon sits on the left), while the Persian label keeps the page's RTL flow. */
 export function AuthField({
   label,
+  dir,
   children,
 }: {
   label: string;
+  dir?: "ltr";
   children: ReactNode;
 }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium text-slate-700">{label}</span>
-      {children}
+      <div dir={dir}>{children}</div>
     </label>
   );
 }

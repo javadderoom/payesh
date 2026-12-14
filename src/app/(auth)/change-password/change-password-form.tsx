@@ -64,13 +64,12 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
         </AuthHeading>
 
         <div className="flex flex-col gap-3.5">
-          <AuthField label="رمز عبور فعلی">
+          <AuthField label="رمز عبور فعلی" dir="ltr">
             <Input
               type="password"
               value={currentPassword}
               onValueChange={setCurrentPassword}
               autoComplete="current-password"
-              dir="ltr"
               icon={<LockKeyhole className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز فعلی خود را وارد کنید"
               size="lg"
@@ -79,13 +78,12 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
             />
           </AuthField>
 
-          <AuthField label="رمز عبور جدید">
+          <AuthField label="رمز عبور جدید" dir="ltr">
             <Input
               type="password"
               value={newPassword}
               onValueChange={setNewPassword}
               autoComplete="new-password"
-              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="حداقل ۸ کاراکتر"
               size="lg"
@@ -94,13 +92,12 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
             />
           </AuthField>
 
-          <AuthField label="تکرار رمز جدید">
+          <AuthField label="تکرار رمز جدید" dir="ltr">
             <Input
               type="password"
               value={confirmPassword}
               onValueChange={setConfirmPassword}
               autoComplete="new-password"
-              dir="ltr"
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               placeholder="رمز جدید را دوباره وارد کنید"
               size="lg"
