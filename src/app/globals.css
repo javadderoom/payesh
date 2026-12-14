@@ -46,19 +46,58 @@
      reads as glass when there is colour behind it to bend. */
   .auth-stage {
     background:
-      radial-gradient(70rem 44rem at 88% -12%, rgb(186 230 253 / 0.85), transparent 62%),
-      radial-gradient(56rem 38rem at -8% 12%, rgb(224 231 255 / 0.9), transparent 58%),
-      radial-gradient(64rem 42rem at 52% 118%, rgb(252 231 243 / 0.8), transparent 62%),
-      linear-gradient(180deg, #f8fafc 0%, #eef4fb 100%);
+      radial-gradient(48rem 32rem at 85% 12%, rgb(56 189 248 / 0.55), transparent 60%),
+      radial-gradient(44rem 30rem at 8% 20%, rgb(129 140 248 / 0.5), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 105%, rgb(244 114 182 / 0.35), transparent 60%),
+      radial-gradient(34rem 26rem at 20% 85%, rgb(45 212 191 / 0.3), transparent 60%),
+      linear-gradient(155deg, #e8f4ff 0%, #eef0ff 45%, #fdf1f7 100%);
   }
 
   .auth-stage::before {
     content: "";
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgb(15 23 42 / 0.06) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(15 23 42 / 0.09) 1px, transparent 1px);
     background-size: 22px 22px;
     mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
     pointer-events: none;
   }
+}
+
+/* glisse declares its glass tokens on the themed element itself and caps every
+   field at 360px, so these overrides have to live outside any cascade layer and
+   outrank its own selectors. */
+.auth-stage[data-theme="light"] {
+  --lg-glass: rgb(255 255 255 / 0.34);
+  --lg-glass-active: rgb(255 255 255 / 0.5);
+  --lg-field-glass: rgb(255 255 255 / 0.36);
+  --lg-field-glass-active: rgb(255 255 255 / 0.58);
+  --lg-field-saturate: 2.2;
+  /* Controls on the card are "glass on glass": glisse paints them as a faint
+     dark layer by default, which reads as dull grey on a light card. A white
+     layer keeps them looking frosted instead. */
+  --lg-within: rgb(255 255 255 / 0.52);
+  --lg-within-active: rgb(255 255 255 / 0.74);
+  --lg-saturate: 1.8;
+}
+
+.auth-stage .lg-glass {
+  --lg-blur: 14px;
+}
+
+.auth-stage .lg-input {
+  --lg-blur: 8px;
+  max-width: none;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.55),
+    0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+/* Fields on the card are marked "glass on glass" and lose their frost by
+   default; restore it so they read as glass too, not as flat grey pills. */
+.auth-stage .lg-glass[data-within].lg-input {
+  --lg-glass: rgb(255 255 255 / 0.4);
+  --lg-glass-active: rgb(255 255 255 / 0.6);
+  -webkit-backdrop-filter: blur(10px) saturate(1.8);
+  backdrop-filter: blur(10px) saturate(1.8);
 }

@@ -23,11 +23,21 @@ export function AuthCard({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <Glass className="w-full rounded-[28px] p-6 shadow-[0_30px_80px_-40px_rgba(2,32,71,0.45)] ring-1 ring-white/60 sm:p-8">
-        {children}
+      <Glass
+        className="relative w-full overflow-hidden rounded-[28px] border border-white/60 p-6 sm:p-8"
+        style={{
+          boxShadow:
+            "inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(255,255,255,0.35), 0 30px 80px -40px rgba(2,32,71,0.45)",
+        }}
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 rounded-t-[28px] bg-gradient-to-b from-white/60 to-transparent"
+        />
+        <div className="relative">{children}</div>
       </Glass>
 
-      <p className="text-[11px] text-slate-400">
+      <p className="text-[11px] text-slate-500">
         دسترسی مخصوص کارکنان اداره است.
       </p>
     </div>
