@@ -4,9 +4,9 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { Input } from "glisse";
 import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 import {
   AuthCard,
-  AuthError,
   AuthField,
   AuthHeading,
   AuthLink,
@@ -28,7 +28,6 @@ export function ForgotPasswordForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function post(url: string, body: Record<string, string>): Promise<ApiReply> {
@@ -42,19 +41,18 @@ export function ForgotPasswordForm() {
 
   async function handleRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const reply = await post("/api/auth/forgot-password", { identifier });
       if (!reply.ok) {
-        setError(reply.message ?? "درخواست بازنشانی ناموفق بود.");
+        toast.error(reply.message ?? "درخواست بازنشانی ناموفق بود.");
         return;
       }
       setNotice(reply.message ?? "اگر کاربر وجود داشته باشد، کد تایید ارسال شد.");
       setDevOtp(reply.devOtp ?? null);
       setStep("confirm");
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
       setLoading(false);
     }
@@ -62,9 +60,8 @@ export function ForgotPasswordForm() {
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     if (newPassword !== confirmPassword) {
-      setError("رمز جدید و تکرار آن یکسان نیستند.");
+      toast.error("رمز جدید و تکرار آن یکسان نیستند.");
       return;
     }
     setLoading(true);
@@ -75,12 +72,12 @@ export function ForgotPasswordForm() {
         newPassword,
       });
       if (!reply.ok) {
-        setError(reply.message ?? "بازنشانی رمز ناموفق بود.");
+        toast.error(reply.message ?? "بازنشانی رمز ناموفق بود.");
         return;
       }
       window.location.assign("/login");
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
       setLoading(false);
     }
@@ -106,8 +103,6 @@ export function ForgotPasswordForm() {
               className="min-h-11 w-full"
             />
           </AuthField>
-
-          {error ? <AuthError message={error} /> : null}
 
           <AuthSubmit loading={loading}>دریافت کد تایید</AuthSubmit>
 
@@ -168,8 +163,6 @@ export function ForgotPasswordForm() {
               />
             </AuthField>
           </div>
-
-          {error ? <AuthError message={error} /> : null}
 
           <AuthSubmit loading={loading}>ثبت رمز جدید</AuthSubmit>
 

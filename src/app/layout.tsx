@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ToastProvider } from "@/components/ui/toast";
 import { DevAgentation } from "./dev-agentation";
 import "./globals.css";
 
@@ -21,6 +22,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl">
       <body className="min-h-screen antialiased selection:bg-sky-100 selection:text-sky-900">
         {children}
+        <ToastProvider />
         {process.env.NODE_ENV === "development" && <DevAgentation />}
       </body>
     </html>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Activity, CircleAlert } from "lucide-react";
+import { Activity } from "lucide-react";
 import { Button, Glass } from "glisse";
 
 /**
@@ -127,18 +127,5 @@ export function AuthField({
       <span className="text-[13px] font-medium text-slate-700">{label}</span>
       <div dir={dir}>{children}</div>
     </label>
-  );
-}
-
-/** Inline error chip shown above the submit button. */
-export function AuthError({ message }: { message: string }) {
-  return (
-    <p
-      role="alert"
-      className="flex items-start gap-2 rounded-xl bg-red-50/80 px-3 py-2 text-[13px] leading-5 text-red-700 ring-1 ring-red-200/70"
-    >
-      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{message}</span>
-    </p>
   );
 }

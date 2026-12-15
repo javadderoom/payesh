@@ -5,9 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "glisse";
 import { KeyRound, UserRound } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 import {
   AuthCard,
-  AuthError,
   AuthField,
   AuthHeading,
   AuthLink,
@@ -24,12 +24,10 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const response = await fetch("/api/auth/login", {
@@ -39,7 +37,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       });
       const payload = (await response.json()) as LoginResponse;
       if (!response.ok || !payload.ok) {
-        setError(payload.message ?? "ورود ناموفق بود.");
+        toast.error(payload.message ?? "ورود ناموفق بود.");
         return;
       }
       router.push(
@@ -47,7 +45,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       );
       router.refresh();
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
       setLoading(false);
     }
@@ -88,8 +86,6 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
             />
           </AuthField>
         </div>
-
-        {error ? <AuthError message={error} /> : null}
 
         <AuthSubmit loading={loading}>ورود</AuthSubmit>
 

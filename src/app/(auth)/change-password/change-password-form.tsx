@@ -5,9 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "glisse";
 import { KeyRound, LockKeyhole } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 import {
   AuthCard,
-  AuthError,
   AuthField,
   AuthHeading,
   AuthSubmit,
@@ -23,14 +23,12 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     if (newPassword !== confirmPassword) {
-      setError("رمز جدید و تکرار آن یکسان نیستند.");
+      toast.error("رمز جدید و تکرار آن یکسان نیستند.");
       return;
     }
     setLoading(true);
@@ -42,13 +40,13 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
       });
       const payload = (await response.json()) as ApiReply;
       if (!response.ok || !payload.ok) {
-        setError(payload.message ?? "تغییر رمز ناموفق بود.");
+        toast.error(payload.message ?? "تغییر رمز ناموفق بود.");
         return;
       }
       router.push("/");
       router.refresh();
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
       setLoading(false);
     }
@@ -106,8 +104,6 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
             />
           </AuthField>
         </div>
-
-        {error ? <AuthError message={error} /> : null}
 
         <AuthSubmit loading={loading}>ذخیره رمز جدید</AuthSubmit>
       </form>
