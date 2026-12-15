@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ui": "vitest run tests/ui",
+    "test:e2e": "playwright test",
     "test:db:setup": "tsx scripts/test-db-setup.ts",
     "auth:cleanup": "tsx scripts/cleanup-auth.ts",
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
@@ -29,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.8",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

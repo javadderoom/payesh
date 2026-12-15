@@ -1,0 +1,98 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  E2E_ADMIN,
+  E2E_PERSONNEL_NAME,
+  E2E_UNIT_NAME,
+} from "./test-data";
+
+const VIEWPORTS = [
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+];
+
+/**
+ * The dev server hydrates a moment after load; a click before that submits
+ * the plain form. Retry until the client-side navigation actually happens.
+ */
+async function login(page: Page, identifier: string, password: string) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await page.goto("/login");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("شناسه کاربری یا کد ملی").fill(identifier);
+    await page
+      .getByLabel("رمز عبور", { exact: true })
+      .fill(password);
+    await page.getByRole("button", { name: "ورود" }).click();
+    try {
+      await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
+        timeout: 15_000,
+      });
+      return;
+    } catch {
+      if (attempt === 3) {
+        throw new Error("ورود پس از سه تلاش برقرار نشد.");
+      }
+    }
+  }
+}
+
+test("first login forces a password change, then the portal is responsive", async ({
+  page,
+}) => {
+  // 1. Sign in with the bootstrapped admin: a forced change comes first.
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.initialPassword);
+  await expect(page).toHaveURL(/\/change-password/);
+
+  // 2. Set the new password and land on the dashboard.
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("رمز عبور فعلی").fill(E2E_ADMIN.initialPassword);
+  await page
+    .getByLabel("رمز عبور جدید", { exact: true })
+    .fill(E2E_ADMIN.newPassword);
+  await page.getByLabel("تکرار رمز جدید").fill(E2E_ADMIN.newPassword);
+  await page.getByRole("button", { name: "ذخیره رمز جدید" }).click();
+
+  await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+  await expect(
+    page.getByRole("heading", { name: "داشبورد مدیریت" })
+  ).toBeVisible();
+
+  // 3. No horizontal overflow at phone, tablet and desktop widths.
+  for (const path of ["/", "/org-units", "/personnel"]) {
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(
+        overflow,
+        `سرریز افقی در ${path} با عرض ${viewport.width}`
+      ).toBeLessThanOrEqual(0);
+    }
+  }
+
+  // 4. Phone shows cards, desktop shows the table.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/org-units");
+  await expect(
+    page.getByRole("list", { name: "واحدهای سازمانی" })
+  ).toBeVisible();
+  await expect(page.locator("table")).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/org-units");
+  await expect(page.locator("table")).toBeVisible();
+
+  // 5. Detail pages open with their seeded rows.
+  await page.getByRole("link", { name: E2E_UNIT_NAME }).first().click();
+  await expect(page.getByText("نیازسنجی ساعتی")).toBeVisible();
+
+  await page.goto("/personnel");
+  await page.getByRole("link", { name: E2E_PERSONNEL_NAME }).first().click();
+  await expect(page.getByRole("heading", { name: /آزمون/ })).toBeVisible();
+  await expect(
+    page.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")
+  ).toBeVisible();
+});

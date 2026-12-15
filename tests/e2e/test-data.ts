@@ -1,0 +1,14 @@
+/** Fixtures the E2E flow signs in with and looks at. */
+export const E2E_ADMIN = {
+  username: "e2e_admin",
+  initialPassword: "E2eAdmin@1405",
+  newPassword: "E2eAdmin@1406",
+  nationalCode: "9000000001",
+  mobile: "09120000001",
+  fullName: "کاربر آزمون E2E",
+};
+
+export const E2E_UNIT_CODE = "E2E-SCHOOL";
+export const E2E_UNIT_NAME = "مدرسه آزمون E2E";
+export const E2E_PERSONNEL_NATIONAL_CODE = "9000000002";
+export const E2E_PERSONNEL_NAME = "آزمون E2E";

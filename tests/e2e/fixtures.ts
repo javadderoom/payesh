@@ -1,0 +1,235 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { hashPassword } from "@/core/auth/password";
+import { db, pool } from "@/core/db";
+import {
+  academicYears,
+  assignments,
+  orgUnits,
+  personnel,
+  roles,
+  sessions,
+  unitStaffingNeeds,
+  userRoles,
+  users,
+} from "@/core/db/schema";
+import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
+import {
+  E2E_ADMIN,
+  E2E_PERSONNEL_NATIONAL_CODE,
+  E2E_UNIT_CODE,
+  E2E_UNIT_NAME,
+} from "./test-data";
+
+/**
+ * Resets a dedicated super-admin user (forced password change) and one
+ * school, staffing need, person and assignment. Idempotent: reruns reuse
+ * the rows. Never touches real accounts.
+ */
+async function setup() {
+  await seedDefaultRolesAndCatalogs();
+
+  const [superAdminRole] = await db
+    .select()
+    .from(roles)
+    .where(eq(roles.key, "super_admin"))
+    .limit(1);
+  if (!superAdminRole) {
+    throw new Error("نقش super_admin یافت نشد.");
+  }
+
+  const passwordHash = await hashPassword(E2E_ADMIN.initialPassword);
+  const [existingUser] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.username, E2E_ADMIN.username), isNull(users.deletedAt)))
+    .limit(1);
+
+  let adminId: string;
+  if (existingUser) {
+    await db
+      .update(users)
+      .set({
+        passwordHash,
+        mustChangePassword: true,
+        isActive: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, existingUser.id));
+    adminId = existingUser.id;
+  } else {
+    const [created] = await db
+      .insert(users)
+      .values({
+        username: E2E_ADMIN.username,
+        nationalCode: E2E_ADMIN.nationalCode,
+        mobile: E2E_ADMIN.mobile,
+        fullName: E2E_ADMIN.fullName,
+        passwordHash,
+        mustChangePassword: true,
+        isActive: true,
+      })
+      .returning({ id: users.id });
+    adminId = created.id;
+  }
+
+  // Drop stale sessions so the forced change always starts clean.
+  await db.delete(sessions).where(eq(sessions.userId, adminId));
+
+  const [roleLink] = await db
+    .select()
+    .from(userRoles)
+    .where(
+      and(eq(userRoles.userId, adminId), eq(userRoles.roleId, superAdminRole.id))
+    )
+    .limit(1);
+  if (!roleLink) {
+    await db
+      .insert(userRoles)
+      .values({ userId: adminId, roleId: superAdminRole.id });
+  }
+
+  const [existingUnit] = await db
+    .select()
+    .from(orgUnits)
+    .where(
+      and(eq(orgUnits.unitCode, E2E_UNIT_CODE), isNull(orgUnits.deletedAt))
+    )
+    .limit(1);
+  const unitId =
+    existingUnit?.id ??
+    (
+      await db
+        .insert(orgUnits)
+        .values({
+          unitCode: E2E_UNIT_CODE,
+          name: E2E_UNIT_NAME,
+          unitType: "school",
+          educationLevel: "ابتدایی",
+          studentCount: 100,
+        })
+        .returning({ id: orgUnits.id })
+    )[0].id;
+
+  const [year] = await db
+    .select()
+    .from(academicYears)
+    .where(eq(academicYears.isCurrent, true))
+    .limit(1);
+  if (!year) {
+    throw new Error("سال تحصیلی جاری تعریف نشده است.");
+  }
+
+  const [existingNeed] = await db
+    .select()
+    .from(unitStaffingNeeds)
+    .where(
+      and(
+        eq(unitStaffingNeeds.orgUnitId, unitId),
+        eq(unitStaffingNeeds.academicYearId, year.id),
+        isNull(unitStaffingNeeds.deletedAt)
+      )
+    )
+    .limit(1);
+  if (!existingNeed) {
+    await db.insert(unitStaffingNeeds).values({
+      academicYearId: year.id,
+      orgUnitId: unitId,
+      roleType: "teacher",
+      requiredHours: "24.00",
+    });
+  }
+
+  const [existingPerson] = await db
+    .select()
+    .from(personnel)
+    .where(
+      and(
+        eq(personnel.nationalCode, E2E_PERSONNEL_NATIONAL_CODE),
+        isNull(personnel.deletedAt)
+      )
+    )
+    .limit(1);
+  const personId =
+    existingPerson?.id ??
+    (
+      await db
+        .insert(personnel)
+        .values({
+          nationalCode: E2E_PERSONNEL_NATIONAL_CODE,
+          firstName: "آزمون",
+          lastName: "E2E",
+          staffCategory: "school_staff",
+        })
+        .returning({ id: personnel.id })
+    )[0].id;
+
+  const [existingAssignment] = await db
+    .select()
+    .from(assignments)
+    .where(
+      and(
+        eq(assignments.personnelId, personId),
+        eq(assignments.orgUnitId, unitId),
+        isNull(assignments.deletedAt)
+      )
+    )
+    .limit(1);
+  if (!existingAssignment) {
+    await db.insert(assignments).values({
+      academicYearId: year.id,
+      personnelId: personId,
+      orgUnitId: unitId,
+      roleType: "teacher",
+      obligatedHours: "12.00",
+    });
+  }
+}
+
+/** Removes every row the E2E setup created. */
+async function teardown() {
+  const [unit] = await db
+    .select({ id: orgUnits.id })
+    .from(orgUnits)
+    .where(eq(orgUnits.unitCode, E2E_UNIT_CODE))
+    .limit(1);
+  if (unit) {
+    await db.delete(assignments).where(eq(assignments.orgUnitId, unit.id));
+    await db
+      .delete(unitStaffingNeeds)
+      .where(eq(unitStaffingNeeds.orgUnitId, unit.id));
+    await db.delete(orgUnits).where(eq(orgUnits.id, unit.id));
+  }
+
+  const [person] = await db
+    .select({ id: personnel.id })
+    .from(personnel)
+    .where(eq(personnel.nationalCode, E2E_PERSONNEL_NATIONAL_CODE))
+    .limit(1);
+  if (person) {
+    await db.delete(assignments).where(eq(assignments.personnelId, person.id));
+    await db.delete(personnel).where(eq(personnel.id, person.id));
+  }
+
+  const [adminUser] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.username, E2E_ADMIN.username), isNull(users.deletedAt)))
+    .limit(1);
+  if (adminUser) {
+    await db.delete(sessions).where(eq(sessions.userId, adminUser.id));
+    await db.delete(userRoles).where(eq(userRoles.userId, adminUser.id));
+    await db.delete(users).where(eq(users.id, adminUser.id));
+  }
+}
+
+const mode = process.argv[2];
+if (mode === "setup" || mode === "teardown") {
+  (mode === "setup" ? setup() : teardown())
+    .catch((err) => {
+      console.error("E2E fixture error:", err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await pool.end();
+    });
+}
