@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:ui": "vitest run tests/ui",
     "test:db:setup": "tsx scripts/test-db-setup.ts",
     "auth:cleanup": "tsx scripts/cleanup-auth.ts",
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
