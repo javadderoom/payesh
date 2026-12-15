@@ -5,16 +5,10 @@ import { z } from "zod";
 import { ROLE_TYPES } from "@/core/domain-constants";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from "@/core/rbac/permissions";
-import {
   softDeleteUnitStaffingNeed,
   upsertUnitStaffingNeed,
 } from "@/modules/org-units/service";
+import { actionError, field } from "../../action-utils";
 import { requestIp } from "../../request-ip";
 
 export interface NeedActionState {
@@ -53,26 +47,6 @@ const deleteNeedSchema = z.object({
   orgUnitId: z.string().uuid("واحد سازمانی نامعتبر است."),
 });
 
-function field(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-/** Known domain errors carry a safe Persian message; anything else stays generic. */
-function actionError(err: unknown): string {
-  if (
-    err instanceof UnauthorizedError ||
-    err instanceof ForbiddenError ||
-    err instanceof ValidationError ||
-    err instanceof NotFoundError ||
-    err instanceof ConflictError
-  ) {
-    return err.message;
-  }
-  console.error("org unit staffing action failed", err);
-  return "خطای غیرمنتظره رخ داد؛ دوباره تلاش کنید.";
-}
-
 /** Create or update one staffing need and refresh the unit page. */
 export async function saveNeedAction(
   _prev: NeedActionState,
@@ -105,7 +79,7 @@ export async function saveNeedAction(
     revalidatePath(`/org-units/${parsed.data.orgUnitId}`);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: actionError(err) };
+    return { ok: false, error: actionError(err, "org unit staffing action") };
   }
 }
 
@@ -139,6 +113,6 @@ export async function deleteNeedAction(
     revalidatePath(`/org-units/${parsed.data.orgUnitId}`);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: actionError(err) };
+    return { ok: false, error: actionError(err, "org unit staffing action") };
   }
 }

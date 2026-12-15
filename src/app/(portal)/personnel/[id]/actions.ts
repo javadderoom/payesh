@@ -5,41 +5,16 @@ import { z } from "zod";
 import { ROLE_TYPES } from "@/core/domain-constants";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from "@/core/rbac/permissions";
-import {
   createAssignment,
   softDeleteAssignment,
 } from "@/modules/personnel/assignment-service";
 import { upsertPersonnelYearlyProfile } from "@/modules/personnel/yearly-profile-service";
+import { actionError, field } from "../../action-utils";
 import { requestIp } from "../../request-ip";
 
 export interface PersonnelActionState {
   ok: boolean;
   error?: string;
-}
-
-function field(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function actionError(err: unknown): string {
-  if (
-    err instanceof UnauthorizedError ||
-    err instanceof ForbiddenError ||
-    err instanceof ValidationError ||
-    err instanceof NotFoundError ||
-    err instanceof ConflictError
-  ) {
-    return err.message;
-  }
-  console.error("personnel page action failed", err);
-  return "خطای غیرمنتظره رخ داد؛ دوباره تلاش کنید.";
 }
 
 const yearlyProfileSchema = z.object({
@@ -87,7 +62,7 @@ export async function saveYearlyProfileAction(
     revalidatePath(`/personnel/${parsed.data.personnelId}`);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: actionError(err) };
+    return { ok: false, error: actionError(err, "personnel page action") };
   }
 }
 
@@ -196,7 +171,7 @@ export async function saveAssignmentsAction(
     return { ok: true };
   } catch (err) {
     revalidatePath(`/personnel/${personnelId}`);
-    const message = actionError(err);
+    const message = actionError(err, "personnel page action");
     return {
       ok: false,
       error:
@@ -242,6 +217,6 @@ export async function deleteAssignmentAction(
     revalidatePath(`/personnel/${parsed.data.personnelId}`);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: actionError(err) };
+    return { ok: false, error: actionError(err, "personnel page action") };
   }
 }
