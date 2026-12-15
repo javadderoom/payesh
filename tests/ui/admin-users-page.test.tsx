@@ -130,7 +130,7 @@ describe("AdminUsersPage", () => {
   it("renders users, role chips and the create form", async () => {
     render(await AdminUsersPage());
 
-    expect(screen.getByText("۱ کاربر فعال در سامانه")).toBeTruthy();
+    expect(screen.getByText("۱ کاربر فعال از ۱ کاربر")).toBeTruthy();
     expect(
       screen.getAllByText("کارشناس نیروی انسانی").length
     ).toBeGreaterThanOrEqual(3);

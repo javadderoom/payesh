@@ -55,6 +55,7 @@ export default async function AdminUsersPage() {
   const user = await requirePageUser("admin:manage_users_roles");
 
   const [users, roles] = await Promise.all([listUsers(user), listRoles(user)]);
+  const activeUsers = users.filter((row) => row.isActive).length;
 
   const columns: DataColumn<UserRow>[] = [
     {
@@ -116,7 +117,8 @@ export default async function AdminUsersPage() {
         <div className="space-y-0.5">
           <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
           <p className="text-xs text-slate-500">
-            {numberFa.format(users.length)} کاربر فعال در سامانه
+            {numberFa.format(activeUsers)} کاربر فعال از{" "}
+            {numberFa.format(users.length)} کاربر
           </p>
         </div>
         <AdminNav />

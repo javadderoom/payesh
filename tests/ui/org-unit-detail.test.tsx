@@ -45,6 +45,7 @@ const {
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
   notFound: notFoundMock,
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));

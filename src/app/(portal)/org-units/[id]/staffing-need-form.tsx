@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, Input, Select } from "glisse";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { toast } from "@/components/ui/toast";
@@ -37,17 +38,23 @@ export function StaffingNeedForm({
     saveNeedAction,
     { ok: false }
   );
+  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const isEditing = Boolean(editing);
 
   useEffect(() => {
     if (state.ok) {
       toast.success(isEditing ? "نیاز ساعتی به‌روز شد." : "نیاز ساعتی ثبت شد.");
-      formRef.current?.reset();
+      if (isEditing) {
+        // Leave ?edit=<id> so the form returns to add mode with fresh values.
+        router.replace(`/org-units/${orgUnitId}`);
+      } else {
+        formRef.current?.reset();
+      }
     } else if (state.error) {
       toast.error(state.error);
     }
-  }, [state, isEditing]);
+  }, [state, isEditing, router, orgUnitId]);
 
   const disciplineItems = [
     { value: "", label: "بدون رشته" },

@@ -5,16 +5,7 @@ import Link from "next/link";
 import { Button, Input, Select } from "glisse";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
 import { JalaliDateInput } from "@/components/ui/jalali-date-input";
-
-export const AUDIT_MODULES = [
-  { value: "", label: "همه ماژول‌ها" },
-  { value: "auth", label: "احراز هویت" },
-  { value: "admin", label: "مدیریت" },
-  { value: "catalogs", label: "کاتالوگ‌ها" },
-  { value: "org_units", label: "واحدهای سازمانی" },
-  { value: "personnel", label: "پرسنل" },
-  { value: "reporting", label: "گزارش‌ها" },
-];
+import { AUDIT_MODULES } from "./audit-modules";
 
 export interface AuditFilterValues {
   module?: string;

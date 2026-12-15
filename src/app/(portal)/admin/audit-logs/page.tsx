@@ -7,7 +7,8 @@ import { queryAuditLogs, type AuditLogRow } from "@/core/audit/audit-service";
 import { parseJalaliDate } from "@/core/jalali";
 import { requirePageUser } from "../../access";
 import { AdminNav } from "../admin-nav";
-import { AuditFilters, AUDIT_MODULES } from "./filters";
+import { AUDIT_MODULES } from "./audit-modules";
+import { AuditFilters } from "./filters";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 const PAGE_SIZE = 25;

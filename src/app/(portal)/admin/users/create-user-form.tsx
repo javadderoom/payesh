@@ -27,10 +27,13 @@ export function CreateUserForm({
     }
   }, [state]);
 
-  const roleItems = roles.map((role) => ({
-    value: role.id,
-    label: role.title,
-  }));
+  const roleItems = [
+    { value: "", label: "انتخاب نقش" },
+    ...roles.map((role) => ({
+      value: role.id,
+      label: role.title,
+    })),
+  ];
 
   return (
     <form

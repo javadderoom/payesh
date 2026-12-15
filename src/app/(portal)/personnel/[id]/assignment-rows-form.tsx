@@ -50,10 +50,13 @@ export function AssignmentRowsForm({
     }
   }, [state]);
 
-  const unitItems = orgUnits.map((unit) => ({
-    value: unit.id,
-    label: unit.name,
-  }));
+  const unitItems = [
+    { value: "", label: "انتخاب واحد سازمانی" },
+    ...orgUnits.map((unit) => ({
+      value: unit.id,
+      label: unit.name,
+    })),
+  ];
   const positionItems = [
     { value: "", label: "بدون سمت خاص" },
     ...positions.map((position) => ({
@@ -69,7 +72,11 @@ export function AssignmentRowsForm({
     })),
   ];
 
-  const addRow = () => setRows((prev) => [...prev, nextKey.current++]);
+  const MAX_ROWS = 10;
+  const addRow = () =>
+    setRows((prev) =>
+      prev.length < MAX_ROWS ? [...prev, nextKey.current++] : prev
+    );
   const removeRow = (key: number) =>
     setRows((prev) => (prev.length > 1 ? prev.filter((row) => row !== key) : prev));
 
@@ -83,7 +90,13 @@ export function AssignmentRowsForm({
         <h3 className="text-sm font-semibold text-slate-800">
           افزودن ابلاغ (چند ردیف هم‌زمان)
         </h3>
-        <Button type="button" variant="glass" size="sm" onClick={addRow}>
+        <Button
+          type="button"
+          variant="glass"
+          size="sm"
+          onClick={addRow}
+          disabled={rows.length >= MAX_ROWS}
+        >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           ردیف
         </Button>
