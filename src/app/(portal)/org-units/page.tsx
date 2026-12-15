@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/responsive-data-view";
 import { listOrgUnits } from "@/modules/org-units/service";
 import { requirePageUser } from "../access";
+import { StatusBadge, UnitTypeBadge } from "./badges";
 import { OrgUnitFilters } from "./filters";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
@@ -17,41 +18,6 @@ type OrgUnitRow = Awaited<ReturnType<typeof listOrgUnits>>["items"][number];
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
-}
-
-function unitTypeLabel(type: string | null | undefined): string {
-  if (type === "school") return "مدرسه";
-  if (type === "admin_unit") return "واحد اداری";
-  return "نامشخص";
-}
-
-function UnitTypeBadge({ type }: { type: string | null | undefined }) {
-  const school = type === "school";
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${
-        school
-          ? "bg-sky-50 text-sky-700 ring-sky-200/70"
-          : "bg-indigo-50 text-indigo-700 ring-indigo-200/70"
-      }`}
-    >
-      {unitTypeLabel(type)}
-    </span>
-  );
-}
-
-function StatusBadge({ active }: { active: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${
-        active
-          ? "bg-emerald-50 text-emerald-700 ring-emerald-200/70"
-          : "bg-slate-100 text-slate-500 ring-slate-200"
-      }`}
-    >
-      {active ? "فعال" : "غیرفعال"}
-    </span>
-  );
 }
 
 function orgUnitsHref({
