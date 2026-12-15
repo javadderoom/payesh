@@ -1,15 +1,5 @@
 /** Shared unit badges, so list and detail pages speak the same visual language. */
 
-export const ROLE_LABELS: Record<string, string> = {
-  principal: "مدیر",
-  vice_principal: "معاون",
-  teacher: "دبیر / آموزگار",
-  counselor: "مشاور",
-  parvareshi_trainer: "مربی پرورشی",
-  admin_staff: "کارمند اداری",
-  other: "سایر",
-};
-
 export function unitTypeLabel(type: string | null | undefined): string {
   if (type === "school") return "مدرسه";
   if (type === "admin_unit") return "واحد اداری";

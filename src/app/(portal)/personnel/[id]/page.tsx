@@ -1,0 +1,409 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight, ClipboardList, GraduationCap, UserRound } from "lucide-react";
+import {
+  ResponsiveDataView,
+  type DataColumn,
+} from "@/components/ui/responsive-data-view";
+import { MetaItem } from "@/components/ui/meta-item";
+import { formatJalaliDate } from "@/core/jalali";
+import {
+  hasPermission,
+  NotFoundError,
+} from "@/core/rbac/permissions";
+import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import {
+  listAcademicYears,
+  listPositions,
+  listTeachingDisciplines,
+} from "@/modules/catalogs/service";
+import { listOrgUnits } from "@/modules/org-units/service";
+import { getPersonnelDetail } from "@/modules/personnel/personnel-service";
+import { requirePageUser } from "../../access";
+import { requestIp } from "../../request-ip";
+import { AssignmentRowsForm } from "./assignment-rows-form";
+import { DeleteAssignmentButton } from "./delete-assignment-button";
+import { YearlyProfileForm } from "./yearly-profile-form";
+
+const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+const hoursFa = (value: number) => `${numberFa.format(value)} ساعت`;
+
+const STAFF_CATEGORY_LABELS: Record<string, string> = {
+  school_staff: "کادر مدرسه",
+  admin_staff: "کادر اداری",
+  both: "هر دو",
+};
+
+const ASSIGNMENT_STATUS: Record<
+  string,
+  { label: string; className: string }
+> = {
+  active: {
+    label: "فعال",
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
+  },
+  transferred: {
+    label: "منتقل‌شده",
+    className: "bg-amber-50 text-amber-700 ring-amber-200/70",
+  },
+  ended: {
+    label: "پایان‌یافته",
+    className: "bg-slate-100 text-slate-500 ring-slate-200",
+  },
+};
+
+type PersonDetail = Awaited<ReturnType<typeof getPersonnelDetail>>;
+type AssignmentRow = PersonDetail["assignments"][number];
+
+function AssignmentStatusBadge({ status }: { status: string }) {
+  const badge = ASSIGNMENT_STATUS[status] ?? ASSIGNMENT_STATUS.ended;
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${badge.className}`}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
+export default async function PersonnelDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requirePageUser("personnel:view");
+  const { id } = await params;
+
+  let person: PersonDetail;
+  try {
+    person = await getPersonnelDetail(user, id, await requestIp());
+  } catch (err) {
+    if (err instanceof NotFoundError) {
+      notFound();
+    }
+    throw err;
+  }
+
+  const canEdit = hasPermission(user, "personnel:edit");
+  const canViewUnits = hasPermission(user, "org_units:view");
+
+  const [years, positions, disciplines] = await Promise.all([
+    listAcademicYears(user),
+    listPositions(user),
+    listTeachingDisciplines(user),
+  ]);
+  const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
+
+  const orgUnitData =
+    canEdit && canViewUnits
+      ? await listOrgUnits(user, { pageSize: 100 })
+      : null;
+  const orgUnitOptions =
+    orgUnitData?.items.map((unit) => ({
+      id: unit.id,
+      name: unit.name ?? unit.unitCode ?? "بدون نام",
+    })) ?? [];
+
+  const fullName = [person.firstName, person.lastName]
+    .filter(Boolean)
+    .join(" ");
+  const activeHours = person.assignments.reduce(
+    (total, assignment) => {
+      if (assignment.status !== "active") return total;
+      return {
+        obligated: total.obligated + Number(assignment.obligatedHours),
+        nonObligated:
+          total.nonObligated + Number(assignment.nonObligatedHours),
+      };
+    },
+    { obligated: 0, nonObligated: 0 }
+  );
+
+  const assignmentColumns: DataColumn<AssignmentRow>[] = [
+    {
+      key: "year",
+      header: "سال",
+      render: (row) => (
+        <span dir="ltr" className="inline-block text-slate-600">
+          {row.academicYearCode}
+        </span>
+      ),
+    },
+    {
+      key: "unit",
+      header: "واحد",
+      render: (row) => (
+        <div className="space-y-0.5">
+          <p className="font-medium text-slate-800">{row.orgUnitName}</p>
+          <p dir="ltr" className="text-right text-[11px] text-slate-500">
+            {row.orgUnitCode}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      header: "سمت / نقش",
+      render: (row) => (
+        <div className="space-y-0.5">
+          <p>{row.positionTitle ?? ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}</p>
+          {row.positionTitle ? (
+            <p className="text-[11px] text-slate-500">
+              {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "discipline",
+      header: "رشته",
+      render: (row) => row.disciplineName ?? "—",
+    },
+    {
+      key: "obligated",
+      header: "موظف",
+      render: (row) => hoursFa(Number(row.obligatedHours)),
+    },
+    {
+      key: "nonObligated",
+      header: "غیرموظف",
+      render: (row) => hoursFa(Number(row.nonObligatedHours)),
+    },
+    {
+      key: "status",
+      header: "وضعیت",
+      render: (row) => <AssignmentStatusBadge status={row.status} />,
+    },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            header: "عملیات",
+            render: (row: AssignmentRow) => (
+              <DeleteAssignmentButton
+                assignmentId={row.id}
+                personnelId={person.id}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <main className="space-y-4">
+      <Link
+        href="/personnel"
+        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
+      >
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        بازگشت به فهرست پرسنل
+      </Link>
+
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h1 className="text-lg font-bold text-slate-900">{fullName}</h1>
+          <p dir="ltr" className="w-fit text-xs text-slate-500">
+            {person.nationalCode}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600 ring-1 ring-slate-200/70">
+            {STAFF_CATEGORY_LABELS[person.staffCategory] ?? "نامشخص"}
+          </span>
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200/70">
+            {person.employmentStatus}
+          </span>
+        </div>
+      </header>
+
+      <section
+        aria-label="مشخصات پرسنلی"
+        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+      >
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetaItem label="شماره پرسنلی" value={person.personnelCode ?? "—"} />
+          <MetaItem label="نام پدر" value={person.fatherName ?? "—"} />
+          <MetaItem label="همراه" value={
+            person.mobile ? (
+              <span dir="ltr" className="inline-block">{person.mobile}</span>
+            ) : "—"
+          } />
+          <MetaItem label="نوع استخدام" value={person.employmentType ?? "—"} />
+          <MetaItem label="مدرک" value={person.degree ?? "—"} />
+          <MetaItem label="رشته تحصیلی" value={person.studyField ?? "—"} />
+          <MetaItem label="سمت اصلی" value={person.primaryPositionTitle ?? "—"} />
+          <MetaItem
+            label="موظفی پیش‌فرض"
+            value={
+              person.defaultObligatedHours
+                ? hoursFa(Number(person.defaultObligatedHours))
+                : "—"
+            }
+          />
+          <MetaItem
+            label="رشته اصلی"
+            value={person.primaryDisciplineName ?? "—"}
+          />
+          <MetaItem
+            label="رشته فعلی"
+            value={person.currentDisciplineName ?? "—"}
+          />
+        </dl>
+
+        {person.qualifiedDisciplines.length > 0 ? (
+          <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
+            <p className="text-[11px] text-slate-500">رشته‌های دارای صلاحیت</p>
+            <div className="flex flex-wrap gap-1.5">
+              {person.qualifiedDisciplines.map((discipline) => (
+                <span
+                  key={discipline.id}
+                  className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200/70"
+                >
+                  {discipline.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <footer className="mt-4 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">
+          ثبت: {person.createdByName ?? "سیستم"} ·{" "}
+          <span dir="ltr">{formatJalaliDate(person.createdAt)}</span>
+          {" · "}آخرین ویرایش: {person.updatedByName ?? "سیستم"} ·{" "}
+          <span dir="ltr">{formatJalaliDate(person.updatedAt)}</span>
+        </footer>
+      </section>
+
+      <section aria-label="موظفی سالانه" className="space-y-3">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+          <GraduationCap className="h-4 w-4 text-sky-700" aria-hidden="true" />
+          موظفی سالانه مؤثر
+        </h2>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            {person.yearlyProfiles.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                موظفی سالانه‌ای ثبت نشده است؛ موظفی پیش‌فرض پرونده اعمال می‌شود.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {person.yearlyProfiles.map((profile) => (
+                  <li
+                    key={profile.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/60"
+                  >
+                    <span className="flex items-center gap-1 text-slate-700">
+                      <span dir="ltr" className="inline-block font-medium">
+                        {profile.academicYearCode}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {profile.academicYearTitle}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {profile.reductionReason ? (
+                        <span className="text-[11px] text-slate-500">
+                          {profile.reductionReason}
+                        </span>
+                      ) : null}
+                      <span className="font-semibold text-slate-900">
+                        {hoursFa(Number(profile.obligatedHoursTarget))}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {canEdit && currentYear ? (
+            <YearlyProfileForm
+              personnelId={person.id}
+              years={years}
+              defaultYearId={currentYear.id}
+            />
+          ) : null}
+        </div>
+      </section>
+
+      <section aria-label="ابلاغ‌ها" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <ClipboardList className="h-4 w-4 text-sky-700" aria-hidden="true" />
+            ابلاغ‌ها
+            <span className="text-[11px] font-normal text-slate-500">
+              {numberFa.format(person.assignments.length)} ردیف
+            </span>
+          </h2>
+          <p className="text-[11px] text-slate-500">
+            جمع فعال: موظف {hoursFa(activeHours.obligated)} · غیرموظف{" "}
+            {hoursFa(activeHours.nonObligated)}
+          </p>
+        </div>
+
+        <ResponsiveDataView
+          columns={assignmentColumns}
+          rows={person.assignments}
+          cardListLabel="ابلاغ‌های پرسنل"
+          getRowKey={(row) => row.id}
+          emptyState="هنوز ابلاغی برای این فرد ثبت نشده است."
+          renderCard={(row) => (
+            <article className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    {row.positionTitle ??
+                      ROLE_TYPE_LABELS[row.roleType] ??
+                      row.roleType}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{row.orgUnitName}</p>
+                </div>
+                <AssignmentStatusBadge status={row.status} />
+              </div>
+              <p className="text-xs text-slate-600">
+                <span dir="ltr" className="inline-block">
+                  {row.academicYearCode}
+                </span>
+                {" · "}
+                رشته: {row.disciplineName ?? "بدون رشته"}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                موظف {hoursFa(Number(row.obligatedHours))} · غیرموظف{" "}
+                {hoursFa(Number(row.nonObligatedHours))}
+              </p>
+              {canEdit ? (
+                <div className="border-t border-slate-100 pt-2">
+                  <DeleteAssignmentButton
+                    assignmentId={row.id}
+                    personnelId={person.id}
+                  />
+                </div>
+              ) : null}
+            </article>
+          )}
+        />
+
+        {canEdit && currentYear ? (
+          orgUnitOptions.length > 0 ? (
+            <AssignmentRowsForm
+              personnelId={person.id}
+              academicYearId={currentYear.id}
+              orgUnits={orgUnitOptions}
+              positions={positions}
+              disciplines={disciplines}
+            />
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4 text-center text-xs text-slate-500">
+              <UserRound className="mx-auto mb-1 h-4 w-4" aria-hidden="true" />
+              برای ثبت ابلاغ، ابتدا باید واحدی سازمانی وجود داشته باشد و به
+              فهرست واحدها دسترسی داشته باشید.
+            </p>
+          )
+        ) : null}
+      </section>
+    </main>
+  );
+}

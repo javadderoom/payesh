@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { z } from "zod";
 import { ROLE_TYPES } from "@/core/domain-constants";
 import { getCurrentUser } from "@/core/auth/auth-service";
@@ -16,6 +15,7 @@ import {
   softDeleteUnitStaffingNeed,
   upsertUnitStaffingNeed,
 } from "@/modules/org-units/service";
+import { requestIp } from "../../request-ip";
 
 export interface NeedActionState {
   ok: boolean;
@@ -56,12 +56,6 @@ const deleteNeedSchema = z.object({
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
-}
-
-async function requestIp(): Promise<string> {
-  const headerList = await headers();
-  const forwarded = headerList.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "127.0.0.1";
 }
 
 /** Known domain errors carry a safe Persian message; anything else stays generic. */

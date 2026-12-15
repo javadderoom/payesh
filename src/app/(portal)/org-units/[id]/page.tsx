@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 import { ArrowRight, Building2, MapPin, Phone, Users } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
+import { MetaItem } from "@/components/ui/meta-item";
 import { formatJalaliDate } from "@/core/jalali";
 import { NotFoundError } from "@/core/rbac/permissions";
 import {
@@ -17,7 +17,8 @@ import {
   listUnitStaffingNeeds,
 } from "@/modules/org-units/service";
 import { requirePageUser } from "../../access";
-import { ROLE_LABELS, StatusBadge, UnitTypeBadge } from "../badges";
+import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import { StatusBadge, UnitTypeBadge } from "../badges";
 import { DeleteNeedButton } from "./need-row-actions";
 import { StaffingNeedForm } from "./staffing-need-form";
 
@@ -25,15 +26,6 @@ const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
 const hoursFa = (value: number) => `${numberFa.format(value)} ساعت`;
 
 type NeedRow = Awaited<ReturnType<typeof listUnitStaffingNeeds>>[number];
-
-function MetaItem({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-[11px] text-slate-500">{label}</dt>
-      <dd className="text-sm font-medium text-slate-800">{value}</dd>
-    </div>
-  );
-}
 
 export default async function OrgUnitDetailPage({
   params,
@@ -76,7 +68,7 @@ export default async function OrgUnitDetailPage({
       render: (need) => (
         <div className="space-y-0.5">
           <p className="font-medium text-slate-800">
-            {ROLE_LABELS[need.roleType] ?? need.roleType}
+            {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
           </p>
           {need.positionTitle ? (
             <p className="text-[11px] text-slate-500">{need.positionTitle}</p>
@@ -245,7 +237,7 @@ export default async function OrgUnitDetailPage({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-slate-900">
-                          {ROLE_LABELS[need.roleType] ?? need.roleType}
+                          {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
                         </p>
                         {need.positionTitle ? (
                           <p className="text-[11px] text-slate-500">

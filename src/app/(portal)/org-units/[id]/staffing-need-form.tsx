@@ -5,13 +5,12 @@ import Link from "next/link";
 import { Button, Input, Select } from "glisse";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { toast } from "@/components/ui/toast";
-import { ROLE_TYPES } from "@/core/domain-constants";
-import { ROLE_LABELS } from "../badges";
+import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
 import { saveNeedAction, type NeedActionState } from "./actions";
 
 const ROLE_ITEMS = ROLE_TYPES.map((role) => ({
   value: role,
-  label: ROLE_LABELS[role] ?? role,
+  label: ROLE_TYPE_LABELS[role] ?? role,
 }));
 
 export interface StaffingNeedFormProps {
