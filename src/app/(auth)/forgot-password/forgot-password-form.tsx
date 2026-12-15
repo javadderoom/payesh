@@ -2,6 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Input } from "glisse";
 import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "@/components/ui/toast";
@@ -21,6 +22,7 @@ interface ApiReply {
 }
 
 export function ForgotPasswordForm() {
+  const router = useRouter();
   const [step, setStep] = useState<"request" | "confirm">("request");
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
@@ -75,7 +77,7 @@ export function ForgotPasswordForm() {
         toast.error(reply.message ?? "بازنشانی رمز ناموفق بود.");
         return;
       }
-      window.location.assign("/login");
+      router.push("/login");
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
