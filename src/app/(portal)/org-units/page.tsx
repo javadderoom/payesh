@@ -1,10 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
+import { Pagination } from "@/components/ui/pagination";
 import { listOrgUnits } from "@/modules/org-units/service";
 import { requirePageUser } from "../access";
 import { StatusBadge, UnitTypeBadge } from "./badges";
@@ -35,15 +34,6 @@ function orgUnitsHref({
   if (page > 1) query.set("page", String(page));
   const suffix = query.toString();
   return suffix ? `/org-units?${suffix}` : "/org-units";
-}
-
-function Pager({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span className="inline-flex min-h-9 items-center gap-1 rounded-xl px-3 text-xs font-medium text-slate-400">
-      {children}
-      {label}
-    </span>
-  );
 }
 
 export default async function OrgUnitsPage({
@@ -167,44 +157,13 @@ export default async function OrgUnitsPage({
             )}
           />
 
-          {totalPages > 1 ? (
-            <nav
-              aria-label="صفحه‌بندی"
-              className="flex items-center justify-between gap-2 text-xs text-slate-600"
-            >
-              <span>
-                صفحه {numberFa.format(page)} از {numberFa.format(totalPages)}
-              </span>
-              <div className="flex items-center gap-2">
-                {page > 1 ? (
-                  <Link
-                    href={orgUnitsHref({ search, unitType, page: page - 1 })}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    قبلی
-                  </Link>
-                ) : (
-                  <Pager label="قبلی">
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Pager>
-                )}
-                {page < totalPages ? (
-                  <Link
-                    href={orgUnitsHref({ search, unitType, page: page + 1 })}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
-                  >
-                    بعدی
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <Pager label="بعدی">
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Pager>
-                )}
-              </div>
-            </nav>
-          ) : null}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            hrefForPage={(target) =>
+              orgUnitsHref({ search, unitType, page: target })
+            }
+          />
         </section>
       </div>
     </main>
