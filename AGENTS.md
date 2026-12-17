@@ -7,6 +7,10 @@
 ## Localization
 - The UI is RTL Persian; English text, identifiers and digits always render LTR (fields, placeholders, inline values).
 
+## Git
+- Keep `main` current: finish work on a short-lived branch with a descriptive name (no dates or stale review names), then merge it into `main` and delete the merged branch.
+- Push a branch the same day it is created; never leave unpushed commits behind.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
