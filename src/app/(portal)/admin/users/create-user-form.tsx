@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { Button, Input, Select } from "glisse";
+import { Button, Input } from "glisse";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { createUserAction, type AdminUsersActionState } from "./actions";
 

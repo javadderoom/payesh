@@ -107,10 +107,10 @@ describe("OrgUnitsPage", () => {
     expect(screen.getByText("کد واحد")).toBeTruthy();
     expect(screen.getByText("۲ واحد ثبت‌شده")).toBeTruthy();
     // Each row appears once in the table and once in the mobile card stack;
-    // the unit-type labels also appear as filter options.
+    // the filter selects only show their chosen label, so no extra copies.
     expect(screen.getAllByText("دبستان شهید بهشتی")).toHaveLength(2);
-    expect(screen.getAllByText("مدرسه")).toHaveLength(3);
-    expect(screen.getAllByText("واحد اداری")).toHaveLength(3);
+    expect(screen.getAllByText("مدرسه")).toHaveLength(2);
+    expect(screen.getAllByText("واحد اداری")).toHaveLength(2);
     expect(screen.getAllByText("فعال")).toHaveLength(2);
     expect(screen.getAllByText("غیرفعال")).toHaveLength(2);
     expect(screen.getByText("۱۲۰")).toBeTruthy();

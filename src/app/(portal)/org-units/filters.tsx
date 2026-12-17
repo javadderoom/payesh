@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Input, Select } from "glisse";
+import { Button, Input } from "glisse";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
+import { Select } from "@/components/ui/select";
 
 const UNIT_TYPE_ITEMS = [
   { value: "", label: "همه واحدها" },

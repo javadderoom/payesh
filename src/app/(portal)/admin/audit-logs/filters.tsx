@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Input, Select } from "glisse";
+import { Button, Input } from "glisse";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
 import { JalaliDateInput } from "@/components/ui/jalali-date-input";
+import { Select } from "@/components/ui/select";
 import { AUDIT_MODULES } from "./audit-modules";
 
 export interface AuditFilterValues {

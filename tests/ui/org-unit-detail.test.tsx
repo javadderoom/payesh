@@ -176,9 +176,9 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByText(/کارشناس آموزش/)).toBeTruthy();
     expect(screen.getByText("تهران / منطقه ۵")).toBeTruthy();
     expect(screen.getByText("افزودن نیاز ساعتی")).toBeTruthy();
-    // Exact-match nodes: the table cell and the discipline select option
-    // (the mobile card renders it as "رشته: عربی", a longer text node).
-    expect(screen.getAllByText("عربی")).toHaveLength(2);
+    // One exact-match node: the table cell. The select shows only its chosen
+    // label, and the mobile card renders "رشته: عربی", a longer text node.
+    expect(screen.getAllByText("عربی")).toHaveLength(1);
     expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(2);
   });
 

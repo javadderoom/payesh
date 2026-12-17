@@ -260,3 +260,46 @@ button:not(:disabled):not([aria-disabled="true"]),
     justify-self: start;
   }
 }
+
+/* The custom select: the glass listbox pops out of the trigger, upward when
+   there is no room below, and long option lists scroll on a quiet thin bar
+   instead of a chunky system one. */
+@keyframes select-pop-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes select-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.select-panel {
+  animation: select-pop-down 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.select-panel[data-side="top"] {
+  animation-name: select-pop-up;
+}
+
+.select-panel ul {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+}
+
+.select-panel ul::-webkit-scrollbar {
+  width: 8px;
+}
+
+.select-panel ul::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(148 163 184 / 0.5);
+}
+
+.select-panel ul::-webkit-scrollbar-track {
+  background: transparent;
+}

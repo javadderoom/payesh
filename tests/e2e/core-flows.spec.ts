@@ -96,6 +96,51 @@ test("first login forces a password change, then the portal is responsive", asyn
     page.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")
   ).toBeVisible();
 
+  // 5b. The custom select opens its own glass listbox instead of the
+  //     browser's, keeps the chosen label on the trigger and submits through
+  //     the hidden field. Screenshots double as the visual check.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/personnel");
+  const staffCategory = page
+    .locator("aside")
+    .getByRole("combobox")
+    .first();
+  await staffCategory.click();
+  const listbox = page.getByRole("listbox");
+  await expect(listbox).toBeVisible();
+  expect(
+    await listbox.evaluate(
+      (el) => getComputedStyle(el.parentElement!).backdropFilter
+    )
+  ).not.toBe("none");
+  await page.screenshot({ path: "test-results/select-desktop.png" });
+  await page.getByRole("option", { name: "کادر مدرسه" }).click();
+  await expect(staffCategory).toContainText("کادر مدرسه");
+  await expect(listbox).toBeHidden();
+
+  // The hidden field carries the choice into the GET form, and the reloaded
+  // page shows it back on the trigger.
+  await page.getByRole("button", { name: "اعمال فیلتر" }).click();
+  await expect(page).toHaveURL(/staffCategory=school_staff/);
+  await expect(
+    page.locator("aside").getByRole("combobox").first()
+  ).toContainText("کادر مدرسه");
+
+  // On phones the same fields live in a sheet: the list opens inline there,
+  // and Escape closes the list before the sheet.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/personnel");
+  await page.getByRole("button", { name: "فیلتر پرسنل" }).click();
+  const filterSheet = page.getByRole("dialog");
+  await filterSheet.getByRole("combobox").first().click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.screenshot({ path: "test-results/select-mobile.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(filterSheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(filterSheet).toBeHidden();
+
   // 6. The menu is grouped, its rows are tall and show the pointer cursor,
   //    and the admin pages no longer repeat the menu as a tab strip.
   await page.setViewportSize({ width: 1280, height: 800 });

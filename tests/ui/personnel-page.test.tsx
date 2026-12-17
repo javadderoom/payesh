@@ -122,8 +122,9 @@ describe("PersonnelPage", () => {
     // Each name appears once in the table and once in the mobile card stack.
     expect(screen.getAllByText("جواد شیخ اعظمی")).toHaveLength(2);
     expect(screen.getAllByText("مریم احمدی")).toHaveLength(2);
-    // The filter select also lists the category labels.
-    expect(screen.getAllByText("کادر مدرسه")).toHaveLength(3);
+    // The filter select only shows its chosen label, so categories come from
+    // the table and the mobile card.
+    expect(screen.getAllByText("کادر مدرسه")).toHaveLength(2);
     expect(screen.getByText("۲۴ ساعت")).toBeTruthy();
   });
 
