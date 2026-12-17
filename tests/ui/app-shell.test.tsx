@@ -64,6 +64,21 @@ function renderShell() {
 }
 
 describe("AppShell", () => {
+  it("floats the content pane with the sidebar's inset and corners", () => {
+    renderShell();
+
+    const pane = screen.getByText("محتوای صفحه").closest(".portal-pane");
+    expect(pane).toBeTruthy();
+    // Same soft corner as the sidebar panel and the same 8px window inset.
+    expect(pane?.className).toContain("rounded-[var(--lg-sidebar-radius,16px)]");
+    expect(pane?.closest("main")?.className).toContain(
+      "m-[var(--lg-sidebar-inset,8px)]"
+    );
+    // The header sits inside the pane, so they share one rounded surface.
+    expect(pane?.querySelector("header")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "داشبورد" })).toBeTruthy();
+  });
+
   it("hides navigation items the user has no permission for", () => {
     renderShell();
 

@@ -105,13 +105,18 @@ export function AppShell({
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset>
-        <header className="flex items-center gap-3 border-b border-white/50 bg-white/45 px-4 py-3 backdrop-blur-xl">
-          <SidebarTrigger />
-          <h1 className="text-sm font-semibold text-slate-800">{title}</h1>
-          <span className="ms-auto text-xs text-slate-500">{user.fullName}</span>
-        </header>
-        <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</div>
+      {/* The content floats exactly like the sidebar panel: the library already
+          reserves the sidebar's room with a transparent border, and the margin
+          plus the shared radius give both surfaces the same 8px window inset. */}
+      <SidebarInset className="m-[var(--lg-sidebar-inset,8px)] min-h-0">
+        <div className="portal-pane flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--lg-sidebar-radius,16px)]">
+          <header className="flex items-center gap-3 border-b border-white/50 bg-white/30 px-4 py-3">
+            <SidebarTrigger />
+            <h1 className="text-sm font-semibold text-slate-800">{title}</h1>
+            <span className="ms-auto text-xs text-slate-500">{user.fullName}</span>
+          </header>
+          <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</div>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
