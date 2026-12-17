@@ -53,8 +53,18 @@ function renderShell() {
     <AppShell
       user={{ fullName: "کاربر آزمایشی", permissions: ["personnel.read"] }}
       navItems={[
-        { href: "/personnel", label: "پرسنل", permission: "personnel.read" },
-        { href: "/admin", label: "مدیریت", permission: "admin.manage" },
+        {
+          href: "/personnel",
+          label: "پرسنل",
+          permission: "personnel.read",
+          group: "سازمان و پرسنل",
+        },
+        {
+          href: "/admin",
+          label: "کاربران",
+          permission: "admin.manage",
+          group: "مدیریت",
+        },
       ]}
       title="داشبورد"
     >
@@ -79,11 +89,14 @@ describe("AppShell", () => {
     expect(screen.getByRole("heading", { name: "داشبورد" })).toBeTruthy();
   });
 
-  it("hides navigation items the user has no permission for", () => {
+  it("groups the menu by section and hides items without permission", () => {
     renderShell();
 
+    expect(screen.getByText("سازمان و پرسنل")).toBeTruthy();
     expect(screen.getAllByText("پرسنل").length).toBeGreaterThan(0);
+    // The admin group disappears whole when its only item is not allowed.
     expect(screen.queryAllByText("مدیریت")).toHaveLength(0);
+    expect(screen.queryByText("کاربران")).toBeNull();
     expect(screen.getByText("کاربر آزمایشی")).toBeTruthy();
     expect(screen.getByText("محتوای صفحه")).toBeTruthy();
   });

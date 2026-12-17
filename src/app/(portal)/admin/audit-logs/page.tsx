@@ -6,7 +6,6 @@ import { Pagination } from "@/components/ui/pagination";
 import { queryAuditLogs, type AuditLogRow } from "@/core/audit/audit-service";
 import { parseJalaliDate } from "@/core/jalali";
 import { requirePageUser } from "../../access";
-import { AdminNav } from "../admin-nav";
 import { AUDIT_MODULES } from "./audit-modules";
 import { AuditFilters } from "./filters";
 
@@ -154,15 +153,12 @@ export default async function AdminAuditLogsPage({
 
   return (
     <main className="space-y-4">
-      <header className="space-y-2">
-        <div className="space-y-0.5">
-          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-          <p className="text-xs text-slate-500">
-            {numberFa.format(data.total)} رویداد ممیزی
-            {module || action || fromRaw || toRaw ? " مطابق فیلتر" : " ثبت‌شده"}
-          </p>
-        </div>
-        <AdminNav />
+      <header className="space-y-0.5">
+        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+        <p className="text-xs text-slate-500">
+          {numberFa.format(data.total)} رویداد ممیزی
+          {module || action || fromRaw || toRaw ? " مطابق فیلتر" : " ثبت‌شده"}
+        </p>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">

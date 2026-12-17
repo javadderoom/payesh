@@ -56,11 +56,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const navItems = [
-  { href: "/", label: "داشبورد", shortLabel: "خانه" },
-  { href: "/org-units", label: "واحدهای سازمانی", shortLabel: "واحدها" },
-  { href: "/personnel", label: "پرسنل", shortLabel: "پرسنل" },
-  { href: "/reports", label: "گزارش‌ها", shortLabel: "گزارش‌ها" },
-  { href: "/admin/catalogs", label: "کاتالوگ‌ها", shortLabel: "کاتالوگ‌ها" },
+  { href: "/", label: "داشبورد", shortLabel: "خانه", group: "عمومی" },
+  {
+    href: "/org-units",
+    label: "واحدهای سازمانی",
+    shortLabel: "واحدها",
+    group: "سازمان و پرسنل",
+  },
+  { href: "/personnel", label: "پرسنل", shortLabel: "پرسنل", group: "سازمان و پرسنل" },
+  { href: "/reports", label: "گزارش‌ها", shortLabel: "گزارش‌ها", group: "گزارش‌ها" },
+  {
+    href: "/admin/catalogs",
+    label: "کاتالوگ‌ها",
+    shortLabel: "کاتالوگ‌ها",
+    group: "مدیریت",
+  },
 ];
 
 describe("MobileTabBar", () => {
@@ -82,11 +92,12 @@ describe("MobileTabBar", () => {
   it("opens the menu sheet for what the dock cannot hold and navigates", () => {
     render(<MobileTabBar navItems={navItems} fullName="کاربر آزمایشی" />);
 
-    expect(screen.queryByText("بخش‌های بیشتر")).toBeNull();
+    expect(screen.queryByText("مدیریت")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "منو" }));
 
-    expect(screen.getByText("بخش‌های بیشتر")).toBeTruthy();
+    // The overflow keeps its menu section heading inside the sheet.
+    expect(screen.getByText("مدیریت")).toBeTruthy();
     expect(screen.getByText("کاربر آزمایشی")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "کاتالوگ‌ها" }));
 

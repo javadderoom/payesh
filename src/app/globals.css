@@ -236,3 +236,17 @@ html [data-sonner-toast][data-type="warning"] {
     --width: calc(100vw - 24px) !important;
   }
 }
+
+/* Every enabled button is clickable, so it should say so with the pointer.
+   glisse deliberately keeps the platform arrow on quiet menu rows and Tailwind
+   v4 does not add the hand to buttons, which left the menus feeling inert. */
+button:not(:disabled):not([aria-disabled="true"]),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* Roomier sidebar rows: the library's 30px row is tight for Persian labels
+   and touch on tablets; 40px stays compact but comfortable. */
+.app-stage .lg-sidebar-menu-button {
+  min-height: 40px;
+}

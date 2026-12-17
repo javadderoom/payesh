@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutGrid, LogOut } from "lucide-react";
 import { Sheet } from "glisse";
-import type { AppNavItem } from "./app-shell";
+import { groupNavItems, type AppNavItem } from "./app-shell";
 
 export interface MobileTabBarProps {
   navItems: readonly AppNavItem[];
@@ -25,7 +25,7 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
   const [open, setOpen] = useState(false);
 
   const tabs = navItems.slice(0, MAX_TABS);
-  const overflow = navItems.slice(MAX_TABS);
+  const overflowGroups = groupNavItems(navItems.slice(MAX_TABS));
   const rightSide = tabs.slice(0, Math.ceil(tabs.length / 2));
   const leftSide = tabs.slice(Math.ceil(tabs.length / 2));
 
@@ -105,12 +105,12 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
             </div>
           </div>
 
-          {overflow.length > 0 && (
-            <div className="flex flex-col gap-1.5">
+          {overflowGroups.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1.5">
               <p className="px-1 text-[11px] font-medium text-slate-500">
-                بخش‌های بیشتر
+                {group.label}
               </p>
-              {overflow.map((item) => (
+              {group.items.map((item) => (
                 <button
                   key={item.href}
                   type="button"
@@ -123,7 +123,7 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
                 </button>
               ))}
             </div>
-          )}
+          ))}
 
           <button
             type="button"

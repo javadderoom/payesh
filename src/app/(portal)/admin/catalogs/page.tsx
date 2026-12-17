@@ -7,7 +7,6 @@ import {
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
 import { requirePageUser } from "../../access";
-import { AdminNav } from "../admin-nav";
 import { SetCurrentYearButton } from "./set-current-year-button";
 
 const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -43,14 +42,11 @@ export default async function AdminCatalogsPage() {
 
   return (
     <main className="space-y-4">
-      <header className="space-y-2">
-        <div className="space-y-0.5">
-          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-          <p className="text-xs text-slate-500">
-            کاتالوگ‌های پایه: سال تحصیلی، سمت‌ها و رشته‌های تدریس
-          </p>
-        </div>
-        <AdminNav />
+      <header className="space-y-0.5">
+        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+        <p className="text-xs text-slate-500">
+          کاتالوگ‌های پایه: سال تحصیلی، سمت‌ها و رشته‌های تدریس
+        </p>
       </header>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">

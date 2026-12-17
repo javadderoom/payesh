@@ -95,4 +95,33 @@ test("first login forces a password change, then the portal is responsive", asyn
   await expect(
     page.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")
   ).toBeVisible();
+
+  // 6. The menu is grouped, its rows are tall and show the pointer cursor,
+  //    and the admin pages no longer repeat the menu as a tab strip.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const firstRow = page.locator(".lg-sidebar-menu-button").first();
+  await expect(firstRow).toBeVisible();
+  const row = await firstRow.evaluate((el) => ({
+    height: el.getBoundingClientRect().height,
+    cursor: getComputedStyle(el).cursor,
+  }));
+  expect(row.cursor).toBe("pointer");
+  expect(row.height).toBeGreaterThanOrEqual(40);
+  await expect(
+    page.locator(".lg-sidebar-group-label", { hasText: "مدیریت" })
+  ).toBeVisible();
+
+  await page.goto("/admin/users");
+  await expect(page.locator('nav[aria-label="بخش مدیریت"]')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const dockButton = page
+    .locator('nav[aria-label="منوی پایین صفحه"] button')
+    .first();
+  await expect(dockButton).toBeVisible();
+  expect(
+    await dockButton.evaluate((el) => getComputedStyle(el).cursor)
+  ).toBe("pointer");
 });

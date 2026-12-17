@@ -28,6 +28,33 @@ export interface AppNavItem {
   icon?: ReactNode;
   /** Hidden unless the signed-in user holds this permission. */
   permission?: string;
+  /** Menu section heading; items without one share the "سایر" group. */
+  group?: string;
+}
+
+export interface NavGroup {
+  label: string;
+  items: AppNavItem[];
+}
+
+const FALLBACK_NAV_GROUP = "سایر";
+
+/** Split menu entries into sections, keeping the order they first appear in. */
+export function groupNavItems(items: readonly AppNavItem[]): NavGroup[] {
+  const groups = new Map<string, AppNavItem[]>();
+  for (const item of items) {
+    const label = item.group ?? FALLBACK_NAV_GROUP;
+    const bucket = groups.get(label);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      groups.set(label, [item]);
+    }
+  }
+  return Array.from(groups, ([label, groupItems]) => ({
+    label,
+    items: groupItems,
+  }));
 }
 
 export interface AppShellUser {
@@ -76,24 +103,26 @@ export function AppShell({
         </SidebarHeader>
 
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>بخش‌ها</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {visibleItems.map((item) => (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      onClick={() => router.push(item.href)}
-                      aria-current={pathname === item.href ? "page" : undefined}
-                    >
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {groupNavItems(visibleItems).map((group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        onClick={() => router.push(item.href)}
+                        aria-current={pathname === item.href ? "page" : undefined}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </SidebarContent>
 
         <SidebarFooter>

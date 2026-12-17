@@ -4,7 +4,6 @@ import {
 } from "@/components/ui/responsive-data-view";
 import { listRoles, listUsers } from "@/modules/admin/service";
 import { requirePageUser } from "../../access";
-import { AdminNav } from "../admin-nav";
 import { CreateUserForm } from "./create-user-form";
 import { ToggleUserButton } from "./toggle-user-button";
 
@@ -113,15 +112,12 @@ export default async function AdminUsersPage() {
 
   return (
     <main className="space-y-4">
-      <header className="space-y-2">
-        <div className="space-y-0.5">
-          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-          <p className="text-xs text-slate-500">
-            {numberFa.format(activeUsers)} کاربر فعال از{" "}
-            {numberFa.format(users.length)} کاربر
-          </p>
-        </div>
-        <AdminNav />
+      <header className="space-y-0.5">
+        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+        <p className="text-xs text-slate-500">
+          {numberFa.format(activeUsers)} کاربر فعال از{" "}
+          {numberFa.format(users.length)} کاربر
+        </p>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">

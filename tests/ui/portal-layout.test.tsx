@@ -78,9 +78,12 @@ describe("PortalLayout", () => {
     expect(container.querySelector(".app-stage")).toBeTruthy();
     expect(screen.getByText("کاربر آزمایشی")).toBeTruthy();
     expect(screen.getByText("داشبورد")).toBeTruthy();
+    expect(screen.getByText("سازمان و پرسنل")).toBeTruthy();
     expect(screen.getAllByText("پرسنل").length).toBeGreaterThan(0);
     expect(screen.queryByText("واحدهای سازمانی")).toBeNull();
-    expect(screen.queryByText("کاربران و نقش‌ها")).toBeNull();
+    expect(screen.queryByText("کاربران")).toBeNull();
+    expect(screen.queryByText("نقش‌ها و دسترسی‌ها")).toBeNull();
+    expect(screen.queryByText("مدیریت")).toBeNull();
     expect(screen.getByText("محتوای داشبورد")).toBeTruthy();
   });
 

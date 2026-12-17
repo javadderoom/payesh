@@ -1,7 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { listRoles } from "@/modules/admin/service";
 import { requirePageUser } from "../../access";
-import { AdminNav } from "../admin-nav";
 import { PERMISSION_LABELS } from "../permission-labels";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
@@ -12,14 +11,11 @@ export default async function AdminRolesPage() {
 
   return (
     <main className="space-y-4">
-      <header className="space-y-2">
-        <div className="space-y-0.5">
-          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-          <p className="text-xs text-slate-500">
-            {numberFa.format(roles.length)} نقش تعریف‌شده
-          </p>
-        </div>
-        <AdminNav />
+      <header className="space-y-0.5">
+        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+        <p className="text-xs text-slate-500">
+          {numberFa.format(roles.length)} نقش تعریف‌شده
+        </p>
       </header>
 
       <section
