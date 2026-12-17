@@ -82,8 +82,8 @@ describe("AppShell", () => {
   it("hides navigation items the user has no permission for", () => {
     renderShell();
 
-    expect(screen.getByText("پرسنل")).toBeTruthy();
-    expect(screen.queryByText("مدیریت")).toBeNull();
+    expect(screen.getAllByText("پرسنل").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("مدیریت")).toHaveLength(0);
     expect(screen.getByText("کاربر آزمایشی")).toBeTruthy();
     expect(screen.getByText("محتوای صفحه")).toBeTruthy();
   });

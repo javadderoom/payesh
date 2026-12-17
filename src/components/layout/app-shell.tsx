@@ -18,10 +18,13 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "glisse";
+import { MobileTabBar } from "./mobile-tab-bar";
 
 export interface AppNavItem {
   href: string;
   label: string;
+  /** Shorter label for the phone dock; falls back to `label`. */
+  shortLabel?: string;
   icon?: ReactNode;
   /** Hidden unless the signed-in user holds this permission. */
   permission?: string;
@@ -111,13 +114,21 @@ export function AppShell({
       <SidebarInset className="m-[var(--lg-sidebar-inset,8px)] min-h-0">
         <div className="portal-pane flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--lg-sidebar-radius,16px)]">
           <header className="flex items-center gap-3 border-b border-white/50 bg-white/30 px-4 py-3">
-            <SidebarTrigger />
+            <div className="hidden md:block">
+              <SidebarTrigger />
+            </div>
             <h1 className="text-sm font-semibold text-slate-800">{title}</h1>
             <span className="ms-auto text-xs text-slate-500">{user.fullName}</span>
           </header>
-          <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</div>
+          <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+            {children}
+            {/* Clearance for the floating phone dock. */}
+            <div className="h-24 md:hidden" aria-hidden="true" />
+          </div>
         </div>
       </SidebarInset>
+
+      <MobileTabBar navItems={visibleItems} fullName={user.fullName} />
     </SidebarProvider>
   );
 }
