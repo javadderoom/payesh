@@ -62,6 +62,51 @@
     mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
     pointer-events: none;
   }
+
+  /* Aurora backdrop for the signed-in portal. The fixed pseudo-element keeps
+     the colour anchored to the viewport while long pages scroll over it, and
+     a touch more colour than a flat grey page is what makes the glass read. */
+  .app-stage {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(165deg, #eef6ff 0%, #f2f2ff 48%, #fdf2f9 100%);
+  }
+
+  .app-stage::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(50rem 34rem at 88% -4%, rgb(56 189 248 / 0.5), transparent 62%),
+      radial-gradient(46rem 32rem at -6% 16%, rgb(129 140 248 / 0.42), transparent 62%),
+      radial-gradient(40rem 30rem at 52% 36%, rgb(125 211 252 / 0.32), transparent 65%),
+      radial-gradient(44rem 30rem at 58% 108%, rgb(244 114 182 / 0.3), transparent 62%),
+      radial-gradient(34rem 26rem at 6% 92%, rgb(45 212 191 / 0.26), transparent 62%);
+  }
+
+  /* Frosted surface shared by portal cards, tables, forms and panels. */
+  .glass-panel {
+    border: 1px solid rgb(255 255 255 / 0.55);
+    background: rgb(255 255 255 / 0.46);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 18px 40px -32px rgb(2 32 71 / 0.4);
+  }
+
+  /* Denser frost for data-heavy surfaces where text must stay crisp. */
+  .glass-panel-strong {
+    background: rgb(255 255 255 / 0.6);
+  }
+
+  /* Inner rows and chips that sit on top of a glass panel. */
+  .glass-inset {
+    background: rgb(255 255 255 / 0.42);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  }
 }
 
 /* glisse declares its glass tokens on the themed element itself and caps every
@@ -100,6 +145,24 @@
   --lg-glass-active: rgb(255 255 255 / 0.6);
   -webkit-backdrop-filter: blur(10px) saturate(1.8);
   backdrop-filter: blur(10px) saturate(1.8);
+}
+
+/* Portal glass tokens: same trick as the auth stage, tuned a little denser so
+   long tables and forms stay readable on top of the aurora. */
+.app-stage[data-theme="light"] {
+  --lg-glass: rgb(255 255 255 / 0.5);
+  --lg-glass-active: rgb(255 255 255 / 0.68);
+  --lg-sidebar-glass: rgb(255 255 255 / 0.4);
+  --lg-field-glass: rgb(255 255 255 / 0.5);
+  --lg-field-glass-active: rgb(255 255 255 / 0.7);
+  --lg-field-saturate: 2;
+  --lg-within: rgb(255 255 255 / 0.48);
+  --lg-within-active: rgb(255 255 255 / 0.7);
+  --lg-saturate: 1.7;
+}
+
+.app-stage .lg-glass {
+  --lg-blur: 16px;
 }
 
 /* Sonner toasts wear the app's glass and keep the Persian font. The html

@@ -22,7 +22,7 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4">
+    <section className="glass-panel rounded-2xl p-4">
       <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
         {icon}
         {title}
@@ -62,7 +62,7 @@ export default async function AdminCatalogsPage() {
             {years.map((year) => (
               <li
                 key={year.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/60"
+                className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
               >
                 <div className="space-y-0.5">
                   <p className="flex items-center gap-1 font-medium text-slate-800">
@@ -93,7 +93,7 @@ export default async function AdminCatalogsPage() {
             {positions.map((position) => (
               <li
                 key={position.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/60"
+                className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
               >
                 <div className="space-y-0.5">
                   <p className="font-medium text-slate-800">{position.title}</p>
@@ -118,7 +118,7 @@ export default async function AdminCatalogsPage() {
             {disciplines.map((discipline) => (
               <li
                 key={discipline.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/60"
+                className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
               >
                 <span className="font-medium text-slate-800">
                   {discipline.name}

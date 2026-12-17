@@ -24,7 +24,7 @@ export default async function PortalLayout({
   }
 
   return (
-    <div data-theme="light" className="min-h-screen bg-slate-100">
+    <div data-theme="light" className="app-stage min-h-screen">
       <AppShell
         user={{
           fullName: user.fullName,

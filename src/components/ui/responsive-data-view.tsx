@@ -33,7 +33,7 @@ export function ResponsiveDataView<T>({
 }: ResponsiveDataViewProps<T>) {
   if (rows.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-sm text-slate-500">
+      <div className="glass-panel rounded-2xl border-dashed p-8 text-center text-sm text-slate-500">
         {emptyState ?? "داده‌ای برای نمایش نیست."}
       </div>
     );
@@ -44,9 +44,9 @@ export function ResponsiveDataView<T>({
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
+      <div className="glass-panel glass-panel-strong hidden overflow-x-auto rounded-2xl md:block">
         <table className="w-full text-right text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-white/50 bg-white/35 text-xs text-slate-500">
             <tr>
               {columns.map((column) => (
                 <th
@@ -59,9 +59,9 @@ export function ResponsiveDataView<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-white/45">
             {rows.map((row, index) => (
-              <tr key={rowKey(row, index)} className="hover:bg-slate-50/70">
+              <tr key={rowKey(row, index)} className="hover:bg-white/40">
                 {columns.map((column) => (
                   <td
                     key={column.key}

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 const numberFa = new Intl.NumberFormat("fa-IR");
 
 const linkClass =
-  "inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50";
+  "inline-flex min-h-9 items-center gap-1 rounded-xl bg-white/50 px-3 font-medium text-slate-700 ring-1 ring-white/60 backdrop-blur transition-colors hover:bg-white/75";
 const disabledClass =
   "inline-flex min-h-9 items-center gap-1 rounded-xl px-3 font-medium text-slate-400";
 

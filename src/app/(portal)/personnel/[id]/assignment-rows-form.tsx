@@ -84,7 +84,7 @@ export function AssignmentRowsForm({
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+      className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-800">
@@ -109,7 +109,7 @@ export function AssignmentRowsForm({
       {rows.map((key, index) => (
         <fieldset
           key={key}
-          className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3"
+          className="glass-inset space-y-3 rounded-xl p-3"
         >
           <legend className="px-1 text-[11px] font-medium text-slate-500">
             ردیف {index + 1}

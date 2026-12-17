@@ -191,7 +191,7 @@ export default async function DashboardPage() {
 
                 <div className="space-y-2">
                   {isStaffingEmpty ? (
-                    <p className="flex items-start gap-2 rounded-xl bg-slate-50/80 px-3 py-2 text-xs leading-5 text-slate-600 ring-1 ring-slate-200/70">
+                    <p className="glass-inset flex items-start gap-2 rounded-xl px-3 py-2 text-xs leading-5 text-slate-600">
                       هنوز نیاز ساعتی یا ابلاغی برای امسال ثبت نشده است.
                     </p>
                   ) : (

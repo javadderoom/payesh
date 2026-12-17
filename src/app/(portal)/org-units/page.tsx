@@ -133,7 +133,7 @@ export default async function OrgUnitsPage({
             renderCard={(row) => (
               <Link
                 href={`/org-units/${row.id}`}
-                className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-shadow hover:shadow-sm"
+                className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold text-slate-900">

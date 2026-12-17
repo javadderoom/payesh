@@ -24,7 +24,7 @@ export function FilterDrawer({
 }: FilterDrawerProps) {
   return (
     <>
-      <aside className="hidden rounded-2xl border border-slate-200 bg-white p-4 lg:block">
+      <aside className="glass-panel hidden rounded-2xl p-4 lg:block">
         {children}
       </aside>
 

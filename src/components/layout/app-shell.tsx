@@ -106,7 +106,7 @@ export function AppShell({
       </Sidebar>
 
       <SidebarInset>
-        <header className="flex items-center gap-3 border-b border-slate-200/70 bg-white/70 px-4 py-3 backdrop-blur">
+        <header className="flex items-center gap-3 border-b border-white/50 bg-white/45 px-4 py-3 backdrop-blur-xl">
           <SidebarTrigger />
           <h1 className="text-sm font-semibold text-slate-800">{title}</h1>
           <span className="ms-auto text-xs text-slate-500">{user.fullName}</span>

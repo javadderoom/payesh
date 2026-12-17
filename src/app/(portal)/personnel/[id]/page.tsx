@@ -220,7 +220,7 @@ export default async function PersonnelDetailPage({
 
       <section
         aria-label="مشخصات پرسنلی"
-        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+        className="glass-panel rounded-2xl p-4 sm:p-5"
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetaItem label="شماره پرسنلی" value={person.personnelCode ?? "—"} />
@@ -283,7 +283,7 @@ export default async function PersonnelDetailPage({
         </h2>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="glass-panel rounded-2xl p-4">
             {person.yearlyProfiles.length === 0 ? (
               <p className="text-sm text-slate-500">
                 موظفی سالانه‌ای ثبت نشده است؛ موظفی پیش‌فرض پرونده اعمال می‌شود.
@@ -293,7 +293,7 @@ export default async function PersonnelDetailPage({
                 {person.yearlyProfiles.map((profile) => (
                   <li
                     key={profile.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/60"
+                    className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
                   >
                     <span className="flex items-center gap-1 text-slate-700">
                       <span dir="ltr" className="inline-block font-medium">
@@ -351,7 +351,7 @@ export default async function PersonnelDetailPage({
           getRowKey={(row) => row.id}
           emptyState="هنوز ابلاغی برای این فرد ثبت نشده است."
           renderCard={(row) => (
-            <article className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+            <article className="glass-panel space-y-2 rounded-2xl p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold text-slate-900">
@@ -396,7 +396,7 @@ export default async function PersonnelDetailPage({
               disciplines={disciplines}
             />
           ) : (
-            <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4 text-center text-xs text-slate-500">
+            <p className="glass-panel rounded-2xl border-dashed p-4 text-center text-xs text-slate-500">
               <UserRound className="mx-auto mb-1 h-4 w-4" aria-hidden="true" />
               برای ثبت ابلاغ، ابتدا باید واحدی سازمانی وجود داشته باشد و به
               فهرست واحدها دسترسی داشته باشید.

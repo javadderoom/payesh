@@ -68,7 +68,7 @@ export function StaffingNeedForm({
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+      className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-800">
@@ -95,7 +95,7 @@ export function StaffingNeedForm({
             name="teachingDisciplineId"
             value={editing.disciplineId}
           />
-          <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-5 text-slate-600 ring-1 ring-slate-200/70">
+          <p className="glass-inset rounded-xl px-3 py-2 text-[11px] leading-5 text-slate-600">
             نقش و رشته در ویرایش ثابت‌اند؛ برای تغییرشان نیاز را حذف و از نو
             ثبت کنید.
           </p>
@@ -163,7 +163,7 @@ export function StaffingNeedForm({
           name="notes"
           rows={2}
           defaultValue={editing?.notes ?? ""}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-sky-400"
+          className="rounded-xl border border-white/60 bg-white/55 px-3 py-2 text-sm text-slate-800 outline-none backdrop-blur transition-colors placeholder:text-slate-400 focus:border-sky-400"
         />
       </label>
 

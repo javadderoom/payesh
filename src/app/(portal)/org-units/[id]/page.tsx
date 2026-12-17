@@ -141,7 +141,7 @@ export default async function OrgUnitDetailPage({
 
       <section
         aria-label="مشخصات واحد"
-        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+        className="glass-panel rounded-2xl p-4 sm:p-5"
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetaItem
@@ -219,7 +219,7 @@ export default async function OrgUnitDetailPage({
         </div>
 
         {!currentYear ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-500">
+          <p className="glass-panel rounded-2xl border-dashed p-6 text-center text-sm text-slate-500">
             سال تحصیلی تعریف نشده است؛ ابتدا سال تحصیلی را در کاتالوگ‌ها ثبت
             کنید.
           </p>
@@ -233,7 +233,7 @@ export default async function OrgUnitDetailPage({
                 getRowKey={(need) => need.id}
                 emptyState="برای این واحد هنوز نیاز ساعتی ثبت نشده است."
                 renderCard={(need) => (
-                  <article className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+                  <article className="glass-panel space-y-2 rounded-2xl p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-slate-900">

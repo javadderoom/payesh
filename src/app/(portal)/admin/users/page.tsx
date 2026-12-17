@@ -133,7 +133,7 @@ export default async function AdminUsersPage() {
             getRowKey={(row) => row.id}
             emptyState="کاربری ثبت نشده است."
             renderCard={(row) => (
-              <article className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+              <article className="glass-panel space-y-2 rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold text-slate-900">{row.fullName}</p>
                   <UserStatus user={row} />

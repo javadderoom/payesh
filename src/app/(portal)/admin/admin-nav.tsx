@@ -15,7 +15,7 @@ export function AdminNav() {
         <Link
           key={item.href}
           href={item.href}
-          className="rounded-full bg-white px-3 py-1.5 font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:text-slate-900 hover:ring-slate-300"
+          className="rounded-full bg-white/45 px-3 py-1.5 font-medium text-slate-600 ring-1 ring-white/60 backdrop-blur transition-colors hover:text-slate-900 hover:ring-white"
         >
           {item.label}
         </Link>

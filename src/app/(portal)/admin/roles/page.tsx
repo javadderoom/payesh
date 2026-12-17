@@ -29,7 +29,7 @@ export default async function AdminRolesPage() {
         {roles.map((role) => (
           <article
             key={role.id}
-            className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+            className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">

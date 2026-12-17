@@ -43,7 +43,7 @@ export function YearlyProfileForm({
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+      className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
     >
       <h3 className="text-sm font-semibold text-slate-800">ثبت موظفی سالانه</h3>
       <input type="hidden" name="personnelId" value={personnelId} />

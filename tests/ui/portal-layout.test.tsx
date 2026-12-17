@@ -69,8 +69,13 @@ describe("PortalLayout", () => {
   it("renders the shell with only the navigation the user may see", async () => {
     getCurrentUserMock.mockResolvedValue(signedInUser);
 
-    render(await PortalLayout({ children: <p>محتوای داشبورد</p> }));
+    const { container } = render(
+      await PortalLayout({ children: <p>محتوای داشبورد</p> })
+    );
 
+    // The aurora backdrop is what the frosted surfaces bend; without it the
+    // whole portal collapses back to flat grey.
+    expect(container.querySelector(".app-stage")).toBeTruthy();
     expect(screen.getByText("کاربر آزمایشی")).toBeTruthy();
     expect(screen.getByText("داشبورد")).toBeTruthy();
     expect(screen.getByText("پرسنل")).toBeTruthy();

@@ -39,7 +39,7 @@ export function CreateUserForm({
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+      className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
     >
       <h2 className="text-sm font-semibold text-slate-800">ساخت کاربر جدید</h2>
 
