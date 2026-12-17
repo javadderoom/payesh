@@ -29,6 +29,13 @@ beforeAll(() => {
       disconnect() {}
     }
   );
+  // jsdom has no modal dialog implementation; the confirm only needs the state.
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: false,
     media: query,
@@ -101,7 +108,7 @@ describe("AppShell", () => {
     expect(screen.getByText("محتوای صفحه")).toBeTruthy();
   });
 
-  it("logs out and returns to the login page", async () => {
+  it("asks before logging out, then returns to the login page", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ ok: true }),
@@ -111,8 +118,30 @@ describe("AppShell", () => {
     renderShell();
     fireEvent.click(screen.getByText("خروج"));
 
+    // The menu row only asks; nothing is sent until the dialog is confirmed.
+    expect(
+      screen.getByText(
+        "از حساب کاربری خارج می‌شوید؟ برای ادامه باید دوباره وارد شوید."
+      )
+    ).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "بله، خروج" }));
+
     await waitFor(() => expect(push).toHaveBeenCalledWith("/login"));
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the session when logging out is cancelled", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderShell();
+    fireEvent.click(screen.getByText("خروج"));
+    fireEvent.click(screen.getByRole("button", { name: "انصراف" }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

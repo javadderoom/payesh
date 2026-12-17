@@ -124,4 +124,18 @@ test("first login forces a password change, then the portal is responsive", asyn
   expect(
     await dockButton.evaluate((el) => getComputedStyle(el).cursor)
   ).toBe("pointer");
+
+  // 7. On phones the sheet closes from the physical right, and signing out
+  //    asks first instead of dropping the session at once.
+  await page.getByRole("button", { name: "منو" }).click();
+  const sheetClose = page.locator(".lg-sheet-close");
+  await expect(sheetClose).toBeVisible();
+  const closeBox = await sheetClose.boundingBox();
+  expect(closeBox!.x + closeBox!.width / 2).toBeGreaterThan(375 / 2);
+
+  await page.getByRole("button", { name: /خروج از حساب/ }).click();
+  const confirmLogout = page.getByRole("button", { name: "بله، خروج" });
+  await expect(confirmLogout).toBeVisible();
+  await page.getByRole("button", { name: "انصراف" }).click();
+  await expect(confirmLogout).toBeHidden();
 });

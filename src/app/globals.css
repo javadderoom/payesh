@@ -250,3 +250,13 @@ button:not(:disabled):not([aria-disabled="true"]),
 .app-stage .lg-sidebar-menu-button {
   min-height: 40px;
 }
+
+/* On phones the sheet's close button stays on the physical right edge, where
+   a right-handed thumb reaches it, instead of mirroring to the left with the
+   rest of the RTL layout. */
+@media (max-width: 767px) {
+  .lg-sheet-bar > .lg-sheet-close {
+    grid-column: 1;
+    justify-self: start;
+  }
+}

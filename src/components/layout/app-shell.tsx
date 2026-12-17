@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
@@ -18,6 +18,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "glisse";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MobileTabBar } from "./mobile-tab-bar";
 
 export interface AppNavItem {
@@ -79,12 +80,14 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const visibleItems = navItems.filter(
     (item) => !item.permission || user.permissions?.includes(item.permission)
   );
 
   async function handleLogout() {
+    setConfirmLogout(false);
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
@@ -128,7 +131,7 @@ export function AppShell({
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={handleLogout}>
+              <SidebarMenuButton onClick={() => setConfirmLogout(true)}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>خروج</span>
               </SidebarMenuButton>
@@ -158,6 +161,16 @@ export function AppShell({
       </SidebarInset>
 
       <MobileTabBar navItems={visibleItems} fullName={user.fullName} />
+
+      <ConfirmDialog
+        open={confirmLogout}
+        onOpenChange={setConfirmLogout}
+        title="خروج از حساب"
+        description="از حساب کاربری خارج می‌شوید؟ برای ادامه باید دوباره وارد شوید."
+        confirmLabel="بله، خروج"
+        destructive
+        onConfirm={handleLogout}
+      />
     </SidebarProvider>
   );
 }

@@ -104,13 +104,16 @@ describe("MobileTabBar", () => {
     expect(push).toHaveBeenCalledWith("/admin/catalogs");
   });
 
-  it("signs out from the menu sheet", async () => {
+  it("asks in the menu sheet before signing out", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<MobileTabBar navItems={navItems} fullName="کاربر آزمایشی" />);
     fireEvent.click(screen.getByRole("button", { name: "منو" }));
     fireEvent.click(screen.getByRole("button", { name: /خروج از حساب/ }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "بله، خروج" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/login"));
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", {

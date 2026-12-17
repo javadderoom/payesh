@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutGrid, LogOut } from "lucide-react";
 import { Sheet } from "glisse";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { groupNavItems, type AppNavItem } from "./app-shell";
 
 export interface MobileTabBarProps {
@@ -23,6 +24,7 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const tabs = navItems.slice(0, MAX_TABS);
   const overflowGroups = groupNavItems(navItems.slice(MAX_TABS));
@@ -38,6 +40,7 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
   }
 
   async function handleLogout() {
+    setConfirmLogout(false);
     setOpen(false);
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -127,7 +130,7 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
 
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => setConfirmLogout(true)}
             className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -135,6 +138,16 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
           </button>
         </div>
       </Sheet>
+
+      <ConfirmDialog
+        open={confirmLogout}
+        onOpenChange={setConfirmLogout}
+        title="خروج از حساب"
+        description="از حساب کاربری خارج می‌شوید؟ برای ادامه باید دوباره وارد شوید."
+        confirmLabel="بله، خروج"
+        destructive
+        onConfirm={handleLogout}
+      />
     </nav>
   );
 }
