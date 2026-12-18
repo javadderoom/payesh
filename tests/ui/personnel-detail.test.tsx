@@ -241,6 +241,11 @@ describe("PersonnelDetailPage", () => {
     expect(screen.getAllByText("عربی").length).toBeGreaterThan(0);
     expect(screen.getByText("ثبت موظفی سالانه")).toBeTruthy();
     expect(screen.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: /ویرایش مشخصات/ })
+        .getAttribute("href")
+    ).toBe(`/personnel/${PERSON_ID}/edit`);
     expect(getPersonnelDetailMock).toHaveBeenCalledWith(
       editorUser,
       PERSON_ID,
@@ -255,6 +260,7 @@ describe("PersonnelDetailPage", () => {
 
     expect(screen.queryByText("ثبت موظفی سالانه")).toBeNull();
     expect(screen.queryByText("افزودن ابلاغ (چند ردیف هم‌زمان)")).toBeNull();
+    expect(screen.queryByRole("link", { name: /ویرایش مشخصات/ })).toBeNull();
   });
 
   it("renders the not-found page when the person is missing", async () => {

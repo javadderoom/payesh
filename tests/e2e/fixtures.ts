@@ -6,6 +6,8 @@ import {
   assignments,
   orgUnits,
   personnel,
+  personnelQualifiedDisciplines,
+  personnelYearlyProfiles,
   roles,
   sessions,
   unitStaffingNeeds,
@@ -15,10 +17,32 @@ import {
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import {
   E2E_ADMIN,
+  E2E_ENTRY_NATIONAL_CODE,
   E2E_PERSONNEL_NATIONAL_CODE,
   E2E_UNIT_CODE,
   E2E_UNIT_NAME,
 } from "./test-data";
+
+/**
+ * Removes the person the browser entry flow creates. Runs before setup and
+ * after the test, so a failed earlier run cannot block the next one.
+ */
+async function removeEntryPerson() {
+  const [entry] = await db
+    .select({ id: personnel.id })
+    .from(personnel)
+    .where(eq(personnel.nationalCode, E2E_ENTRY_NATIONAL_CODE))
+    .limit(1);
+  if (!entry) return;
+  await db.delete(assignments).where(eq(assignments.personnelId, entry.id));
+  await db
+    .delete(personnelYearlyProfiles)
+    .where(eq(personnelYearlyProfiles.personnelId, entry.id));
+  await db
+    .delete(personnelQualifiedDisciplines)
+    .where(eq(personnelQualifiedDisciplines.personnelId, entry.id));
+  await db.delete(personnel).where(eq(personnel.id, entry.id));
+}
 
 /**
  * Resets a dedicated super-admin user (forced password change) and one
@@ -27,6 +51,7 @@ import {
  */
 async function setup() {
   await seedDefaultRolesAndCatalogs();
+  await removeEntryPerson();
 
   const [superAdminRole] = await db
     .select()
@@ -187,6 +212,8 @@ async function setup() {
 
 /** Removes every row the E2E setup created. */
 async function teardown() {
+  await removeEntryPerson();
+
   const [unit] = await db
     .select({ id: orgUnits.id })
     .from(orgUnits)

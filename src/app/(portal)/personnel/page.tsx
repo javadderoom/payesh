@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
 import { Pagination } from "@/components/ui/pagination";
+import { hasPermission } from "@/core/rbac/permissions";
 import { listTeachingDisciplines } from "@/modules/catalogs/service";
 import { listPersonnel } from "@/modules/personnel/personnel-service";
 import { requirePageUser } from "../access";
@@ -92,6 +94,7 @@ export default async function PersonnelPage({
   ]);
   const rows = data.items as PersonnelRow[];
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const canEdit = hasPermission(user, "personnel:edit");
 
   const columns: DataColumn<PersonnelRow>[] = [
     {
@@ -152,12 +155,25 @@ export default async function PersonnelPage({
 
   return (
     <main className="space-y-4">
-      <header className="space-y-0.5">
-        <h1 className="text-lg font-bold text-slate-900">پرسنل</h1>
-        <p className="text-xs text-slate-500">
-          {numberFa.format(data.total)} پرونده
-          {search || staffCategory || disciplineId ? " مطابق فیلتر" : " ثبت‌شده"}
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <h1 className="text-lg font-bold text-slate-900">پرسنل</h1>
+          <p className="text-xs text-slate-500">
+            {numberFa.format(data.total)} پرونده
+            {search || staffCategory || disciplineId
+              ? " مطابق فیلتر"
+              : " ثبت‌شده"}
+          </p>
+        </div>
+        {canEdit ? (
+          <Link
+            href="/personnel/new"
+            className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-sky-700"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            ثبت پرسنل جدید
+          </Link>
+        ) : null}
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">

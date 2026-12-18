@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   E2E_ADMIN,
+  E2E_ENTRY_FULL_NAME,
+  E2E_ENTRY_NATIONAL_CODE,
   E2E_PERSONNEL_NAME,
   E2E_UNIT_NAME,
 } from "./test-data";
@@ -59,7 +61,7 @@ test("first login forces a password change, then the portal is responsive", asyn
   ).toBeVisible();
 
   // 3. No horizontal overflow at phone, tablet and desktop widths.
-  for (const path of ["/", "/org-units", "/personnel"]) {
+  for (const path of ["/", "/org-units", "/personnel", "/personnel/new"]) {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       await page.goto(path);
@@ -140,6 +142,33 @@ test("first login forces a password change, then the portal is responsive", asyn
   await expect(filterSheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(filterSheet).toBeHidden();
+
+  // 5c. Employee entry: register a new profile from the form, then correct
+  //     one field on the edit page and land back on the profile.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/personnel");
+  await page.getByRole("link", { name: "ثبت پرسنل جدید" }).click();
+  await expect(page).toHaveURL(/\/personnel\/new$/);
+  await page.getByLabel("نام", { exact: true }).fill("ورود");
+  await page.getByLabel("نام خانوادگی").fill("آزمون E2E");
+  await page.getByLabel("کد ملی").fill(E2E_ENTRY_NATIONAL_CODE);
+  await page.screenshot({ path: "test-results/personnel-entry-desktop.png" });
+  await page.getByRole("button", { name: "ثبت پرسنل" }).click();
+  await expect(page).toHaveURL(/\/personnel\/[0-9a-f-]{36}$/);
+  await expect(
+    page.getByRole("heading", { name: E2E_ENTRY_FULL_NAME })
+  ).toBeVisible();
+  await page.getByRole("link", { name: /ویرایش مشخصات/ }).click();
+  await page.getByLabel("نام پدر").fill("پدر آزمون");
+  await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+  await expect(page).toHaveURL(/\/personnel\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("پدر آزمون")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/personnel/new");
+  await page.screenshot({
+    path: "test-results/personnel-entry-mobile.png",
+    fullPage: true,
+  });
 
   // 6. The menu is grouped, its rows are tall and show the pointer cursor,
   //    and the admin pages no longer repeat the menu as a tab strip.

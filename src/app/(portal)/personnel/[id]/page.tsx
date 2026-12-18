@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ClipboardList, GraduationCap, UserRound } from "lucide-react";
+import { ArrowRight, ClipboardList, GraduationCap, Pencil, UserRound } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
@@ -215,6 +215,15 @@ export default async function PersonnelDetailPage({
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200/70">
             {person.employmentStatus}
           </span>
+          {canEdit ? (
+            <Link
+              href={`/personnel/${person.id}/edit`}
+              className="inline-flex items-center gap-1 rounded-full border border-sky-200/70 bg-sky-50/80 px-2.5 py-0.5 font-medium text-sky-800 transition-colors hover:bg-sky-100"
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              ویرایش مشخصات
+            </Link>
+          ) : null}
         </div>
       </header>
 

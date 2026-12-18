@@ -126,6 +126,29 @@ describe("PersonnelPage", () => {
     // the table and the mobile card.
     expect(screen.getAllByText("کادر مدرسه")).toHaveLength(2);
     expect(screen.getByText("۲۴ ساعت")).toBeTruthy();
+    // A view-only user gets no entry link.
+    expect(
+      screen.queryByRole("link", { name: /ثبت پرسنل جدید/ })
+    ).toBeNull();
+  });
+
+  it("offers the entry link to a user who can edit personnel", async () => {
+    getCurrentUserMock.mockResolvedValue({
+      ...user,
+      permissions: ["personnel:view", "personnel:edit"],
+    });
+    listPersonnelMock.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    });
+
+    render(await PersonnelPage({ searchParams: Promise.resolve({}) }));
+
+    expect(
+      screen.getByRole("link", { name: /ثبت پرسنل جدید/ }).getAttribute("href")
+    ).toBe("/personnel/new");
   });
 
   it("passes parsed filters to the service and renders pagination", async () => {
