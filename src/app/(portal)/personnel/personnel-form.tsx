@@ -3,6 +3,7 @@
 import {
   useActionState,
   useEffect,
+  useId,
   type ComponentProps,
   type ReactNode,
 } from "react";
@@ -111,13 +112,17 @@ function SelectField({
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
   return (
-    <fieldset className="glass-panel space-y-3 rounded-2xl p-4">
-      <legend className="px-1 text-sm font-semibold text-slate-800">
+    <section
+      aria-labelledby={titleId}
+      className="glass-panel space-y-3 rounded-2xl p-4"
+    >
+      <h2 id={titleId} className="text-sm font-semibold text-slate-800">
         {title}
-      </legend>
+      </h2>
       {children}
-    </fieldset>
+    </section>
   );
 }
 
