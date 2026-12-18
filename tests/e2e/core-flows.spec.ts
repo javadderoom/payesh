@@ -3,6 +3,8 @@ import {
   E2E_ADMIN,
   E2E_ENTRY_FULL_NAME,
   E2E_ENTRY_NATIONAL_CODE,
+  E2E_IMPORT_CORRECTED_FULL_NAME,
+  E2E_IMPORT_CORRECTED_NATIONAL_CODE,
   E2E_IMPORT_FULL_NAME,
   E2E_IMPORT_NATIONAL_CODE,
   E2E_PERSONNEL_NAME,
@@ -172,8 +174,8 @@ test("first login forces a password change, then the portal is responsive", asyn
     fullPage: true,
   });
 
-  // 5d. Bulk import: upload a Ministry-style CSV, check the preview, import
-  //     it, and find the person in the list afterwards.
+  // 5d. Bulk import: upload a Ministry-style CSV with one broken national
+  //     code, correct it, preview again, import, and find both people.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/personnel/import");
   await page.getByLabel("فایل کارمندان").setInputFiles({
@@ -183,6 +185,7 @@ test("first login forces a password change, then the portal is responsive", asyn
       [
         "نام,نام خانوادگی,کد ملی,شماره پرسنلی",
         `گروهی,آزمون E2E,${E2E_IMPORT_NATIONAL_CODE},990001`,
+        "اصلاحی,آزمون E2E,0,990002",
       ].join("\n")
     ),
   });
@@ -195,11 +198,22 @@ test("first login forces a password change, then the portal is responsive", asyn
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("button", { name: "ورود ۱ نفر" }).click();
+  // The correction must survive the second preview, which drops its row from
+  // the rejected list, and still reach the import step.
+  await page
+    .getByLabel("کد ملی اصلاح‌شده ردیف 3")
+    .fill(E2E_IMPORT_CORRECTED_NATIONAL_CODE);
+  await page.getByRole("button", { name: "بررسی فایل" }).click();
+  await page.getByRole("button", { name: "ورود ۲ نفر" }).click();
   await expect(page.getByText("نتیجه آخرین ورود")).toBeVisible();
+  await expect(page.getByText(/ردیف‌های نیازمند اصلاح/)).toHaveCount(0);
   await page.goto(`/personnel?search=${encodeURIComponent("گروهی")}`);
   await expect(
     page.getByRole("link", { name: E2E_IMPORT_FULL_NAME }).first()
+  ).toBeVisible();
+  await page.goto(`/personnel?search=${encodeURIComponent("اصلاحی")}`);
+  await expect(
+    page.getByRole("link", { name: E2E_IMPORT_CORRECTED_FULL_NAME }).first()
   ).toBeVisible();
 
   // 6. The menu is grouped, its rows are tall and show the pointer cursor,

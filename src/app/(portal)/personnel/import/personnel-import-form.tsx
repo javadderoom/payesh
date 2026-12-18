@@ -21,7 +21,15 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function RejectedList({ rows }: { rows: readonly RejectedHrPersonnelRow[] }) {
+function RejectedList({
+  rows,
+  corrections,
+  onCorrectionChange,
+}: {
+  rows: readonly RejectedHrPersonnelRow[];
+  corrections: Record<string, string>;
+  onCorrectionChange: (rowNumber: number, code: string) => void;
+}) {
   return (
     <div className="space-y-2">
       <h3 className="text-[13px] font-semibold text-slate-800">
@@ -51,7 +59,10 @@ function RejectedList({ rows }: { rows: readonly RejectedHrPersonnelRow[] }) {
                 <span className="text-[11px] text-slate-600">کد ملی درست</span>
                 <div className="w-32">
                   <Input
-                    name={`correction_${row.rowNumber}`}
+                    value={corrections[String(row.rowNumber)] ?? ""}
+                    onValueChange={(code) =>
+                      onCorrectionChange(row.rowNumber, code)
+                    }
                     size="sm"
                     dir="ltr"
                     inputMode="numeric"
@@ -86,7 +97,14 @@ export function PersonnelImportForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  // Corrections live in React state, not only in the inputs: a corrected row
+  // leaves the rejected list after the next preview, and its input with it.
+  const [corrections, setCorrections] = useState<Record<string, string>>({});
   const error = localError ?? state.error;
+
+  function setCorrection(rowNumber: number, code: string) {
+    setCorrections((prev) => ({ ...prev, [String(rowNumber)]: code }));
+  }
 
   // React resets a form after its action, which would clear the chosen file
   // before the import step. Handling the submit here keeps the file, and the
@@ -101,6 +119,10 @@ export function PersonnelImportForm() {
     const submitter = (event.nativeEvent as SubmitEvent)
       .submitter as HTMLElement | null;
     const data = new FormData(event.currentTarget, submitter ?? undefined);
+    for (const [rowNumber, code] of Object.entries(corrections)) {
+      const trimmed = code.trim();
+      if (trimmed) data.set(`correction_${rowNumber}`, trimmed);
+    }
     if (!data.get("step")) data.set("step", "preview");
     formAction(data);
   }
@@ -120,6 +142,8 @@ export function PersonnelImportForm() {
             aria-label="فایل کارمندان"
             onChange={(event) => {
               setFileName(event.target.files?.[0]?.name ?? null);
+              // A correction belongs to one file's rows.
+              setCorrections({});
               setLocalError(null);
             }}
             className="sr-only"
@@ -209,7 +233,11 @@ export function PersonnelImportForm() {
           ) : null}
 
           {rejectedRows.length > 0 ? (
-            <RejectedList rows={rejectedRows} />
+            <RejectedList
+              rows={rejectedRows}
+              corrections={corrections}
+              onCorrectionChange={setCorrection}
+            />
           ) : (
             <p className="text-xs text-emerald-700">
               همه ردیف‌های فایل سالم‌اند.
@@ -240,7 +268,11 @@ export function PersonnelImportForm() {
           </Link>
 
           {rejectedRows.length > 0 ? (
-            <RejectedList rows={rejectedRows} />
+            <RejectedList
+              rows={rejectedRows}
+              corrections={corrections}
+              onCorrectionChange={setCorrection}
+            />
           ) : null}
         </section>
       ) : null}

@@ -20,3 +20,7 @@ export const E2E_ENTRY_FULL_NAME = "ورود آزمون E2E";
 /** Person merged by the bulk import screen, cleaned up by code. */
 export const E2E_IMPORT_NATIONAL_CODE = "3456789017";
 export const E2E_IMPORT_FULL_NAME = "گروهی آزمون E2E";
+
+/** Rejected import row fixed with an operator correction before importing. */
+export const E2E_IMPORT_CORRECTED_NATIONAL_CODE = "1234567891";
+export const E2E_IMPORT_CORRECTED_FULL_NAME = "اصلاحی آزمون E2E";

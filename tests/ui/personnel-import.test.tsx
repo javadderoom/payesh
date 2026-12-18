@@ -12,6 +12,7 @@ import {
 
 const {
   redirectMock,
+  revalidatePathMock,
   getCurrentUserMock,
   previewMock,
   importMock,
@@ -19,12 +20,14 @@ const {
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
+  revalidatePathMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
   previewMock: vi.fn(),
   importMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
@@ -158,6 +161,7 @@ describe("Personnel import page", () => {
       }),
       "127.0.0.1"
     );
+    expect(revalidatePathMock).toHaveBeenCalledWith("/personnel");
   });
 
   it("refuses an unsupported file type before reading it", async () => {

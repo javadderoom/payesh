@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
   importPersonnelFromCsv,
@@ -100,6 +101,7 @@ export async function importPersonnelAction(
       },
       await requestIp()
     );
+    revalidatePath("/personnel");
     return { ok: true, outcome };
   } catch (err) {
     return { ok: false, error: actionError(err, "import personnel") };

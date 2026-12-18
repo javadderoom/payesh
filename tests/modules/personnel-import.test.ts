@@ -4,7 +4,7 @@ import { hashPassword } from "@/core/auth/password";
 import type { SessionUser } from "@/core/auth/types";
 import { db, pool } from "@/core/db";
 import { ingestionRuns, personnel, users } from "@/core/db/schema";
-import { updatePersonnel } from "@/modules/personnel";
+import { createPersonnel, updatePersonnel } from "@/modules/personnel";
 import {
   importPersonnelFromCsv,
   previewPersonnelImport,
@@ -218,5 +218,42 @@ describe("personnel import from a Ministry CSV", () => {
     expect(outcome.inserted).toBe(1);
     expect(outcome.rejected).toHaveLength(1);
     expect(outcome.rejected[0].reason).toContain("شماره پرسنلی");
+  });
+
+  it("marks only filled fields as manual on create", async () => {
+    const code = validNationalCode(`${unique}006`);
+    usedCodes.push(code);
+
+    const created = await createPersonnel(actor, {
+      nationalCode: code,
+      firstName: "خالی",
+      lastName: "آزمون",
+      degree: null,
+      mobile: null,
+      fatherName: null,
+    });
+
+    const overrides = created.sourceMeta?.manualOverrides ?? [];
+    expect(overrides).toContain("nationalCode");
+    expect(overrides).toContain("firstName");
+    expect(overrides).not.toContain("degree");
+    expect(overrides).not.toContain("mobile");
+    expect(overrides).not.toContain("fatherName");
+  });
+
+  it("marks only fields that really changed on update", async () => {
+    const [person] = await db
+      .select()
+      .from(personnel)
+      .where(eq(personnel.nationalCode, codeB));
+
+    const updated = await updatePersonnel(actor, person.id, {
+      firstName: person.firstName,
+      employmentStatus: person.employmentStatus,
+      mobile: person.mobile,
+      degree: "دکتری",
+    });
+
+    expect(updated.sourceMeta?.manualOverrides).toEqual(["degree"]);
   });
 });

@@ -139,6 +139,36 @@ function normalizeAndValidateMobile(
   return check.normalized;
 }
 
+/**
+ * Whether a parsed form value already matches the stored row. Types differ on
+ * purpose (dates, numeric strings, arrays), so compare each shape properly.
+ */
+function sameAsStored(
+  field: string,
+  incoming: unknown,
+  stored: unknown
+): boolean {
+  if (incoming === undefined) return true;
+  if (incoming === null) return stored === null || stored === undefined;
+  if (field === "birthDate") {
+    return (
+      incoming instanceof Date &&
+      stored instanceof Date &&
+      incoming.getTime() === stored.getTime()
+    );
+  }
+  if (field === "defaultObligatedHours") {
+    return stored !== null && stored !== undefined && Number(stored) === incoming;
+  }
+  if (Array.isArray(incoming) && Array.isArray(stored)) {
+    return (
+      incoming.length === stored.length &&
+      incoming.every((value) => stored.includes(value))
+    );
+  }
+  return incoming === stored;
+}
+
 async function validatePersonnelReferences(
   tx: DbTransaction,
   refs: {
@@ -459,10 +489,11 @@ export async function createPersonnel(
   const normalizedNc = normalizeAndValidateNationalCode(data.nationalCode);
   const normalizedMobile = normalizeAndValidateMobile(data.mobile);
 
-  // Only fields the user actually sent are manual edits; Zod defaults are not.
+  // Only fields the user actually filled are manual edits: Zod defaults and
+  // empty optional fields (submitted as null by the form) are not.
   const editedFields = Object.entries(input as Record<string, unknown>)
     .filter(([key, val]) => {
-      if (val === undefined || key === "extraData") return false;
+      if (val === undefined || val === null || key === "extraData") return false;
       if (Array.isArray(val) && val.length === 0) return false;
       return true;
     })
@@ -592,10 +623,6 @@ export async function updatePersonnel(
       : undefined;
   const normalizedMobile = normalizeAndValidateMobile(data.mobile);
 
-  const changedFields = Object.entries(data)
-    .filter(([key, val]) => val !== undefined && key !== "extraData")
-    .map(([key]) => key);
-
   const { updated } = await withAudit(
     async (tx) => {
       const [current] = await tx
@@ -607,6 +634,17 @@ export async function updatePersonnel(
       if (!current) {
         throw new NotFoundError("پرونده پرسنلی یافت نشد.");
       }
+
+      // The edit form submits every field, so only values that differ from the
+      // stored row are manual edits; untouched fields stay importable.
+      const changedFields = Object.entries(data)
+        .filter(([key, val]) => {
+          if (val === undefined || key === "extraData") return false;
+          if (key === "nationalCode") return normalizedNc !== current.nationalCode;
+          if (key === "mobile") return normalizedMobile !== current.mobile;
+          return !sameAsStored(key, val, current[key as keyof typeof current]);
+        })
+        .map(([key]) => key);
 
       const conflictChecks: SQL[] = [];
       if (normalizedNc && normalizedNc !== current.nationalCode) {
@@ -744,7 +782,7 @@ export async function updatePersonnel(
         }
       }
 
-      return { existing: current, updated: saved };
+      return { existing: current, updated: saved, changedFields };
     },
     (result) => ({
       actorId: actor.id,
@@ -752,7 +790,7 @@ export async function updatePersonnel(
       module: "personnel",
       entityId: result.updated.id,
       metadata: {
-        changedFields,
+        changedFields: result.changedFields,
         before: {
           currentDisciplineId: result.existing.currentDisciplineId,
           currentJobFamily: result.existing.currentJobFamily,
