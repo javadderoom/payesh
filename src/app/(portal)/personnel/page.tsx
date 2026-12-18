@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserPlus } from "lucide-react";
+import { Upload, UserPlus } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
@@ -166,13 +166,22 @@ export default async function PersonnelPage({
           </p>
         </div>
         {canEdit ? (
-          <Link
-            href="/personnel/new"
-            className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-sky-700"
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            ثبت پرسنل جدید
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/personnel/import"
+              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/80 px-3.5 py-2 text-xs font-medium text-sky-800 transition-colors hover:bg-sky-100"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              ورود گروهی
+            </Link>
+            <Link
+              href="/personnel/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-sky-700"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              ثبت پرسنل جدید
+            </Link>
+          </div>
         ) : null}
       </header>
 

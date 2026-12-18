@@ -1,9 +1,10 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { hashPassword } from "@/core/auth/password";
 import { db, pool } from "@/core/db";
 import {
   academicYears,
   assignments,
+  ingestionRuns,
   orgUnits,
   personnel,
   personnelQualifiedDisciplines,
@@ -18,30 +19,40 @@ import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import {
   E2E_ADMIN,
   E2E_ENTRY_NATIONAL_CODE,
+  E2E_IMPORT_NATIONAL_CODE,
   E2E_PERSONNEL_NATIONAL_CODE,
   E2E_UNIT_CODE,
   E2E_UNIT_NAME,
 } from "./test-data";
 
+/** People the browser flows create, keyed by national code. */
+const UI_CREATED_NATIONAL_CODES = [
+  E2E_ENTRY_NATIONAL_CODE,
+  E2E_IMPORT_NATIONAL_CODE,
+];
+
 /**
- * Removes the person the browser entry flow creates. Runs before setup and
- * after the test, so a failed earlier run cannot block the next one.
+ * Removes the people the browser flows create. Runs before setup and after
+ * the test, so a failed earlier run cannot block the next one.
  */
-async function removeEntryPerson() {
-  const [entry] = await db
+async function removeUiCreatedPeople() {
+  const rows = await db
     .select({ id: personnel.id })
     .from(personnel)
-    .where(eq(personnel.nationalCode, E2E_ENTRY_NATIONAL_CODE))
-    .limit(1);
-  if (!entry) return;
-  await db.delete(assignments).where(eq(assignments.personnelId, entry.id));
+    .where(inArray(personnel.nationalCode, UI_CREATED_NATIONAL_CODES));
+  for (const person of rows) {
+    await db.delete(assignments).where(eq(assignments.personnelId, person.id));
+    await db
+      .delete(personnelYearlyProfiles)
+      .where(eq(personnelYearlyProfiles.personnelId, person.id));
+    await db
+      .delete(personnelQualifiedDisciplines)
+      .where(eq(personnelQualifiedDisciplines.personnelId, person.id));
+    await db.delete(personnel).where(eq(personnel.id, person.id));
+  }
   await db
-    .delete(personnelYearlyProfiles)
-    .where(eq(personnelYearlyProfiles.personnelId, entry.id));
-  await db
-    .delete(personnelQualifiedDisciplines)
-    .where(eq(personnelQualifiedDisciplines.personnelId, entry.id));
-  await db.delete(personnel).where(eq(personnel.id, entry.id));
+    .delete(ingestionRuns)
+    .where(eq(ingestionRuns.filename, "staff-e2e.csv"));
 }
 
 /**
@@ -51,7 +62,7 @@ async function removeEntryPerson() {
  */
 async function setup() {
   await seedDefaultRolesAndCatalogs();
-  await removeEntryPerson();
+  await removeUiCreatedPeople();
 
   const [superAdminRole] = await db
     .select()
@@ -212,7 +223,7 @@ async function setup() {
 
 /** Removes every row the E2E setup created. */
 async function teardown() {
-  await removeEntryPerson();
+  await removeUiCreatedPeople();
 
   const [unit] = await db
     .select({ id: orgUnits.id })

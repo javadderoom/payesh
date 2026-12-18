@@ -16,3 +16,7 @@ export const E2E_PERSONNEL_NAME = "آزمون E2E";
 /** Person created through the entry form in the browser, cleaned up by code. */
 export const E2E_ENTRY_NATIONAL_CODE = "0012345679";
 export const E2E_ENTRY_FULL_NAME = "ورود آزمون E2E";
+
+/** Person merged by the bulk import screen, cleaned up by code. */
+export const E2E_IMPORT_NATIONAL_CODE = "3456789017";
+export const E2E_IMPORT_FULL_NAME = "گروهی آزمون E2E";

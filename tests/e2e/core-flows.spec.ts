@@ -3,6 +3,8 @@ import {
   E2E_ADMIN,
   E2E_ENTRY_FULL_NAME,
   E2E_ENTRY_NATIONAL_CODE,
+  E2E_IMPORT_FULL_NAME,
+  E2E_IMPORT_NATIONAL_CODE,
   E2E_PERSONNEL_NAME,
   E2E_UNIT_NAME,
 } from "./test-data";
@@ -169,6 +171,36 @@ test("first login forces a password change, then the portal is responsive", asyn
     path: "test-results/personnel-entry-mobile.png",
     fullPage: true,
   });
+
+  // 5d. Bulk import: upload a Ministry-style CSV, check the preview, import
+  //     it, and find the person in the list afterwards.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/personnel/import");
+  await page.getByLabel("فایل کارمندان").setInputFiles({
+    name: "staff-e2e.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "نام,نام خانوادگی,کد ملی,شماره پرسنلی",
+        `گروهی,آزمون E2E,${E2E_IMPORT_NATIONAL_CODE},990001`,
+      ].join("\n")
+    ),
+  });
+  await page.getByRole("button", { name: "بررسی فایل" }).click();
+  await expect(page.getByText("ردیف فایل")).toBeVisible();
+  await page.screenshot({ path: "test-results/personnel-import-desktop.png" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({
+    path: "test-results/personnel-import-mobile.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "ورود ۱ نفر" }).click();
+  await expect(page.getByText("نتیجه آخرین ورود")).toBeVisible();
+  await page.goto(`/personnel?search=${encodeURIComponent("گروهی")}`);
+  await expect(
+    page.getByRole("link", { name: E2E_IMPORT_FULL_NAME }).first()
+  ).toBeVisible();
 
   // 6. The menu is grouped, its rows are tall and show the pointer cursor,
   //    and the admin pages no longer repeat the menu as a tab strip.

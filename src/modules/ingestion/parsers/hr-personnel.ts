@@ -280,9 +280,36 @@ function cellAt(row: string[], idx: number): string | undefined {
   return idx >= 0 ? row[idx] : undefined;
 }
 
-/** Parse and cleanse a CSV export from the Ministry Personnel system. */
-export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
-  const rows = splitCsvLines(rawCsv);
+/** Split a CSV export into raw rows; exposed so importers can patch cells first. */
+export function splitHrCsvRows(rawCsv: string): string[][] {
+  return splitCsvLines(rawCsv);
+}
+
+/**
+ * Replace the national-code cell of the given data rows (1-based row numbers as
+ * reported by the parser) so an operator can fix incomplete codes before import.
+ */
+export function applyNationalCodeCorrections(
+  rows: string[][],
+  corrections: Record<string, string>
+): string[][] {
+  if (rows.length < 2) return rows;
+  const cols = buildColumnMap(rows[0]);
+  if (cols.nationalCode < 0) return rows;
+
+  const patched = rows.map((row) => [...row]);
+  for (const [rowNumber, code] of Object.entries(corrections)) {
+    const index = Number(rowNumber) - 1;
+    if (!Number.isInteger(index) || index < 1 || index >= patched.length) continue;
+    patched[index][cols.nationalCode] = code;
+  }
+  return patched;
+}
+
+/** Parse already-split rows so callers can correct cells before validation. */
+export function parseHrPersonnelRows(
+  rows: string[][]
+): ParseHrPersonnelCsvResult {
   if (rows.length < 2) {
     return { records: [], rejectedRows: [] };
   }
@@ -474,4 +501,9 @@ export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
   }
 
   return { records, rejectedRows };
+}
+
+/** Parse and cleanse a CSV export from the Ministry Personnel system. */
+export function parseHrPersonnelCsv(rawCsv: string): ParseHrPersonnelCsvResult {
+  return parseHrPersonnelRows(splitCsvLines(rawCsv));
 }
