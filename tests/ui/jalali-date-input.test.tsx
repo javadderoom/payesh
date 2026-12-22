@@ -20,7 +20,7 @@ afterEach(cleanup);
 
 function field(onChange = vi.fn()) {
   render(<JalaliDateInput label="تاریخ ابلاغ" onChange={onChange} />);
-  const input = screen.getByPlaceholderText("۱۴۰۵/۰۱/۰۱");
+  const input = screen.getByPlaceholderText("1405/01/01");
   return { input, onChange };
 }
 
@@ -54,5 +54,12 @@ describe("JalaliDateInput", () => {
     fireEvent.change(input, { target: { value: "" } });
 
     expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("renders digits and placeholder LTR at standard control height", () => {
+    const { input } = field();
+
+    expect(input.getAttribute("dir")).toBe("ltr");
+    expect((input as HTMLInputElement).style.minHeight).toBe("");
   });
 });

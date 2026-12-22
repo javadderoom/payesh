@@ -34,6 +34,24 @@ const STAFF_CATEGORY_LABELS: Record<string, string> = {
   both: "هر دو",
 };
 
+function formatServiceDuration(
+  years: number | null,
+  months: number | null,
+  days: number | null
+): string {
+  const parts: string[] = [];
+  if (years !== null && years !== undefined) {
+    parts.push(`${numberFa.format(years)} سال`);
+  }
+  if (months !== null && months !== undefined) {
+    parts.push(`${numberFa.format(months)} ماه`);
+  }
+  if (days !== null && days !== undefined) {
+    parts.push(`${numberFa.format(days)} روز`);
+  }
+  return parts.length > 0 ? parts.join(" و ") : "—";
+}
+
 const ASSIGNMENT_STATUS: Record<
   string,
   { label: string; className: string }
@@ -232,14 +250,65 @@ export default async function PersonnelDetailPage({
         className="glass-panel rounded-2xl p-4 sm:p-5"
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetaItem label="شماره پرسنلی" value={person.personnelCode ?? "—"} />
+          <MetaItem
+            label="شماره پرسنلی"
+            value={
+              person.personnelCode ? (
+                <span dir="ltr" className="inline-block">
+                  {person.personnelCode}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
           <MetaItem label="نام پدر" value={person.fatherName ?? "—"} />
-          <MetaItem label="همراه" value={
-            person.mobile ? (
-              <span dir="ltr" className="inline-block">{person.mobile}</span>
-            ) : "—"
-          } />
+          <MetaItem label="جنسیت" value={person.gender ?? "—"} />
+          <MetaItem
+            label="تاریخ تولد"
+            value={
+              person.birthDate ? (
+                <span dir="ltr" className="inline-block">
+                  {formatJalaliDate(person.birthDate)}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="همراه"
+            value={
+              person.mobile ? (
+                <span dir="ltr" className="inline-block">
+                  {person.mobile}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="تلفن ثابت"
+            value={
+              person.phone ? (
+                <span dir="ltr" className="inline-block">
+                  {person.phone}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
           <MetaItem label="نوع استخدام" value={person.employmentType ?? "—"} />
+          <MetaItem
+            label="سابقه خدمت"
+            value={formatServiceDuration(
+              person.serviceYears,
+              person.serviceMonths,
+              person.serviceDays
+            )}
+          />
           <MetaItem label="مدرک" value={person.degree ?? "—"} />
           <MetaItem label="رشته تحصیلی" value={person.studyField ?? "—"} />
           <MetaItem label="سمت اصلی" value={person.primaryPositionTitle ?? "—"} />

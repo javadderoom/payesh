@@ -27,7 +27,7 @@ export function JalaliDateInput({
   onChange,
   required,
   disabled,
-  placeholder = "۱۴۰۵/۰۱/۰۱",
+  placeholder = "1405/01/01",
 }: JalaliDateInputProps) {
   const [text, setText] = useState(() => formatJalaliDate(value ?? null));
   const [invalid, setInvalid] = useState(false);
@@ -48,9 +48,9 @@ export function JalaliDateInput({
   };
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       {label ? (
-        <label htmlFor={id} className="text-sm font-medium text-slate-700">
+        <label htmlFor={id} className="text-[13px] font-medium text-slate-700">
           {label}
         </label>
       ) : null}
@@ -73,13 +73,16 @@ export function JalaliDateInput({
         required={required}
         disabled={disabled}
         aria-invalid={invalid || undefined}
+        dir="ltr"
         inputMode="numeric"
         size="lg"
-        style={{ minHeight: 44 }}
       />
       {invalid ? (
         <span className="text-xs text-red-600">
-          تاریخ شمسی معتبر نیست؛ نمونه درست: ۱۴۰۵/۰۱/۰۱
+          تاریخ شمسی معتبر نیست؛ نمونه درست:{" "}
+          <span dir="ltr" className="inline-block">
+            1405/01/01
+          </span>
         </span>
       ) : null}
     </div>

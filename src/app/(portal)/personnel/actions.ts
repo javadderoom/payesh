@@ -87,7 +87,7 @@ export async function createPersonnelAction(
 
   const birthDate = birthDateFrom(formData);
   if (birthDate === "invalid") {
-    return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: ۱۳۶۰/۰۱/۰۱" };
+    return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
   }
 
   let created: Awaited<ReturnType<typeof createPersonnel>>;
@@ -122,7 +122,7 @@ export async function updatePersonnelAction(
 
   const birthDate = birthDateFrom(formData);
   if (birthDate === "invalid") {
-    return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: ۱۳۶۰/۰۱/۰۱" };
+    return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
   }
 
   try {

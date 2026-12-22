@@ -170,7 +170,10 @@ describe("Personnel entry form", () => {
     expect(screen.getByLabelText("نام")).toBeTruthy();
     expect(screen.getByLabelText("نام خانوادگی")).toBeTruthy();
     expect(screen.getByLabelText("کد ملی")).toBeTruthy();
-    expect(screen.getByLabelText("تاریخ تولد (شمسی)")).toBeTruthy();
+    const birthDateInput = screen.getByLabelText("تاریخ تولد (شمسی)");
+    expect(birthDateInput).toBeTruthy();
+    expect(birthDateInput.getAttribute("dir")).toBe("ltr");
+    expect(birthDateInput.getAttribute("placeholder")).toBe("1405/01/01");
     expect(screen.getByRole("combobox", { name: "نوع کادر" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "سمت پایه" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "ثبت پرسنل" })).toBeTruthy();

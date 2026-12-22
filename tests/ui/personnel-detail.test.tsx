@@ -124,7 +124,13 @@ const person = {
   nationalCode: "6250035990",
   personnelCode: "100200",
   fatherName: "علی",
+  gender: "مرد",
+  birthDate: new Date("1981-03-21T00:00:00Z"),
   mobile: "09211351330",
+  phone: "01144661234",
+  serviceYears: 18,
+  serviceMonths: 4,
+  serviceDays: 10,
   employmentType: "رسمی",
   degree: "کارشناسی",
   studyField: "مهندسی نرم‌افزار",
@@ -236,6 +242,11 @@ describe("PersonnelDetailPage", () => {
 
     expect(screen.getByText("جواد شیخ اعظمی")).toBeTruthy();
     expect(screen.getByText("6250035990")).toBeTruthy();
+    expect(screen.getByText("100200").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("مرد")).toBeTruthy();
+    expect(screen.getByText("1360/01/01").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("01144661234").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("۱۸ سال و ۴ ماه و ۱۰ روز")).toBeTruthy();
     expect(screen.getByText("کاهش به دلیل پست ستادی")).toBeTruthy();
     expect(screen.getAllByText("دبستان شهید بهشتی").length).toBeGreaterThan(0);
     expect(screen.getAllByText("عربی").length).toBeGreaterThan(0);

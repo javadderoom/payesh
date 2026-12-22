@@ -190,6 +190,10 @@
   --lg-blur: 16px;
 }
 
+.app-stage .lg-input {
+  max-width: none;
+}
+
 /* Sonner toasts wear the app's glass and keep the Persian font. The html
    prefix outranks sonner's runtime-injected stylesheet. */
 html [data-sonner-toaster] {
