@@ -17,9 +17,11 @@ export interface NeedActionState {
 }
 
 const saveNeedSchema = z.object({
+  externalKey: z.string().trim().min(1).max(64).optional(),
   academicYearId: z.string().uuid("سال تحصیلی نامعتبر است."),
   orgUnitId: z.string().uuid("واحد سازمانی نامعتبر است."),
   roleType: z.enum(ROLE_TYPES, "نوع نقش نامعتبر است."),
+  positionId: z.string().uuid("شناسه سمت نامعتبر است.").optional(),
   teachingDisciplineId: z.string().uuid("رشته تدریس نامعتبر است.").optional(),
   requiredHours: z
     .string("ساعت مورد نیاز الزامی است.")
@@ -58,9 +60,11 @@ export async function saveNeedAction(
   }
 
   const parsed = saveNeedSchema.safeParse({
+    externalKey: field(formData, "externalKey") || undefined,
     academicYearId: field(formData, "academicYearId"),
     orgUnitId: field(formData, "orgUnitId"),
     roleType: field(formData, "roleType"),
+    positionId: field(formData, "positionId") || undefined,
     teachingDisciplineId:
       field(formData, "teachingDisciplineId") || undefined,
     requiredHours: field(formData, "requiredHours"),

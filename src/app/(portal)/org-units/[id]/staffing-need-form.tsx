@@ -18,9 +18,12 @@ const ROLE_ITEMS = ROLE_TYPES.map((role) => ({
 export interface StaffingNeedFormProps {
   orgUnitId: string;
   academicYearId: string;
+  positions: readonly { id: string; title: string }[];
   disciplines: readonly { id: string; name: string }[];
   editing?: {
+    externalKey: string;
     roleType: string;
+    positionId: string;
     disciplineId: string;
     hours: string;
     headcount: string;
@@ -32,6 +35,7 @@ export interface StaffingNeedFormProps {
 export function StaffingNeedForm({
   orgUnitId,
   academicYearId,
+  positions,
   disciplines,
   editing,
 }: StaffingNeedFormProps) {
@@ -56,6 +60,14 @@ export function StaffingNeedForm({
       toast.error(state.error);
     }
   }, [state, isEditing, router, orgUnitId]);
+
+  const positionItems = [
+    { value: "", label: "بدون سمت مشخص" },
+    ...positions.map((position) => ({
+      value: position.id,
+      label: position.title,
+    })),
+  ];
 
   const disciplineItems = [
     { value: "", label: "بدون رشته" },
@@ -90,35 +102,61 @@ export function StaffingNeedForm({
 
       {editing ? (
         <>
+          {editing.externalKey ? (
+            <input
+              type="hidden"
+              name="externalKey"
+              value={editing.externalKey}
+            />
+          ) : null}
           <input type="hidden" name="roleType" value={editing.roleType} />
+          <input type="hidden" name="positionId" value={editing.positionId} />
           <input
             type="hidden"
             name="teachingDisciplineId"
             value={editing.disciplineId}
           />
           <p className="glass-inset rounded-xl px-3 py-2 text-[11px] leading-5 text-slate-600">
-            نقش و رشته در ویرایش ثابت‌اند؛ برای تغییرشان نیاز را حذف و از نو
-            ثبت کنید.
+            نقش، سمت و رشته در ویرایش ثابت‌اند؛ برای تغییرشان نیاز را حذف و از
+            نو ثبت کنید.
           </p>
         </>
       ) : (
-        <ResponsiveFormGrid>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-slate-700">نقش</span>
-            <Select name="roleType" items={ROLE_ITEMS} defaultValue="teacher" size="lg" />
-          </label>
+        <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="text-[13px] font-medium text-slate-700">
-              رشته تدریس
+              سمت (اختیاری)
             </span>
             <Select
-              name="teachingDisciplineId"
-              items={disciplineItems}
+              name="positionId"
+              items={positionItems}
               defaultValue=""
               size="lg"
             />
           </label>
-        </ResponsiveFormGrid>
+          <ResponsiveFormGrid>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-slate-700">نقش</span>
+              <Select
+                name="roleType"
+                items={ROLE_ITEMS}
+                defaultValue="teacher"
+                size="lg"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-slate-700">
+                رشته تدریس
+              </span>
+              <Select
+                name="teachingDisciplineId"
+                items={disciplineItems}
+                defaultValue=""
+                size="lg"
+              />
+            </label>
+          </ResponsiveFormGrid>
+        </div>
       )}
 
       <ResponsiveFormGrid>

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
 import { Pagination } from "@/components/ui/pagination";
+import { hasPermission } from "@/core/rbac/permissions";
 import { listOrgUnits } from "@/modules/org-units/service";
 import { requirePageUser } from "../access";
 import { StatusBadge, UnitTypeBadge } from "./badges";
@@ -14,23 +16,38 @@ const PAGE_SIZE = 20;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 type OrgUnitRow = Awaited<ReturnType<typeof listOrgUnits>>["items"][number];
+type StatusFilter = "active" | "inactive" | "all";
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
+function parseStatus(raw: string): StatusFilter {
+  if (raw === "inactive" || raw === "all") return raw;
+  return "active";
+}
+
 function orgUnitsHref({
   search,
   unitType,
+  status,
+  educationLevel,
+  governanceType,
   page,
 }: {
   search: string;
   unitType: string;
+  status: StatusFilter;
+  educationLevel: string;
+  governanceType: string;
   page: number;
 }): string {
   const query = new URLSearchParams();
   if (search) query.set("search", search);
   if (unitType) query.set("unitType", unitType);
+  if (status !== "active") query.set("status", status);
+  if (educationLevel) query.set("educationLevel", educationLevel);
+  if (governanceType) query.set("governanceType", governanceType);
   if (page > 1) query.set("page", String(page));
   const suffix = query.toString();
   return suffix ? `/org-units?${suffix}` : "/org-units";
@@ -42,6 +59,7 @@ export default async function OrgUnitsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requirePageUser("org_units:view");
+  const canEdit = hasPermission(user, "org_units:edit");
 
   const params = await searchParams;
   const search = first(params.search).trim();
@@ -50,16 +68,28 @@ export default async function OrgUnitsPage({
     rawUnitType === "school" || rawUnitType === "admin_unit"
       ? rawUnitType
       : "";
+  const status = parseStatus(first(params.status));
+  const educationLevel = first(params.educationLevel).trim();
+  const governanceType = first(params.governanceType).trim();
   const page = Math.max(1, Number(first(params.page)) || 1);
+
+  const isActive =
+    status === "active" ? true : status === "inactive" ? false : undefined;
 
   const data = await listOrgUnits(user, {
     search: search || undefined,
     unitType: unitType || undefined,
+    educationLevel: educationLevel || undefined,
+    governanceType: governanceType || undefined,
+    isActive,
     page,
     pageSize: PAGE_SIZE,
   });
   const rows = data.items as OrgUnitRow[];
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const hasActiveFilter = Boolean(
+    search || unitType || educationLevel || governanceType || status !== "active"
+  );
 
   const columns: DataColumn<OrgUnitRow>[] = [
     {
@@ -75,12 +105,17 @@ export default async function OrgUnitsPage({
       key: "name",
       header: "نام واحد",
       render: (row) => (
-        <Link
-          href={`/org-units/${row.id}`}
-          className="font-medium text-sky-800 hover:underline"
-        >
-          {row.name ?? "بدون نام"}
-        </Link>
+        <div className="space-y-0.5">
+          <Link
+            href={`/org-units/${row.id}`}
+            className="font-medium text-sky-800 hover:underline"
+          >
+            {row.name ?? "بدون نام"}
+          </Link>
+          {row.unitSubtype && row.unitSubtype !== "مدرسه" ? (
+            <p className="text-[11px] text-slate-500">{row.unitSubtype}</p>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -92,6 +127,11 @@ export default async function OrgUnitsPage({
       key: "educationLevel",
       header: "دوره تحصیلی",
       render: (row) => row.educationLevel ?? "—",
+    },
+    {
+      key: "governanceType",
+      header: "اداره",
+      render: (row) => row.governanceType ?? "—",
     },
     {
       key: "studentCount",
@@ -115,13 +155,29 @@ export default async function OrgUnitsPage({
           <h1 className="text-lg font-bold text-slate-900">واحدهای سازمانی</h1>
           <p className="text-xs text-slate-500">
             {numberFa.format(data.total)} واحد
-            {search || unitType ? " مطابق فیلتر" : " ثبت‌شده"}
+            {hasActiveFilter ? " مطابق فیلتر" : " فعال"}
           </p>
         </div>
+
+        {canEdit ? (
+          <Link
+            href="/org-units/new"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-sky-800"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            ثبت واحد جدید
+          </Link>
+        ) : null}
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">
-        <OrgUnitFilters search={search} unitType={unitType} />
+        <OrgUnitFilters
+          search={search}
+          unitType={unitType}
+          status={status}
+          educationLevel={educationLevel}
+          governanceType={governanceType}
+        />
 
         <section aria-label="فهرست واحدها" className="space-y-3">
           <ResponsiveDataView
@@ -148,6 +204,7 @@ export default async function OrgUnitsPage({
                   {row.educationLevel ? (
                     <span>دوره: {row.educationLevel}</span>
                   ) : null}
+                  {row.governanceType ? <span>{row.governanceType}</span> : null}
                   {typeof row.studentCount === "number" ? (
                     <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
                   ) : null}
@@ -161,7 +218,14 @@ export default async function OrgUnitsPage({
             page={page}
             totalPages={totalPages}
             hrefForPage={(target) =>
-              orgUnitsHref({ search, unitType, page: target })
+              orgUnitsHref({
+                search,
+                unitType,
+                status,
+                educationLevel,
+                governanceType,
+                page: target,
+              })
             }
           />
         </section>

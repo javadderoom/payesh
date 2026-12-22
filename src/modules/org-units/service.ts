@@ -21,6 +21,7 @@ import {
   academicYears,
   assignments,
   orgUnits,
+  personnel,
   positionCatalog,
   teachingDisciplines,
   unitStaffingNeeds,
@@ -90,9 +91,12 @@ export const ORG_UNIT_SUMMARY_FIELDS: readonly OrgUnitField[] = [
   "unitCode",
   "name",
   "unitType",
+  "unitSubtype",
   "educationLevel",
+  "governanceType",
   "genderType",
   "shiftType",
+  "studentCount",
   "phone",
   "isActive",
 ];
@@ -941,4 +945,51 @@ export async function softDeleteUnitStaffingNeed(
     metadata: { orgUnitId: existing.orgUnitId, roleType: existing.roleType },
     ipAddress,
   });
+}
+
+/** List active assignments for an org unit in a given academic year. */
+export async function listOrgUnitAssignments(
+  actor: SessionUser | null | undefined,
+  orgUnitId: string,
+  academicYearId: string
+) {
+  requirePermission(actor, "org_units:view");
+
+  return db
+    .select({
+      id: assignments.id,
+      personnelId: assignments.personnelId,
+      firstName: personnel.firstName,
+      lastName: personnel.lastName,
+      nationalCode: personnel.nationalCode,
+      personnelCode: personnel.personnelCode,
+      roleType: assignments.roleType,
+      positionId: assignments.positionId,
+      positionTitle: positionCatalog.title,
+      teachingDisciplineId: assignments.teachingDisciplineId,
+      disciplineName: teachingDisciplines.name,
+      decreeNumber: assignments.decreeNumber,
+      obligatedHours: assignments.obligatedHours,
+      nonObligatedHours: assignments.nonObligatedHours,
+      status: assignments.status,
+    })
+    .from(assignments)
+    .innerJoin(
+      personnel,
+      and(eq(assignments.personnelId, personnel.id), isNull(personnel.deletedAt))
+    )
+    .leftJoin(positionCatalog, eq(assignments.positionId, positionCatalog.id))
+    .leftJoin(
+      teachingDisciplines,
+      eq(assignments.teachingDisciplineId, teachingDisciplines.id)
+    )
+    .where(
+      and(
+        eq(assignments.orgUnitId, orgUnitId),
+        eq(assignments.academicYearId, academicYearId),
+        eq(assignments.status, "active"),
+        isNull(assignments.deletedAt)
+      )
+    )
+    .orderBy(asc(personnel.lastName), asc(personnel.firstName));
 }

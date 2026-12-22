@@ -16,9 +16,11 @@ const {
   getCurrentUserMock,
   getOrgUnitDetailMock,
   listUnitStaffingNeedsMock,
+  listOrgUnitAssignmentsMock,
   upsertUnitStaffingNeedMock,
   softDeleteUnitStaffingNeedMock,
   listAcademicYearsMock,
+  listPositionsMock,
   listTeachingDisciplinesMock,
   revalidatePathMock,
   toastSuccess,
@@ -33,9 +35,11 @@ const {
   getCurrentUserMock: vi.fn(),
   getOrgUnitDetailMock: vi.fn(),
   listUnitStaffingNeedsMock: vi.fn(),
+  listOrgUnitAssignmentsMock: vi.fn(),
   upsertUnitStaffingNeedMock: vi.fn(),
   softDeleteUnitStaffingNeedMock: vi.fn(),
   listAcademicYearsMock: vi.fn(),
+  listPositionsMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
@@ -65,12 +69,14 @@ vi.mock("@/core/auth/auth-service", () => ({
 vi.mock("@/modules/org-units/service", () => ({
   getOrgUnitDetail: getOrgUnitDetailMock,
   listUnitStaffingNeeds: listUnitStaffingNeedsMock,
+  listOrgUnitAssignments: listOrgUnitAssignmentsMock,
   upsertUnitStaffingNeed: upsertUnitStaffingNeedMock,
   softDeleteUnitStaffingNeed: softDeleteUnitStaffingNeedMock,
 }));
 
 vi.mock("@/modules/catalogs/service", () => ({
   listAcademicYears: listAcademicYearsMock,
+  listPositions: listPositionsMock,
   listTeachingDisciplines: listTeachingDisciplinesMock,
 }));
 
@@ -86,20 +92,39 @@ const user = {
   fullName: "کارشناس آموزش",
   mustChangePassword: false,
   roleKeys: ["education_specialist"],
-  permissions: ["org_units:view"],
+  permissions: ["org_units:view", "org_units:edit"],
 };
 
 const unit = {
   id: "ou-1",
   unitCode: "123456",
+  parentUnitCode: "1286",
   name: "دبستان شهید بهشتی",
   unitType: "school",
+  unitSubtype: "مدرسه",
   educationLevel: "ابتدایی",
-  province: "تهران",
-  district: "منطقه ۵",
-  phone: "02112345678",
+  modality: "عادی",
+  governanceType: "دولتی",
+  genderType: "پسرانه",
+  shiftType: "اول",
+  subShiftType: "ثابت صبح",
+  locationType: "داخلی-شهری",
+  annexStatus: "مستقل",
+  complexType: "غیر مجتمع",
+  schoolGrade: 2,
+  province: "مازندران",
+  district: "چمستان",
+  phone: "01144662211",
+  postalCode: "4641112345",
   address: "خیابان اصلی",
   studentCount: 120,
+  studentCountTotal: 145,
+  labCount: 1,
+  workshopCount: 0,
+  siteComputerCount: 12,
+  kitchenCount: 0,
+  diningHallCount: 0,
+  janitorRoomCount: 1,
   isActive: true,
   createdAt: new Date("2026-09-01T00:00:00Z"),
   updatedAt: new Date("2026-09-02T00:00:00Z"),
@@ -110,8 +135,10 @@ const unit = {
 const needs = [
   {
     id: "need-1",
+    externalKey: "266535538",
     roleType: "teacher",
-    positionTitle: null,
+    positionId: "pos-1",
+    positionTitle: "دبیر",
     disciplineName: "عربی",
     requiredHours: "24.00",
     requiredHeadcount: 1,
@@ -120,13 +147,33 @@ const needs = [
   },
 ];
 
+const unitAssignments = [
+  {
+    id: "asg-1",
+    personnelId: "p-1",
+    firstName: "علی",
+    lastName: "رضایی",
+    nationalCode: "0010350829",
+    personnelCode: "41890001",
+    roleType: "teacher",
+    positionId: "pos-1",
+    positionTitle: "دبیر",
+    teachingDisciplineId: "disc-1",
+    disciplineName: "عربی",
+    decreeNumber: "1405-77",
+    obligatedHours: "18.00",
+    nonObligatedHours: "2.00",
+    status: "active",
+  },
+];
+
 const years = [
   { id: "year-1", code: "1405-1406", title: "سال تحصیلی", isCurrent: true },
 ];
+const positions = [{ id: "pos-1", title: "دبیر" }];
 const disciplines = [{ id: "disc-1", name: "عربی" }];
 
 beforeAll(() => {
-  // glisse measures its glass surfaces; jsdom has no layout engine.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -152,7 +199,9 @@ beforeEach(() => {
   getCurrentUserMock.mockResolvedValue(user);
   getOrgUnitDetailMock.mockResolvedValue(unit);
   listUnitStaffingNeedsMock.mockResolvedValue(needs);
+  listOrgUnitAssignmentsMock.mockResolvedValue(unitAssignments);
   listAcademicYearsMock.mockResolvedValue(years);
+  listPositionsMock.mockResolvedValue(positions);
   listTeachingDisciplinesMock.mockResolvedValue(disciplines);
   upsertUnitStaffingNeedMock.mockResolvedValue({ id: "need-2" });
 });
@@ -167,54 +216,79 @@ function renderPage(searchParams: Record<string, string> = {}) {
 }
 
 describe("OrgUnitDetailPage", () => {
-  it("shows unit metadata, provenance, needs and the add form", async () => {
+  it("shows enriched metadata, hour balance, needs, assignments and edit link", async () => {
     render(await renderPage());
 
     expect(screen.getByText("دبستان شهید بهشتی")).toBeTruthy();
     expect(screen.getByText("123456")).toBeTruthy();
-    expect(screen.getByText(/جواد شیخ اعظمی/)).toBeTruthy();
-    expect(screen.getByText(/کارشناس آموزش/)).toBeTruthy();
-    expect(screen.getByText("تهران / منطقه ۵")).toBeTruthy();
+    expect(screen.getByText("1286")).toBeTruthy();
+    expect(screen.getByText("4641112345")).toBeTruthy();
+    expect(screen.getByText("اول / ثابت صبح")).toBeTruthy();
+    expect(screen.getByText("مازندران / چمستان")).toBeTruthy();
+    expect(screen.getByText("دولتی")).toBeTruthy();
+    expect(screen.getByText("آزمایشگاه: ۱")).toBeTruthy();
+    expect(screen.getByText("کامپیوتر سایت: ۱۲")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /ویرایش واحد/ }).getAttribute("href")).toBe(
+      "/org-units/ou-1/edit"
+    );
+    expect(screen.getAllByText("۲۰ ساعت")).toHaveLength(2);
+    expect(screen.getByText(/−\s*۴/)).toBeTruthy();
+    expect(screen.getByText("#266535538")).toBeTruthy();
+    expect(screen.getAllByText("علی رضایی")).toHaveLength(2);
+    expect(screen.getByText("1405-77")).toBeTruthy();
+    expect(screen.getByText("سمت (اختیاری)")).toBeTruthy();
     expect(screen.getByText("افزودن نیاز ساعتی")).toBeTruthy();
-    // One exact-match node: the table cell. The select shows only its chosen
-    // label, and the mobile card renders "رشته: عربی", a longer text node.
-    expect(screen.getAllByText("عربی")).toHaveLength(1);
-    expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(2);
+    expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(3);
   });
 
-  it("switches the form to edit mode for ?edit=<needId>", async () => {
+  it("switches the form to edit mode for ?edit=<needId> and preserves positionId & externalKey", async () => {
     render(await renderPage({ edit: "need-1" }));
 
     expect(screen.getByText("ویرایش نیاز ساعتی")).toBeTruthy();
     const roleInput = document.querySelector(
       'input[name="roleType"]'
     ) as HTMLInputElement;
-    expect(roleInput.value).toBe("teacher");
+    const posInput = document.querySelector(
+      'input[name="positionId"]'
+    ) as HTMLInputElement;
+    const extInput = document.querySelector(
+      'input[name="externalKey"]'
+    ) as HTMLInputElement;
     const hoursInput = document.querySelector(
       'input[name="requiredHours"]'
     ) as HTMLInputElement;
+
+    expect(roleInput.value).toBe("teacher");
+    expect(posInput.value).toBe("pos-1");
+    expect(extInput.value).toBe("266535538");
     expect(hoursInput.value).toBe("24");
     expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
   });
 
-  it("shows the empty state when the unit has no needs", async () => {
+  it("shows empty states when the unit has no needs or assignments", async () => {
     listUnitStaffingNeedsMock.mockResolvedValue([]);
+    listOrgUnitAssignmentsMock.mockResolvedValue([]);
 
     render(await renderPage());
 
     expect(
       screen.getByText("برای این واحد هنوز نیاز ساعتی ثبت نشده است.")
     ).toBeTruthy();
+    expect(
+      screen.getByText("ابلاغ فعالی برای این واحد در سال تحصیلی جاری ثبت نشده است.")
+    ).toBeTruthy();
   });
 
-  it("validates and saves a staffing need through the server action", async () => {
+  it("validates and saves a staffing need including positionId through the server action", async () => {
     const unitId = "11111111-1111-4111-8111-111111111111";
     const yearId = "22222222-2222-4222-8222-222222222222";
     const disciplineId = "33333333-3333-4333-8333-333333333333";
+    const positionId = "44444444-4444-4444-8444-444444444444";
     const data = new FormData();
     data.set("orgUnitId", unitId);
     data.set("academicYearId", yearId);
     data.set("roleType", "teacher");
+    data.set("positionId", positionId);
     data.set("teachingDisciplineId", disciplineId);
     data.set("requiredHours", "12");
     data.set("requiredHeadcount", "1");
@@ -229,6 +303,7 @@ describe("OrgUnitDetailPage", () => {
         academicYearId: yearId,
         orgUnitId: unitId,
         roleType: "teacher",
+        positionId,
         requiredHours: 12,
         requiredHeadcount: 1,
       }),

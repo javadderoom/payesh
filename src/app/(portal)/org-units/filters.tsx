@@ -12,13 +12,42 @@ const UNIT_TYPE_ITEMS = [
   { value: "admin_unit", label: "واحد اداری" },
 ];
 
-/** Search and unit-type filters, as a static panel on desktop and a sheet on phones. */
+const STATUS_ITEMS = [
+  { value: "active", label: "فعال" },
+  { value: "inactive", label: "غیرفعال" },
+  { value: "all", label: "همه" },
+];
+
+const GOVERNANCE_ITEMS = [
+  { value: "", label: "همه" },
+  { value: "دولتی", label: "دولتی" },
+  { value: "غیردولتی", label: "غیردولتی" },
+];
+
+const EDUCATION_LEVEL_ITEMS = [
+  { value: "", label: "همه دوره‌ها" },
+  { value: "پیش دبستانی(کودکستانی)", label: "پیش‌دبستانی" },
+  { value: "ابتدایی", label: "ابتدایی" },
+  { value: "متوسطه دوره اول", label: "متوسطه دوره اول" },
+  { value: "متوسطه دوره دوم نظری", label: "متوسطه دوره دوم نظری" },
+  { value: "متوسطه دوره دوم فنی و حرفه ای", label: "فنی و حرفه‌ای" },
+  { value: "متوسطه دوره دوم کاردانش", label: "کاردانش" },
+  { value: "استثنایی", label: "استثنایی" },
+];
+
+/** Search and org-unit filters, as a static panel on desktop and a sheet on phones. */
 export function OrgUnitFilters({
   search = "",
   unitType = "",
+  status = "active",
+  educationLevel = "",
+  governanceType = "",
 }: {
   search?: string;
   unitType?: string;
+  status?: "active" | "inactive" | "all";
+  educationLevel?: string;
+  governanceType?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -42,11 +71,45 @@ export function OrgUnitFilters({
         </label>
 
         <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-slate-700">وضعیت</span>
+          <Select
+            name="status"
+            items={STATUS_ITEMS}
+            defaultValue={status}
+            size="lg"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-slate-700">نوع واحد</span>
           <Select
             name="unitType"
             items={UNIT_TYPE_ITEMS}
             defaultValue={unitType}
+            size="lg"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-slate-700">
+            دوره تحصیلی
+          </span>
+          <Select
+            name="educationLevel"
+            items={EDUCATION_LEVEL_ITEMS}
+            defaultValue={educationLevel}
+            size="lg"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-slate-700">
+            نوع اداره
+          </span>
+          <Select
+            name="governanceType"
+            items={GOVERNANCE_ITEMS}
+            defaultValue={governanceType}
             size="lg"
           />
         </label>

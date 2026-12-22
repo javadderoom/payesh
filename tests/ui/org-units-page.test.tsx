@@ -32,15 +32,21 @@ vi.mock("@/modules/org-units/service", () => ({
 
 import OrgUnitsPage from "@/app/(portal)/org-units/page";
 
-const user = {
+const viewerUser = {
   id: "u1",
   username: "edu",
   nationalCode: "0012345678",
   mobile: "09120000000",
   fullName: "کارشناس آموزش",
   mustChangePassword: false,
-  roleKeys: ["education_specialist"],
+  roleKeys: ["executive"],
   permissions: ["org_units:view"],
+};
+
+const editorUser = {
+  ...viewerUser,
+  roleKeys: ["education_specialist"],
+  permissions: ["org_units:view", "org_units:edit"],
 };
 
 beforeAll(() => {
@@ -74,8 +80,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("OrgUnitsPage", () => {
-  it("renders both the desktop table and the mobile cards", async () => {
-    getCurrentUserMock.mockResolvedValue(user);
+  it("defaults to active units and renders desktop table and mobile cards", async () => {
+    getCurrentUserMock.mockResolvedValue(editorUser);
     listOrgUnitsMock.mockResolvedValue({
       items: [
         {
@@ -83,16 +89,20 @@ describe("OrgUnitsPage", () => {
           unitCode: "123456",
           name: "دبستان شهید بهشتی",
           unitType: "school",
+          unitSubtype: "مدرسه",
           educationLevel: "ابتدایی",
+          governanceType: "دولتی",
           studentCount: 120,
           isActive: true,
         },
         {
           id: "ou-2",
           unitCode: "ADM-01",
-          name: "اداره آموزش و پرورش منطقه",
+          name: "مجتمع آموزشی نمونه",
           unitType: "admin_unit",
+          unitSubtype: "مجتمع آموزشی",
           educationLevel: null,
+          governanceType: "غیردولتی",
           studentCount: 0,
           isActive: false,
         },
@@ -104,20 +114,43 @@ describe("OrgUnitsPage", () => {
 
     render(await OrgUnitsPage({ searchParams: Promise.resolve({}) }));
 
+    expect(listOrgUnitsMock).toHaveBeenCalledWith(editorUser, {
+      search: undefined,
+      unitType: undefined,
+      educationLevel: undefined,
+      governanceType: undefined,
+      isActive: true,
+      page: 1,
+      pageSize: 20,
+    });
     expect(screen.getByText("کد واحد")).toBeTruthy();
-    expect(screen.getByText("۲ واحد ثبت‌شده")).toBeTruthy();
-    // Each row appears once in the table and once in the mobile card stack;
-    // the filter selects only show their chosen label, so no extra copies.
+    expect(screen.getByText("۲ واحد فعال")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /ثبت واحد جدید/ }).getAttribute("href")).toBe(
+      "/org-units/new"
+    );
     expect(screen.getAllByText("دبستان شهید بهشتی")).toHaveLength(2);
     expect(screen.getAllByText("مدرسه")).toHaveLength(2);
     expect(screen.getAllByText("واحد اداری")).toHaveLength(2);
-    expect(screen.getAllByText("فعال")).toHaveLength(2);
-    expect(screen.getAllByText("غیرفعال")).toHaveLength(2);
+    expect(screen.getByText("مجتمع آموزشی")).toBeTruthy();
     expect(screen.getByText("۱۲۰")).toBeTruthy();
   });
 
-  it("passes parsed filters to the service and renders pagination", async () => {
-    getCurrentUserMock.mockResolvedValue(user);
+  it("hides the create button for view-only users", async () => {
+    getCurrentUserMock.mockResolvedValue(viewerUser);
+    listOrgUnitsMock.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    });
+
+    render(await OrgUnitsPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.queryByRole("link", { name: /ثبت واحد جدید/ })).toBeNull();
+  });
+
+  it("passes all parsed filters to the service and preserves them in pagination", async () => {
+    getCurrentUserMock.mockResolvedValue(viewerUser);
     listOrgUnitsMock.mockResolvedValue({
       items: [],
       total: 45,
@@ -130,26 +163,35 @@ describe("OrgUnitsPage", () => {
         searchParams: Promise.resolve({
           search: "ابتدایی",
           unitType: "school",
+          status: "all",
+          educationLevel: "ابتدایی",
+          governanceType: "دولتی",
           page: "2",
         }),
       })
     );
 
-    expect(listOrgUnitsMock).toHaveBeenCalledWith(user, {
+    expect(listOrgUnitsMock).toHaveBeenCalledWith(viewerUser, {
       search: "ابتدایی",
       unitType: "school",
+      educationLevel: "ابتدایی",
+      governanceType: "دولتی",
+      isActive: undefined,
       page: 2,
       pageSize: 20,
     });
+    expect(screen.getByText("۴۵ واحد مطابق فیلتر")).toBeTruthy();
     expect(screen.getByText("صفحه ۲ از ۳")).toBeTruthy();
-    expect(
-      screen.getByRole("link", { name: /بعدی/ }).getAttribute("href")
-    ).toContain("page=3");
+    const nextHref =
+      screen.getByRole("link", { name: /بعدی/ }).getAttribute("href") ?? "";
+    expect(nextHref).toContain("page=3");
+    expect(nextHref).toContain("status=all");
+    expect(nextHref).toContain("governanceType=");
     expect(screen.getByText("واحدی مطابق فیلترها پیدا نشد.")).toBeTruthy();
   });
 
   it("redirects users without org_units:view", async () => {
-    getCurrentUserMock.mockResolvedValue({ ...user, permissions: [] });
+    getCurrentUserMock.mockResolvedValue({ ...viewerUser, permissions: [] });
 
     await expect(
       OrgUnitsPage({ searchParams: Promise.resolve({}) })
