@@ -14,12 +14,20 @@ const optionalNormalizedText = (maxLen: number) =>
 const nonNegativeInt = z.coerce.number().int().min(0).max(100000).optional();
 
 export const createOrgUnitSchema = z.object({
+  externalKey: z.string().uuid("شناسه خارجی واحد نامعتبر است.").optional().nullable(),
   unitCode: z
     .string()
     .trim()
     .max(32)
     .transform((v) => normalizeDigits(v).toUpperCase())
     .optional(),
+  parentUnitCode: z
+    .string()
+    .trim()
+    .max(32)
+    .transform((v) => normalizeDigits(v).toUpperCase())
+    .optional()
+    .nullable(),
   name: z
     .string()
     .trim()
@@ -27,11 +35,14 @@ export const createOrgUnitSchema = z.object({
     .max(200)
     .transform(normalizePersianText),
   unitType: z.enum(["school", "admin_unit"]),
+  unitSubtype: optionalNormalizedText(64),
   province: optionalNormalizedText(160),
   district: optionalNormalizedText(120),
   educationLevel: optionalNormalizedText(64),
+  modality: optionalNormalizedText(64),
   genderType: optionalNormalizedText(32),
   shiftType: optionalNormalizedText(32),
+  subShiftType: optionalNormalizedText(64),
   locationType: optionalNormalizedText(32),
   annexStatus: optionalNormalizedText(64),
   governanceType: optionalNormalizedText(64),
@@ -78,6 +89,13 @@ export const updateOrgUnitSchema = createOrgUnitSchema
   });
 
 export const upsertStaffingNeedSchema = z.object({
+  externalKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .nullable(),
   academicYearId: z.string().uuid("شناسه سال تحصیلی نامعتبر است."),
   orgUnitId: z.string().uuid("شناسه واحد سازمانی نامعتبر است."),
   roleType: z.enum(ROLE_TYPES).optional(),

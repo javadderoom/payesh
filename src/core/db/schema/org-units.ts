@@ -21,14 +21,19 @@ export const orgUnits = pgTable(
   "org_units",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    externalKey: uuid("external_key"),
     unitCode: varchar("unit_code", { length: 32 }).notNull(),
+    parentUnitCode: varchar("parent_unit_code", { length: 32 }),
     name: varchar("name", { length: 200 }).notNull(),
     unitType: unitTypeEnum("unit_type").notNull(),
+    unitSubtype: varchar("unit_subtype", { length: 64 }),
     province: varchar("province", { length: 160 }),
     district: varchar("district", { length: 120 }),
     educationLevel: varchar("education_level", { length: 64 }),
+    modality: varchar("modality", { length: 64 }),
     genderType: varchar("gender_type", { length: 32 }),
     shiftType: varchar("shift_type", { length: 32 }),
+    subShiftType: varchar("sub_shift_type", { length: 64 }),
     locationType: varchar("location_type", { length: 32 }),
     annexStatus: varchar("annex_status", { length: 64 }),
     governanceType: varchar("governance_type", { length: 64 }),
@@ -76,6 +81,9 @@ export const orgUnits = pgTable(
     uniqueIndex("org_units_unit_code_active_uq")
       .on(table.unitCode)
       .where(sql`${table.deletedAt} IS NULL`),
+    uniqueIndex("org_units_external_key_active_uq")
+      .on(table.externalKey)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.externalKey} IS NOT NULL`),
     index("org_units_unit_type_active_idx")
       .on(table.unitType)
       .where(sql`${table.deletedAt} IS NULL`),
@@ -92,6 +100,7 @@ export const unitStaffingNeeds = pgTable(
   "unit_staffing_needs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    externalKey: varchar("external_key", { length: 64 }),
     academicYearId: uuid("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
@@ -143,7 +152,10 @@ export const unitStaffingNeeds = pgTable(
         sql`COALESCE(${table.positionId}, '00000000-0000-0000-0000-000000000000')`,
         sql`COALESCE(${table.teachingDisciplineId}, '00000000-0000-0000-0000-000000000000')`
       )
-      .where(sql`${table.deletedAt} IS NULL`),
+      .where(sql`${table.deletedAt} IS NULL AND ${table.externalKey} IS NULL`),
+    uniqueIndex("unit_staffing_needs_external_key_active_uq")
+      .on(table.academicYearId, table.externalKey)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.externalKey} IS NOT NULL`),
     index("unit_staffing_needs_org_unit_idx").on(table.orgUnitId),
     index("unit_staffing_needs_discipline_idx").on(table.teachingDisciplineId),
     index("unit_staffing_needs_balance_idx").on(

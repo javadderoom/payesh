@@ -46,14 +46,19 @@ import {
 
 export const ORG_UNIT_SELECTABLE_COLUMNS = {
   id: orgUnits.id,
+  externalKey: orgUnits.externalKey,
   unitCode: orgUnits.unitCode,
+  parentUnitCode: orgUnits.parentUnitCode,
   name: orgUnits.name,
   unitType: orgUnits.unitType,
+  unitSubtype: orgUnits.unitSubtype,
   province: orgUnits.province,
   district: orgUnits.district,
   educationLevel: orgUnits.educationLevel,
+  modality: orgUnits.modality,
   genderType: orgUnits.genderType,
   shiftType: orgUnits.shiftType,
+  subShiftType: orgUnits.subShiftType,
   locationType: orgUnits.locationType,
   annexStatus: orgUnits.annexStatus,
   governanceType: orgUnits.governanceType,
@@ -95,7 +100,9 @@ export const ORG_UNIT_SUMMARY_FIELDS: readonly OrgUnitField[] = [
 export interface ListOrgUnitsFilters {
   search?: string;
   unitType?: "school" | "admin_unit";
+  unitSubtype?: string;
   educationLevel?: string;
+  governanceType?: string;
   isActive?: boolean;
   includeDeleted?: boolean;
   fields?: readonly OrgUnitField[];
@@ -129,9 +136,19 @@ export async function listOrgUnits(
   if (filters.unitType) {
     conditions.push(eq(orgUnits.unitType, filters.unitType));
   }
+  if (filters.unitSubtype) {
+    conditions.push(
+      eq(orgUnits.unitSubtype, normalizePersianText(filters.unitSubtype))
+    );
+  }
   if (filters.educationLevel) {
     conditions.push(
       eq(orgUnits.educationLevel, normalizePersianText(filters.educationLevel))
+    );
+  }
+  if (filters.governanceType) {
+    conditions.push(
+      eq(orgUnits.governanceType, normalizePersianText(filters.governanceType))
     );
   }
   if (filters.isActive !== undefined) {
@@ -269,14 +286,19 @@ export async function createOrgUnit(
       const [row] = await tx
         .insert(orgUnits)
         .values({
+          externalKey: data.externalKey ?? null,
           unitCode: finalUnitCode,
+          parentUnitCode: data.parentUnitCode ?? null,
           name: data.name,
           unitType: data.unitType,
+          unitSubtype: data.unitSubtype ?? null,
           province: data.province ?? null,
           district: data.district ?? null,
           educationLevel: data.educationLevel ?? null,
+          modality: data.modality ?? null,
           genderType: data.genderType ?? null,
           shiftType: data.shiftType ?? null,
+          subShiftType: data.subShiftType ?? null,
           locationType: data.locationType ?? null,
           annexStatus: data.annexStatus ?? null,
           governanceType: data.governanceType ?? null,
@@ -371,16 +393,29 @@ export async function updateOrgUnit(
       const [saved] = await tx
         .update(orgUnits)
         .set({
+          ...(data.externalKey !== undefined
+            ? { externalKey: data.externalKey }
+            : {}),
           ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
+          ...(data.parentUnitCode !== undefined
+            ? { parentUnitCode: data.parentUnitCode }
+            : {}),
           ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
+          ...(data.unitSubtype !== undefined
+            ? { unitSubtype: data.unitSubtype }
+            : {}),
           ...(data.province !== undefined ? { province: data.province } : {}),
           ...(data.district !== undefined ? { district: data.district } : {}),
           ...(data.educationLevel !== undefined
             ? { educationLevel: data.educationLevel }
             : {}),
+          ...(data.modality !== undefined ? { modality: data.modality } : {}),
           ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
           ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
+          ...(data.subShiftType !== undefined
+            ? { subShiftType: data.subShiftType }
+            : {}),
           ...(data.locationType !== undefined
             ? { locationType: data.locationType }
             : {}),
@@ -616,6 +651,7 @@ export async function listUnitStaffingNeeds(
   return db
     .select({
       id: unitStaffingNeeds.id,
+      externalKey: unitStaffingNeeds.externalKey,
       academicYearId: unitStaffingNeeds.academicYearId,
       orgUnitId: unitStaffingNeeds.orgUnitId,
       roleType: unitStaffingNeeds.roleType,
@@ -730,39 +766,59 @@ export async function upsertUnitStaffingNeed(
     ? eq(unitStaffingNeeds.teachingDisciplineId, finalDisciplineId)
     : isNull(unitStaffingNeeds.teachingDisciplineId);
 
+  const externalKey = data.externalKey?.trim() || null;
+
   const { record, existingBefore } = await db
     .transaction(async (tx) => {
-      const positionMatch = resolvedPositionId
-        ? eq(unitStaffingNeeds.positionId, resolvedPositionId)
-        : isNull(unitStaffingNeeds.positionId);
+      let existingRows;
 
-      const baseConditions = [
-        eq(unitStaffingNeeds.academicYearId, data.academicYearId),
-        eq(unitStaffingNeeds.orgUnitId, data.orgUnitId),
-        eq(unitStaffingNeeds.roleType, resolvedRoleType),
-        disciplineMatch,
-        isNull(unitStaffingNeeds.deletedAt),
-      ];
-
-      let existingRows = await tx
-        .select()
-        .from(unitStaffingNeeds)
-        .where(and(...baseConditions, positionMatch))
-        .for("update")
-        .limit(1);
-
-      // Claim a matching legacy row created without positionId for singleton-position roles (e.g. principal).
-      if (
-        existingRows.length === 0 &&
-        resolvedPositionId &&
-        isSingletonPositionRole
-      ) {
+      if (externalKey) {
         existingRows = await tx
           .select()
           .from(unitStaffingNeeds)
-          .where(and(...baseConditions, isNull(unitStaffingNeeds.positionId)))
+          .where(
+            and(
+              eq(unitStaffingNeeds.academicYearId, data.academicYearId),
+              eq(unitStaffingNeeds.externalKey, externalKey),
+              isNull(unitStaffingNeeds.deletedAt)
+            )
+          )
           .for("update")
           .limit(1);
+      } else {
+        const positionMatch = resolvedPositionId
+          ? eq(unitStaffingNeeds.positionId, resolvedPositionId)
+          : isNull(unitStaffingNeeds.positionId);
+
+        const baseConditions = [
+          eq(unitStaffingNeeds.academicYearId, data.academicYearId),
+          eq(unitStaffingNeeds.orgUnitId, data.orgUnitId),
+          eq(unitStaffingNeeds.roleType, resolvedRoleType),
+          disciplineMatch,
+          isNull(unitStaffingNeeds.externalKey),
+          isNull(unitStaffingNeeds.deletedAt),
+        ];
+
+        existingRows = await tx
+          .select()
+          .from(unitStaffingNeeds)
+          .where(and(...baseConditions, positionMatch))
+          .for("update")
+          .limit(1);
+
+        // Claim a matching legacy row created without positionId for singleton-position roles (e.g. principal).
+        if (
+          existingRows.length === 0 &&
+          resolvedPositionId &&
+          isSingletonPositionRole
+        ) {
+          existingRows = await tx
+            .select()
+            .from(unitStaffingNeeds)
+            .where(and(...baseConditions, isNull(unitStaffingNeeds.positionId)))
+            .for("update")
+            .limit(1);
+        }
       }
 
       const now = new Date();
@@ -772,7 +828,10 @@ export async function upsertUnitStaffingNeed(
         const [updated] = await tx
           .update(unitStaffingNeeds)
           .set({
+            orgUnitId: data.orgUnitId,
+            roleType: resolvedRoleType,
             positionId: resolvedPositionId ?? existing.positionId,
+            teachingDisciplineId: finalDisciplineId,
             requiredHours: data.requiredHours.toFixed(2),
             requiredHeadcount:
               data.requiredHeadcount !== undefined
@@ -796,6 +855,7 @@ export async function upsertUnitStaffingNeed(
       const [created] = await tx
         .insert(unitStaffingNeeds)
         .values({
+          externalKey,
           academicYearId: data.academicYearId,
           orgUnitId: data.orgUnitId,
           roleType: resolvedRoleType,

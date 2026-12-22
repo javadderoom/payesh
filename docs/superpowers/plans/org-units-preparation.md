@@ -1,6 +1,6 @@
 # برنامه آماده‌سازی بخش واحدهای سازمانی (org-units) پیش از ورود داده
 
-> **وضعیت:** پیش‌نویس برای تأیید — تا زمان تعیین تکلیف ۳ تصمیم باز در انتهای این سند، پیاده‌سازی فاز ۱ آغاز نمی‌شود.  
+> **وضعیت:** تصمیم‌های باز تأیید شد — در حال اجرای فاز ۱.  
 > **محدوده:** آماده‌سازی اسکیما، کاتالوگ‌ها، رابط کاربری CRUD و جزئیات واحد، سرویس و صفحه ورود گروهی، و تطبیق نهایی داده‌های واقعی منطقه چمستان (سال تحصیلی ۱۴۰۵-۱۴۰۶).
 
 ---
@@ -26,7 +26,10 @@
   - تنوع `OrgTypeDesc`: `19` نوع مختلف (مدرسه `451`، مجتمع آموزشی `16`، گروه‌های آموزشی `14`، پژوهش‌سرا `4`، مامورین و منتقلین `4`، سایر `4`، هسته مشاوره `3`، کانون فرهنگی `2`، راهنمای تعلیماتی نهضت `2`، مرکز L.D `2` و ...)
 - **آمار کلاس و دانش‌آموز (`GetClassStudentDetailView`):** `350` ردیف.
 - **تراز ساعت (`GetNeedHoursUnitsLightView`):** `1,409` ردیف (در `163` واحد دارای داده: `162` واحد فعال + `1` واحد غیرفعال با کد `28005206`).
-  - شامل **`97` کلید تکراری** روی ترکیب `(unit, position, teachingField)` — برای مثال در واحد `28001505` برای سمت `مربی پرورشی و امور فرهنگی` / `فعالیت پرورشی` سه ردیف با کدهای `1243` (`6` ساعت)، `977` (`4` ساعت) و `979` (`0` ساعت) وجود دارد.
+  - شامل **`99` گروه تکراری** روی ترکیب نرمال‌شده `(unit, position, teachingField)` (`333` ردیف اضافه از `1,409` ردیف، معادل `1,076` کلید یکتا) در ۳ دسته:
+    - `55` گروه دارای ردیف صفرشده / «این نیاز اصلاح شده است» (مثال: واحد `28000503`، `مراقب سلامت مدارس` با `24` + `0` + `0` ساعت).
+    - `33` گروه دارای چند قانون واقعی هم‌زمان با `Hours > 0` (مثال: واحد `28000503`، `مربی پرورشی` با کدهای `990`=`24`، `977`=`24` و `980`=`6` ساعت؛ واحد `28018504`، `هنرآموز / تاسیسات بهداشتی ساختمان` با کدهای `1302`=`34` و `1007`=`50` ساعت).
+    - `12` گروه با رشته خالی که در `TeachingGroupDescription` متمایزند (مثال: واحد `28018504`، `سرپرست بخش` در ۳ گروه `فناوری اطلاعات و ارتباطات`، `تاسیسات` و `ساختمان`).
 - **سرجمع ابلاغ‌ها (`GetSignificationHeaderView`):** `570` ردیف.
 - **جزئیات ابلاغ‌ها (`GetSignificationDetailView`):** `1,345` ردیف با:
   - ۵ نوع ساعت: `(1, 'موظف'): 1240`، `(2, 'غیر موظف تئوری'): 82`، `(4, 'تدریس عوامل اجرایی'): 21`، `(6, 'غیر موظف اداری'): 1`، `(20, 'نوبت دوم'): 1`
@@ -57,7 +60,7 @@
 | **صفحه جزئیات واحد** | `src/app/(portal)/org-units/[id]/page.tsx` (خطوط 146-192) فقط ۵ فیلد پایه را نشان می‌دهد | فیلدهای جنسیت، شیفت، موقعیت، نوع اداره، وضعیت ضمیمه، مجتمع، نوع فرعی، امکانات/فضاها، ریز کلاس و دانش‌آموز، تراز ساعت (نیاز/موجود/انحراف) و ابلاغ‌های واحد نمایش داده نمی‌شوند. |
 | **فرم نیاز ساعتی** | `src/app/(portal)/org-units/[id]/staffing-need-form.tsx` (خطوط 18-37) فقط `disciplines` می‌گیرد و `page.tsx` (خطوط 277-295) `positions` را پاس نمی‌دهد | امکان انتخاب سمت از `position_catalog` در فرم نیازسنجی وجود ندارد (در حالی که `upsertUnitStaffingNeed` در `service.ts` خطوط 657-673 از `positionId` پشتیبانی می‌کند). |
 | **اسکیمای `org_units`** | `src/core/db/schema/org-units.ts` (خطوط 20-89) | فیلدهای `externalKey` (شناسه UUID واحد در HRM)، `parentUnitCode`، `unitSubtype` (برای ۱۹ مقدار `OrgTypeDesc`)، `modality` (`EduUnitModalityDesc`) و `subShiftType` تعریف نشده‌اند. |
-| **اسکیمای `unit_staffing_needs`** | ایندکس یکتای `unit_staffing_needs_active_uq` در `src/core/db/schema/org-units.ts` (خطوط 138-146) | ایندکس روی `(academicYearId, orgUnitId, roleType, COALESCE(positionId, 0), COALESCE(teachingDisciplineId, 0))` بسته شده و با **`97` ردیف تکراری** در `NeedHours` تداخل دارد. |
+| **اسکیمای `unit_staffing_needs`** | ایندکس یکتای `unit_staffing_needs_active_uq` در `src/core/db/schema/org-units.ts` (خطوط 138-146) | ایندکس روی `(academicYearId, orgUnitId, roleType, COALESCE(positionId, 0), COALESCE(teachingDisciplineId, 0))` بسته شده و با **`99` گروه تکراری (`333` ردیف اضافه)** در `NeedHours` تداخل دارد. |
 | **آمار کلاس و دانش‌آموز** | جدول جداگانه وجود ندارد | داده‌های `GetClassStudentDetailView` (`350` ردیف) جایی برای ذخیره ساختاریافته ندارند. |
 | **کاتالوگ‌ها** | `src/core/db/seed-defaults.ts` (خطوط 70-134) فقط `9` سمت را Seed می‌کند | فاصله زیادی با داده واقعی (`49` سمت، `82` گروه آموزشی، `71` رشته تدریس) دارد. |
 | **ورود گروهی واحدها** | `src/modules/ingestion/parsers/hrm-org-unit.ts` فقط متن کپی‌شده از HRM را پارس می‌کند | سرویس ورود JSON/Excel برای واحدها، نیاز ساعت، کلاس‌بندی و ابلاغ‌ها (مشابه `src/modules/ingestion/personnel-import-service.ts`) وجود ندارد. |
@@ -72,15 +75,15 @@
 1. **توسعه جدول `org_units`** (`src/core/db/schema/org-units.ts`، `src/modules/org-units/validators.ts`، `src/modules/org-units/service.ts`):
    - افزودن ستون‌های: `externalKey` (UUID یکتا در HRM، nullable)، `parentUnitCode` (`varchar(32)`، nullable)، `unitSubtype` (`varchar(64)`، nullable)، `modality` (`varchar(64)`، nullable)، `subShiftType` (`varchar(64)`، nullable).
    - به‌روزرسانی `ORG_UNIT_SELECTABLE_COLUMNS` و افزودن فیلتر `governanceType` و `unitSubtype` به `listOrgUnits`.
-2. **افزودن جدول `unit_class_stats` (مشروط به تأیید تصمیم ۳):**
-   - نگه‌داری `350` ردیف `GetClassStudentDetailView` مرتبط با `academicYearId` و `orgUnitId` (شامل پایه/رشته/دوره، تعداد کلاس و تعداد دانش‌آموز، و `sourceMeta`).
-3. **حل تداخل `97` ردیف تکراری `unit_staffing_needs` (مشروط به تأیید تصمیم ۲):**
-   - گزینه A (پیشنهادی): بدون تغییر ایندکس یکتا، تجمیع ساعات ردیف‌های هم‌کلید و ذخیره توضیح قواعد/کدهای مبدأ در `notes`.
-   - گزینه B: افزودن `externalKey` و تغییر قید یکتایی برای نگه‌داری سطر به سطر.
-4. **تکمیل کاتالوگ‌ها و نگاشت‌ها (`src/core/db/seed-defaults.ts` / اسکریپت Seed قابل‌تکرار):**
-   - نگاشت و درج `49` سمت واقعی `NeedHours` در `position_catalog` (با تعیین `roleType` و `requiresDiscipline` دقیق؛ حفظ `9` سمت پیش‌فرض بدون حذف یا شکستن تست‌های موجود).
-   - تعریف و درج `71` رشته تدریس (`teaching_disciplines`) همراه با `aliases` برای نگاشت `82` گروه آموزشی HRM.
-   - تعریف نگاشت ۵ نوع ساعت `SignifDetails` به ستون‌های `obligatedHours` و `nonObligatedHours` و `extraData` در جدول `assignments`.
+2. **جدول `unit_class_stats`:** فعلاً ساخته نمی‌شود (مطابق تصمیم ۳).
+3. **حل تداخل `99` گروه تکراری `unit_staffing_needs` (گزینه B تأیید‌شده):**
+   - افزودن ستون `externalKey` (`varchar(64)`، nullable) روی `unit_staffing_needs`.
+   - محدودکردن ایندکس `unit_staffing_needs_active_uq` به ردیف‌های دستی (`deleted_at IS NULL AND external_key IS NULL`).
+   - افزودن ایندکس یکتای جزئی `unit_staffing_needs_external_key_active_uq` روی `(academic_year_id, external_key)` برای ردیف‌های واردشده از HRM (`deleted_at IS NULL AND external_key IS NOT NULL`).
+   - در ایمپورت، ردیف‌های `Hours = 0` به‌صورت پیش‌فرض رد می‌شوند و هنگام خالی‌بودن `TeachingFieldDescription`، مقدار `TeachingGroupDescription` به‌عنوان رشته نگاشت می‌شود.
+4. **تکمیل کاتالوگ‌ها و نگاشت‌ها (`src/modules/ingestion/hrm-catalogs.ts` و `scripts/seed-hrm-catalogs.ts`):**
+   - حفظ `9` سمت پیش‌فرض در `src/core/db/seed-defaults.ts` برای تست‌ها و راه‌اندازی پایه.
+   - ارائه توابع نگاشت خالص و تابع idempotent `ensureHrmCatalogs` برای درج خودکار تمامی سمت‌ها (`49` سمت)، رشته‌ها (`65` رشته تدریس + گروه‌های جایگزین) و نگاشت ۵ نوع ساعت `SignifDetails` به ستون‌های `obligatedHours` و `nonObligatedHours` و `extraData` در جدول `assignments`.
 5. **تولید و اعمال Migration در Drizzle** و اجرای تست‌های یکپارچگی دیتابیس.
 
 ### فاز ۲ — تکمیل رابط کاربری CRUD و جزئیات واحد سازمانی
@@ -145,12 +148,8 @@
 
 ---
 
-## ۵. تصمیم‌های باز پیش از شروع فاز ۱
+## ۵. تصمیم‌های نهایی‌شده پیش از شروع فاز ۱
 
-لطفاً پیش از آغاز پیاده‌سازی فاز ۱، تکلیف این ۳ مورد را مشخص کنید:
-
-- [ ] **تصمیم ۱ — دامنه ورود واحدها:** همه **`511`** واحد (`162` فعال + `349` غیرفعال) وارد شوند یا فقط **`163`** واحد دارای داده (`162` فعال + `28005206`)؟
-- [ ] **تصمیم ۲ — نحوه برخورد با `97` ردیف تکراری `NeedHours`:**
-  - **گزینه A (پیشنهادی):** تجمیع ساعت ردیف‌های هم‌کلید و حفظ شرح قواعد/کدها در `notes` (بدون تغییر ایندکس یکتا).
-  - **گزینه B:** افزودن `externalKey` و نگه‌داری سطر به سطر.
-- [ ] **تصمیم ۳ — جدول `unit_class_stats`:** آیا در فاز ۱ جدول اختصاصی `unit_class_stats` برای نگه‌داری `350` ردیف `GetClassStudentDetailView` اضافه شود؟
+- [x] **تصمیم ۱ — دامنه ورود واحدها:** همه **`511`** واحد (`162` فعال + `349` غیرفعال) وارد می‌شوند.
+- [x] **تصمیم ۲ — نحوه برخورد با `99` گروه تکراری `NeedHours`:** **گزینه B** — افزودن `externalKey` و نگه‌داری سطر به سطر (با ردکردن پیش‌فرض ردیف‌های `Hours = 0` در ایمپورت و استفاده از `TeachingGroupDescription` هنگام خالی‌بودن `TeachingFieldDescription`).
+- [x] **تصمیم ۳ — جدول `unit_class_stats`:** فعلاً ساخته نمی‌شود.

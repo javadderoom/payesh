@@ -496,6 +496,107 @@ describe("org-units & staffing needs module", () => {
     expect(principalByPos.requiredHours).toBe("40.00");
   });
 
+  it("supports multiple HRM staffing need rows with distinct externalKeys and filters by governance/subtype", async () => {
+    const unique = Math.floor(10000 + Math.random() * 90000);
+    const extUnitId = "11111111-2222-4333-8444-555555555555";
+    const school = await createOrgUnit(
+      eduActor,
+      {
+        externalKey: extUnitId,
+        unitCode: `EXT-${unique}`,
+        parentUnitCode: "1286",
+        name: "مدرسه تراز آزمایشی",
+        unitType: "school",
+        unitSubtype: "مدرسه",
+        modality: "عادی",
+        subShiftType: "ثابت صبح",
+        governanceType: "دولتی",
+      },
+      "127.0.0.1"
+    );
+    createdOrgUnitIds.push(school.id);
+
+    const detail = await getOrgUnitDetail(viewerActor, school.id);
+    expect(detail.externalKey).toBe(extUnitId);
+    expect(detail.parentUnitCode).toBe("1286");
+    expect(detail.unitSubtype).toBe("مدرسه");
+    expect(detail.modality).toBe("عادی");
+    expect(detail.subShiftType).toBe("ثابت صبح");
+
+    const filtered = await listOrgUnits(viewerActor, {
+      search: `EXT-${unique}`,
+      governanceType: "دولتی",
+      unitSubtype: "مدرسه",
+    });
+    expect(filtered.items.some((i) => i.id === school.id)).toBe(true);
+
+    // Two HRM rules for the exact same (unit, role, discipline) coexist via externalKey
+    const r1 = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        externalKey: `HRM-RULE-${unique}-A`,
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "parvareshi_trainer",
+        requiredHours: 24,
+        notes: "کد 990",
+      },
+      "127.0.0.1"
+    );
+    const r2 = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        externalKey: `HRM-RULE-${unique}-B`,
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "parvareshi_trainer",
+        requiredHours: 6,
+        notes: "کد 980",
+      },
+      "127.0.0.1"
+    );
+    expect(r2.id).not.toBe(r1.id);
+
+    // Re-upserting the same externalKey updates in place
+    const r1Updated = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        externalKey: `HRM-RULE-${unique}-A`,
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "parvareshi_trainer",
+        requiredHours: 18,
+      },
+      "127.0.0.1"
+    );
+    expect(r1Updated.id).toBe(r1.id);
+    expect(r1Updated.requiredHours).toBe("18.00");
+
+    // A manual row (no externalKey) coexists cleanly without touching HRM rows
+    const manual = await upsertUnitStaffingNeed(
+      eduActor,
+      {
+        academicYearId: currentYearId,
+        orgUnitId: school.id,
+        roleType: "parvareshi_trainer",
+        requiredHours: 4,
+      },
+      "127.0.0.1"
+    );
+    expect(manual.id).not.toBe(r1.id);
+    expect(manual.id).not.toBe(r2.id);
+
+    const allNeeds = await listUnitStaffingNeeds(
+      viewerActor,
+      school.id,
+      currentYearId
+    );
+    expect(allNeeds).toHaveLength(3);
+    expect(allNeeds.find((n) => n.id === r1.id)?.externalKey).toBe(
+      `HRM-RULE-${unique}-A`
+    );
+  });
+
   it("enforces org_units:view and org_units:edit RBAC permissions", async () => {
     await expect(listOrgUnits(partnerActor)).rejects.toThrow(ForbiddenError);
     await expect(
