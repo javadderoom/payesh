@@ -597,6 +597,56 @@ describe("org-units & staffing needs module", () => {
     );
   });
 
+  it("only records actually changed fields in manualOverrides on updateOrgUnit", async () => {
+    const unique = Math.floor(10000 + Math.random() * 90000);
+    const school = await createOrgUnit(
+      eduActor,
+      {
+        unitCode: `DIFF-${unique}`,
+        name: "مدرسه بررسی تغییر",
+        unitType: "school",
+        phone: "01144662211",
+        governanceType: "دولتی",
+      },
+      "127.0.0.1"
+    );
+    createdOrgUnitIds.push(school.id);
+
+    // Strip initial manualOverrides to simulate an imported unit
+    await db
+      .update(orgUnits)
+      .set({ sourceMeta: { sourceType: "automated_connector", manualOverrides: [] } })
+      .where(eq(orgUnits.id, school.id));
+
+    // Re-submit same name/phone/governanceType, only changing address
+    const updated = await updateOrgUnit(
+      eduActor,
+      school.id,
+      {
+        name: "مدرسه بررسی تغییر",
+        phone: "01144662211",
+        governanceType: "دولتی",
+        address: "خیابان جدید",
+      },
+      "127.0.0.1"
+    );
+
+    expect(updated.sourceMeta?.manualOverrides).toEqual(["address"]);
+
+    // Submitting completely identical values leaves manualOverrides untouched
+    const noop = await updateOrgUnit(
+      eduActor,
+      school.id,
+      {
+        name: "مدرسه بررسی تغییر",
+        phone: "01144662211",
+        address: "خیابان جدید",
+      },
+      "127.0.0.1"
+    );
+    expect(noop.sourceMeta?.manualOverrides).toEqual(["address"]);
+  });
+
   it("enforces org_units:view and org_units:edit RBAC permissions", async () => {
     await expect(listOrgUnits(partnerActor)).rejects.toThrow(ForbiddenError);
     await expect(

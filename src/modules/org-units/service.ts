@@ -200,6 +200,23 @@ export async function listOrgUnits(
   };
 }
 
+/** Return sorted distinct non-empty education levels across active org units. */
+export async function listOrgUnitEducationLevels(
+  actor: SessionUser | null | undefined
+): Promise<string[]> {
+  requirePermission(actor, "org_units:view");
+
+  const rows = await db
+    .selectDistinct({ educationLevel: orgUnits.educationLevel })
+    .from(orgUnits)
+    .where(and(isNull(orgUnits.deletedAt), sql`${orgUnits.educationLevel} IS NOT NULL`))
+    .orderBy(asc(orgUnits.educationLevel));
+
+  return rows
+    .map((r) => r.educationLevel)
+    .filter((v): v is string => Boolean(v && v.trim().length > 0));
+}
+
 /** Fetch full org unit detail along with creator/updater display names. */
 export async function getOrgUnitDetail(
   actor: SessionUser | null | undefined,
@@ -361,11 +378,7 @@ export async function updateOrgUnit(
   requirePermission(actor, "org_units:edit");
   const data = parseOrThrow(updateOrgUnitSchema, input);
 
-  const changedFields = Object.entries(data)
-    .filter(([, val]) => val !== undefined)
-    .map(([key]) => key);
-
-  const { existing, updated } = await db
+  const { existing, updated, changedFields } = await db
     .transaction(async (tx) => {
       const [current] = await tx
         .select()
@@ -394,90 +407,52 @@ export async function updateOrgUnit(
         }
       }
 
+      // Only record fields whose normalized values actually changed so
+      // saving the edit form does not freeze untouched fields against re-import.
+      const normalizedEntries: Array<[keyof typeof current & string, unknown]> = [];
+      for (const [key, rawVal] of Object.entries(data)) {
+        if (rawVal === undefined) continue;
+        const normalizedVal =
+          key === "postalCode" || key === "phone"
+            ? rawVal || null
+            : rawVal;
+        const currentVal = (current as Record<string, unknown>)[key] ?? null;
+        if ((normalizedVal ?? null) !== currentVal) {
+          normalizedEntries.push([key as keyof typeof current & string, normalizedVal]);
+        }
+      }
+
+      if (normalizedEntries.length === 0) {
+        return { existing: current, updated: current, changedFields: [] as string[] };
+      }
+
+      const patch: Record<string, unknown> = {};
+      const actualChangedFields: string[] = [];
+      for (const [key, val] of normalizedEntries) {
+        patch[key] = val;
+        actualChangedFields.push(key);
+      }
+
       const [saved] = await tx
         .update(orgUnits)
         .set({
-          ...(data.externalKey !== undefined
-            ? { externalKey: data.externalKey }
-            : {}),
-          ...(data.unitCode !== undefined ? { unitCode: data.unitCode } : {}),
-          ...(data.parentUnitCode !== undefined
-            ? { parentUnitCode: data.parentUnitCode }
-            : {}),
-          ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.unitType !== undefined ? { unitType: data.unitType } : {}),
-          ...(data.unitSubtype !== undefined
-            ? { unitSubtype: data.unitSubtype }
-            : {}),
-          ...(data.province !== undefined ? { province: data.province } : {}),
-          ...(data.district !== undefined ? { district: data.district } : {}),
-          ...(data.educationLevel !== undefined
-            ? { educationLevel: data.educationLevel }
-            : {}),
-          ...(data.modality !== undefined ? { modality: data.modality } : {}),
-          ...(data.genderType !== undefined ? { genderType: data.genderType } : {}),
-          ...(data.shiftType !== undefined ? { shiftType: data.shiftType } : {}),
-          ...(data.subShiftType !== undefined
-            ? { subShiftType: data.subShiftType }
-            : {}),
-          ...(data.locationType !== undefined
-            ? { locationType: data.locationType }
-            : {}),
-          ...(data.annexStatus !== undefined ? { annexStatus: data.annexStatus } : {}),
-          ...(data.governanceType !== undefined
-            ? { governanceType: data.governanceType }
-            : {}),
-          ...(data.schoolGrade !== undefined ? { schoolGrade: data.schoolGrade } : {}),
-          ...(data.complexType !== undefined ? { complexType: data.complexType } : {}),
-          ...(data.activityStatus !== undefined
-            ? { activityStatus: data.activityStatus }
-            : {}),
-          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-          ...(data.postalCode !== undefined
-            ? { postalCode: data.postalCode || null }
-            : {}),
-          ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
-          ...(data.address !== undefined ? { address: data.address } : {}),
-          ...(data.studentCountTotal !== undefined
-            ? { studentCountTotal: data.studentCountTotal }
-            : {}),
-          ...(data.studentCount !== undefined
-            ? { studentCount: data.studentCount }
-            : {}),
-          ...(data.dormStudentCount !== undefined
-            ? { dormStudentCount: data.dormStudentCount }
-            : {}),
-          ...(data.inclusiveStudentCount !== undefined
-            ? { inclusiveStudentCount: data.inclusiveStudentCount }
-            : {}),
-          ...(data.labCount !== undefined ? { labCount: data.labCount } : {}),
-          ...(data.workshopCount !== undefined
-            ? { workshopCount: data.workshopCount }
-            : {}),
-          ...(data.siteComputerCount !== undefined
-            ? { siteComputerCount: data.siteComputerCount }
-            : {}),
-          ...(data.kitchenCount !== undefined
-            ? { kitchenCount: data.kitchenCount }
-            : {}),
-          ...(data.diningHallCount !== undefined
-            ? { diningHallCount: data.diningHallCount }
-            : {}),
-          ...(data.janitorRoomCount !== undefined
-            ? { janitorRoomCount: data.janitorRoomCount }
-            : {}),
-          sourceMeta: markManualOverrides(current.sourceMeta, changedFields),
+          ...patch,
+          sourceMeta: markManualOverrides(current.sourceMeta, actualChangedFields),
           updatedAt: new Date(),
           updatedBy: actor.id,
         })
         .where(eq(orgUnits.id, id))
         .returning();
 
-      return { existing: current, updated: saved };
+      return { existing: current, updated: saved, changedFields: actualChangedFields };
     })
     .catch((err) =>
       rethrowUniqueConflict(err, "واحد سازمانی دیگری با این کد فعال است.")
     );
+
+  if (changedFields.length === 0) {
+    return updated;
+  }
 
   await logAuditEvent({
     actorId: actor.id,

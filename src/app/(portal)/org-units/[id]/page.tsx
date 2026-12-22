@@ -52,20 +52,22 @@ export default async function OrgUnitDetailPage({
   const editId = (Array.isArray(query.edit) ? query.edit[0] : query.edit) ?? "";
 
   let unit;
+  let years;
+  let positions;
+  let disciplines;
   try {
-    unit = await getOrgUnitDetail(user, id);
+    [unit, years, positions, disciplines] = await Promise.all([
+      getOrgUnitDetail(user, id),
+      listAcademicYears(user),
+      listPositions(user),
+      listTeachingDisciplines(user),
+    ]);
   } catch (err) {
     if (err instanceof NotFoundError) {
       notFound();
     }
     throw err;
   }
-
-  const [years, positions, disciplines] = await Promise.all([
-    listAcademicYears(user),
-    listPositions(user),
-    listTeachingDisciplines(user),
-  ]);
   const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
   const [needs, unitAssignments] = currentYear
     ? await Promise.all([
@@ -89,6 +91,8 @@ export default async function OrgUnitDetailPage({
   const balanceHours = totalAssignedHours - totalNeedHours;
 
   const facilities = [
+    { label: "دانش‌آموز خوابگاهی", count: unit.dormStudentCount },
+    { label: "دانش‌آموز تلفیقی", count: unit.inclusiveStudentCount },
     { label: "آزمایشگاه", count: unit.labCount },
     { label: "کارگاه", count: unit.workshopCount },
     { label: "کامپیوتر سایت", count: unit.siteComputerCount },
@@ -144,21 +148,25 @@ export default async function OrgUnitDetailPage({
       header: "یادداشت",
       render: (need) => need.notes ?? "—",
     },
-    {
-      key: "actions",
-      header: "عملیات",
-      render: (need) => (
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/org-units/${unit.id}?edit=${need.id}`}
-            className="text-xs font-medium text-sky-800 hover:underline"
-          >
-            ویرایش
-          </Link>
-          <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            header: "عملیات",
+            render: (need: NeedRow) => (
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/org-units/${unit.id}?edit=${need.id}`}
+                  className="text-xs font-medium text-sky-800 hover:underline"
+                >
+                  ویرایش
+                </Link>
+                <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const assignmentColumns: DataColumn<AssignmentRow>[] = [
@@ -438,7 +446,13 @@ export default async function OrgUnitDetailPage({
             کنید.
           </p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
+          <div
+            className={
+              canEdit
+                ? "grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start"
+                : "min-w-0"
+            }
+          >
             <div className="min-w-0">
               <ResponsiveDataView
                 columns={needColumns}
@@ -474,45 +488,50 @@ export default async function OrgUnitDetailPage({
                         {need.notes}
                       </p>
                     ) : null}
-                    <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
-                      <Link
-                        href={`/org-units/${unit.id}?edit=${need.id}`}
-                        className="text-xs font-medium text-sky-800 hover:underline"
-                      >
-                        ویرایش
-                      </Link>
-                      <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
-                    </div>
+                    {canEdit ? (
+                      <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
+                        <Link
+                          href={`/org-units/${unit.id}?edit=${need.id}`}
+                          className="text-xs font-medium text-sky-800 hover:underline"
+                        >
+                          ویرایش
+                        </Link>
+                        <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+                      </div>
+                    ) : null}
                   </article>
                 )}
               />
             </div>
 
-            <StaffingNeedForm
-              orgUnitId={unit.id}
-              academicYearId={currentYear.id}
-              positions={positions.map((pos) => ({
-                id: pos.id,
-                title: pos.title,
-              }))}
-              disciplines={disciplines}
-              editing={
-                editingNeed
-                  ? {
-                      externalKey: editingNeed.externalKey ?? "",
-                      roleType: editingNeed.roleType,
-                      positionId: editingNeed.positionId ?? "",
-                      disciplineId: editingNeed.teachingDisciplineId ?? "",
-                      hours: String(Number(editingNeed.requiredHours)),
-                      headcount:
-                        editingNeed.requiredHeadcount !== null
-                          ? String(editingNeed.requiredHeadcount)
-                          : "",
-                      notes: editingNeed.notes ?? "",
-                    }
-                  : undefined
-              }
-            />
+            {canEdit ? (
+              <StaffingNeedForm
+                key={editingNeed?.id ?? "new"}
+                orgUnitId={unit.id}
+                academicYearId={currentYear.id}
+                positions={positions.map((pos) => ({
+                  id: pos.id,
+                  title: pos.title,
+                }))}
+                disciplines={disciplines}
+                editing={
+                  editingNeed
+                    ? {
+                        externalKey: editingNeed.externalKey ?? "",
+                        roleType: editingNeed.roleType,
+                        positionId: editingNeed.positionId ?? "",
+                        disciplineId: editingNeed.teachingDisciplineId ?? "",
+                        hours: String(Number(editingNeed.requiredHours)),
+                        headcount:
+                          editingNeed.requiredHeadcount !== null
+                            ? String(editingNeed.requiredHeadcount)
+                            : "",
+                        notes: editingNeed.notes ?? "",
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
           </div>
         )}
       </section>

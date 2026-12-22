@@ -55,6 +55,34 @@ describe("HRM catalog mapping & idempotent seeding", () => {
     expect(resolveHrmDisciplineName("", "")).toBeNull();
   });
 
+  it("deduplicates spacing variants like طراحی و دوخت vs طراحی ودوخت and stores alias", () => {
+    const extracted = extractHrmCatalogsFromPayload({
+      units: [
+        {
+          needHours: {
+            entities: [
+              {
+                OrgPositionDescription: "هنرآموز",
+                TeachingFieldDescription: "",
+                TeachingGroupDescription: "طراحی ودوخت",
+                TeachingGroupKey: 55,
+              },
+              {
+                OrgPositionDescription: "هنرآموز",
+                TeachingFieldDescription: "طراحی و دوخت",
+                TeachingGroupDescription: "طراحی ودوخت",
+                TeachingFieldKey: 91210,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(extracted.disciplines).toHaveLength(1);
+    expect(extracted.disciplines[0].name).toBe("طراحی و دوخت");
+    expect(extracted.disciplines[0].aliases).toContain("طراحی ودوخت");
+  });
+
   it("classifies representative HRM position titles to Payesh role specs", () => {
     expect(inferHrmPositionSpec("دبیر", 101)).toMatchObject({
       code: "hrm_pos_101",

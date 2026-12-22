@@ -10,15 +10,19 @@ import {
   vi,
 } from "vitest";
 
-const { redirectMock, getCurrentUserMock, listOrgUnitsMock } = vi.hoisted(
-  () => ({
-    redirectMock: vi.fn((url: string) => {
-      throw new Error(`NEXT_REDIRECT:${url}`);
-    }),
-    getCurrentUserMock: vi.fn(),
-    listOrgUnitsMock: vi.fn(),
-  })
-);
+const {
+  redirectMock,
+  getCurrentUserMock,
+  listOrgUnitsMock,
+  listOrgUnitEducationLevelsMock,
+} = vi.hoisted(() => ({
+  redirectMock: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  }),
+  getCurrentUserMock: vi.fn(),
+  listOrgUnitsMock: vi.fn(),
+  listOrgUnitEducationLevelsMock: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 
@@ -28,6 +32,7 @@ vi.mock("@/core/auth/auth-service", () => ({
 
 vi.mock("@/modules/org-units/service", () => ({
   listOrgUnits: listOrgUnitsMock,
+  listOrgUnitEducationLevels: listOrgUnitEducationLevelsMock,
 }));
 
 import OrgUnitsPage from "@/app/(portal)/org-units/page";
@@ -75,6 +80,12 @@ beforeEach(() => {
   redirectMock.mockClear();
   getCurrentUserMock.mockReset();
   listOrgUnitsMock.mockReset();
+  listOrgUnitEducationLevelsMock.mockReset();
+  listOrgUnitEducationLevelsMock.mockResolvedValue([
+    "ابتدایی",
+    "ابتدایی استثنایی",
+    "متوسطه دوره اول",
+  ]);
 });
 
 afterEach(cleanup);

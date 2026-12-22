@@ -6,7 +6,10 @@ import {
 } from "@/components/ui/responsive-data-view";
 import { Pagination } from "@/components/ui/pagination";
 import { hasPermission } from "@/core/rbac/permissions";
-import { listOrgUnits } from "@/modules/org-units/service";
+import {
+  listOrgUnitEducationLevels,
+  listOrgUnits,
+} from "@/modules/org-units/service";
 import { requirePageUser } from "../access";
 import { StatusBadge, UnitTypeBadge } from "./badges";
 import { OrgUnitFilters } from "./filters";
@@ -76,15 +79,18 @@ export default async function OrgUnitsPage({
   const isActive =
     status === "active" ? true : status === "inactive" ? false : undefined;
 
-  const data = await listOrgUnits(user, {
-    search: search || undefined,
-    unitType: unitType || undefined,
-    educationLevel: educationLevel || undefined,
-    governanceType: governanceType || undefined,
-    isActive,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  const [data, educationLevels] = await Promise.all([
+    listOrgUnits(user, {
+      search: search || undefined,
+      unitType: unitType || undefined,
+      educationLevel: educationLevel || undefined,
+      governanceType: governanceType || undefined,
+      isActive,
+      page,
+      pageSize: PAGE_SIZE,
+    }),
+    listOrgUnitEducationLevels(user),
+  ]);
   const rows = data.items as OrgUnitRow[];
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const hasActiveFilter = Boolean(
@@ -177,6 +183,7 @@ export default async function OrgUnitsPage({
           status={status}
           educationLevel={educationLevel}
           governanceType={governanceType}
+          educationLevels={educationLevels}
         />
 
         <section aria-label="فهرست واحدها" className="space-y-3">

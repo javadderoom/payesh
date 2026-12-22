@@ -24,17 +24,6 @@ const GOVERNANCE_ITEMS = [
   { value: "غیردولتی", label: "غیردولتی" },
 ];
 
-const EDUCATION_LEVEL_ITEMS = [
-  { value: "", label: "همه دوره‌ها" },
-  { value: "پیش دبستانی(کودکستانی)", label: "پیش‌دبستانی" },
-  { value: "ابتدایی", label: "ابتدایی" },
-  { value: "متوسطه دوره اول", label: "متوسطه دوره اول" },
-  { value: "متوسطه دوره دوم نظری", label: "متوسطه دوره دوم نظری" },
-  { value: "متوسطه دوره دوم فنی و حرفه ای", label: "فنی و حرفه‌ای" },
-  { value: "متوسطه دوره دوم کاردانش", label: "کاردانش" },
-  { value: "استثنایی", label: "استثنایی" },
-];
-
 /** Search and org-unit filters, as a static panel on desktop and a sheet on phones. */
 export function OrgUnitFilters({
   search = "",
@@ -42,14 +31,28 @@ export function OrgUnitFilters({
   status = "active",
   educationLevel = "",
   governanceType = "",
+  educationLevels = [],
 }: {
   search?: string;
   unitType?: string;
   status?: "active" | "inactive" | "all";
   educationLevel?: string;
   governanceType?: string;
+  educationLevels?: readonly string[];
 }) {
   const [open, setOpen] = useState(false);
+
+  const uniqueLevels = Array.from(
+    new Set(
+      [...educationLevels, ...(educationLevel ? [educationLevel] : [])].filter(
+        Boolean
+      )
+    )
+  ).sort((a, b) => a.localeCompare(b, "fa"));
+  const educationLevelItems = [
+    { value: "", label: "همه دوره‌ها" },
+    ...uniqueLevels.map((level) => ({ value: level, label: level })),
+  ];
 
   return (
     <FilterDrawer
@@ -96,7 +99,7 @@ export function OrgUnitFilters({
           </span>
           <Select
             name="educationLevel"
-            items={EDUCATION_LEVEL_ITEMS}
+            items={educationLevelItems}
             defaultValue={educationLevel}
             size="lg"
           />

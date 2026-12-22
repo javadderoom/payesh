@@ -119,6 +119,8 @@ const unit = {
   address: "خیابان اصلی",
   studentCount: 120,
   studentCountTotal: 145,
+  dormStudentCount: 8,
+  inclusiveStudentCount: 3,
   labCount: 1,
   workshopCount: 0,
   siteComputerCount: 12,
@@ -228,6 +230,8 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByText("دولتی")).toBeTruthy();
     expect(screen.getByText("آزمایشگاه: ۱")).toBeTruthy();
     expect(screen.getByText("کامپیوتر سایت: ۱۲")).toBeTruthy();
+    expect(screen.getByText("دانش‌آموز خوابگاهی: ۸")).toBeTruthy();
+    expect(screen.getByText("دانش‌آموز تلفیقی: ۳")).toBeTruthy();
     expect(screen.getByRole("link", { name: /ویرایش واحد/ }).getAttribute("href")).toBe(
       "/org-units/ou-1/edit"
     );
@@ -239,6 +243,20 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByText("سمت (اختیاری)")).toBeTruthy();
     expect(screen.getByText("افزودن نیاز ساعتی")).toBeTruthy();
     expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(3);
+  });
+
+  it("hides edit controls and staffing need form for view-only users", async () => {
+    getCurrentUserMock.mockResolvedValue({
+      ...user,
+      permissions: ["org_units:view"],
+    });
+
+    render(await renderPage());
+
+    expect(screen.queryByRole("link", { name: /ویرایش واحد/ })).toBeNull();
+    expect(screen.queryByText("افزودن نیاز ساعتی")).toBeNull();
+    expect(screen.queryByText("ویرایش")).toBeNull();
+    expect(screen.queryByText("عملیات")).toBeNull();
   });
 
   it("switches the form to edit mode for ?edit=<needId> and preserves positionId & externalKey", async () => {

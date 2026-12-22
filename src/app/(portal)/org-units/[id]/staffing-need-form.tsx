@@ -133,6 +133,9 @@ export function StaffingNeedForm({
               defaultValue=""
               size="lg"
             />
+            <span className="text-[11px] text-slate-500">
+              در صورت انتخاب سمت، نقش به‌صورت خودکار از کاتالوگ تعیین می‌شود.
+            </span>
           </label>
           <ResponsiveFormGrid>
             <label className="flex flex-col gap-1.5">

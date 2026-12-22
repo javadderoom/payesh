@@ -59,6 +59,11 @@ export function normalizeHrmCatalogKey(value: string | null | undefined): string
     .trim();
 }
 
+/** Spaceless key used to catch variants like "طراحی و دوخت" vs "طراحی ودوخت". */
+export function compactHrmCatalogKey(value: string | null | undefined): string {
+  return normalizeHrmCatalogKey(value).replace(/\s+/g, "");
+}
+
 /** Prefer teaching field; fall back to teaching group when field is blank (e.g. سرپرست بخش). */
 export function resolveHrmDisciplineName(
   teachingFieldDesc: string | null | undefined,
@@ -273,10 +278,11 @@ export function extractHrmCatalogsFromPayload(
     const name = resolveHrmDisciplineName(field, group);
     if (!name) return;
 
+    const compact = compactHrmCatalogKey(name);
     const chosenCode = field ? rawFieldCode : rawGroupCode;
     const hasCode =
       chosenCode !== null && chosenCode !== undefined && String(chosenCode) !== "0";
-    const existing = disciplines.get(name);
+    const existing = disciplines.get(compact);
     if (!existing) {
       const aliases = new Set<string>();
       if (typeof rawField === "string") {
@@ -286,20 +292,30 @@ export function extractHrmCatalogsFromPayload(
       if (field && group && group !== name) {
         aliases.add(group);
       }
-      disciplines.set(name, {
+      disciplines.set(compact, {
         name,
         externalCode: hasCode ? (chosenCode as number | string) : null,
         aliases,
       });
     } else {
+      // Prefer the variant with cleaner spacing (more words) as canonical display name
+      const nameParts = name.split(" ").length;
+      const existingParts = existing.name.split(" ").length;
+      if (nameParts > existingParts) {
+        existing.aliases.add(existing.name);
+        existing.name = name;
+        existing.aliases.delete(name);
+      } else if (name !== existing.name) {
+        existing.aliases.add(name);
+      }
       if (!existing.externalCode && hasCode) {
         existing.externalCode = chosenCode as number | string;
       }
       if (typeof rawField === "string") {
         const trimmed = normalizePersianText(rawField);
-        if (trimmed && trimmed !== name) existing.aliases.add(trimmed);
+        if (trimmed && trimmed !== existing.name) existing.aliases.add(trimmed);
       }
-      if (field && group && group !== name) {
+      if (field && group && group !== existing.name) {
         existing.aliases.add(group);
       }
     }
@@ -413,9 +429,17 @@ export async function ensureHrmCatalogs(
 
   const existingDisciplines = await db.select().from(teachingDisciplines);
   const discByName = new Map<string, typeof teachingDisciplines.$inferSelect>();
+  const discByCompact = new Map<string, typeof teachingDisciplines.$inferSelect>();
   const discByCode = new Map<string, typeof teachingDisciplines.$inferSelect>();
   for (const d of existingDisciplines) {
     discByName.set(normalizeHrmCatalogKey(d.name), d);
+    discByCompact.set(compactHrmCatalogKey(d.name), d);
+    for (const alias of d.aliases ?? []) {
+      const aliasCompact = compactHrmCatalogKey(alias);
+      if (aliasCompact && !discByCompact.has(aliasCompact)) {
+        discByCompact.set(aliasCompact, d);
+      }
+    }
     discByCode.set(d.code, d);
   }
 
@@ -426,8 +450,10 @@ export async function ensureHrmCatalogs(
   for (const item of input.disciplines) {
     const key = normalizeHrmCatalogKey(item.name);
     if (!key) continue;
+    const compact = compactHrmCatalogKey(key);
     const code = buildHrmDisciplineCode(key, item.externalCode);
-    const match = discByName.get(key) ?? discByCode.get(code);
+    const match =
+      discByName.get(key) ?? discByCompact.get(compact) ?? discByCode.get(code);
     if (match) {
       disciplineIdByName.set(key, match.id);
       disciplinesExisting += 1;
@@ -450,6 +476,7 @@ export async function ensureHrmCatalogs(
 
     if (created) {
       discByName.set(key, created);
+      discByCompact.set(compact, created);
       discByCode.set(created.code, created);
       disciplineIdByName.set(key, created.id);
       disciplinesInserted += 1;
@@ -461,6 +488,7 @@ export async function ensureHrmCatalogs(
         .limit(1);
       if (reloaded) {
         discByName.set(key, reloaded);
+        discByCompact.set(compact, reloaded);
         discByCode.set(reloaded.code, reloaded);
         disciplineIdByName.set(key, reloaded.id);
         disciplinesExisting += 1;
