@@ -162,7 +162,7 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
       ) : null}
 
       <Section title="هویت و نوع واحد">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <TextField
             label="کد واحد"
             name="unitCode"
@@ -212,7 +212,7 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
       </Section>
 
       <Section title="مشخصات آموزشی و سازمانی">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <TextField
             label="دوره تحصیلی"
             name="educationLevel"
@@ -324,7 +324,7 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
       </Section>
 
       <Section title="آمار دانش‌آموزان و فضاها">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <NumberField
             label="دانش‌آموز واحد"
             name="studentCount"

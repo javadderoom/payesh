@@ -11,7 +11,7 @@ export default async function NewPersonnelPage() {
   ]);
 
   return (
-    <main className="space-y-4">
+    <main className="mx-auto w-full max-w-5xl space-y-4">
       <header className="space-y-0.5">
         <h1 className="text-lg font-bold text-slate-900">ثبت پرسنل جدید</h1>
         <p className="text-xs text-slate-500">

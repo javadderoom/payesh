@@ -5,7 +5,7 @@ export default async function PersonnelImportPage() {
   await requirePageUser("personnel:edit");
 
   return (
-    <main className="space-y-4">
+    <main className="mx-auto w-full max-w-4xl space-y-4">
       <header className="space-y-0.5">
         <h1 className="text-lg font-bold text-slate-900">ورود گروهی کارمندان</h1>
         <p className="text-xs text-slate-500">

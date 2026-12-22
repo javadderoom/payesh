@@ -7,7 +7,7 @@ export default async function NewOrgUnitPage() {
   await requirePageUser("org_units:edit");
 
   return (
-    <main className="space-y-4">
+    <main className="mx-auto w-full max-w-5xl space-y-4">
       <Link
         href="/org-units"
         className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"

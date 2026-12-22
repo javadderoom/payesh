@@ -167,7 +167,7 @@ export function PersonnelForm({
       ) : null}
 
       <Section title="هویت فردی">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <TextField
             label="نام"
             name="firstName"
@@ -232,7 +232,7 @@ export function PersonnelForm({
       </Section>
 
       <Section title="وضعیت استخدامی">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <SelectField
             label="نوع کادر"
             name="staffCategory"
@@ -270,7 +270,7 @@ export function PersonnelForm({
       </Section>
 
       <Section title="تحصیلات و تخصص">
-        <ResponsiveFormGrid>
+        <ResponsiveFormGrid columns={3}>
           <TextField
             label="مدرک تحصیلی"
             name="degree"

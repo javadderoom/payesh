@@ -9,7 +9,7 @@ export default async function OrgUnitImportPage() {
   const years = await listAcademicYears(user);
 
   return (
-    <main className="space-y-4">
+    <main className="mx-auto w-full max-w-4xl space-y-4">
       <Link
         href="/org-units"
         className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
