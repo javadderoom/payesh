@@ -139,6 +139,9 @@ describe("OrgUnitsPage", () => {
     expect(screen.getByRole("link", { name: /ثبت واحد جدید/ }).getAttribute("href")).toBe(
       "/org-units/new"
     );
+    expect(screen.getByRole("link", { name: /ورود گروهی/ }).getAttribute("href")).toBe(
+      "/org-units/import"
+    );
     expect(screen.getAllByText("دبستان شهید بهشتی")).toHaveLength(2);
     expect(screen.getAllByText("مدرسه")).toHaveLength(2);
     expect(screen.getAllByText("واحد اداری")).toHaveLength(2);
@@ -158,6 +161,7 @@ describe("OrgUnitsPage", () => {
     render(await OrgUnitsPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.queryByRole("link", { name: /ثبت واحد جدید/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /ورود گروهی/ })).toBeNull();
   });
 
   it("passes all parsed filters to the service and preserves them in pagination", async () => {

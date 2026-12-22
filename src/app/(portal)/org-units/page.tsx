@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import {
   ResponsiveDataView,
   type DataColumn,
@@ -166,13 +166,22 @@ export default async function OrgUnitsPage({
         </div>
 
         {canEdit ? (
-          <Link
-            href="/org-units/new"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-sky-800"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            ثبت واحد جدید
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/org-units/import"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-white"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              ورود گروهی
+            </Link>
+            <Link
+              href="/org-units/new"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-sky-800"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              ثبت واحد جدید
+            </Link>
+          </div>
         ) : null}
       </header>
 
