@@ -355,48 +355,11 @@ export default async function PersonnelDetailPage({
       </section>
 
       <section aria-label="موظفی سالانه" className="space-y-3">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-          <GraduationCap className="h-4 w-4 text-sky-700" aria-hidden="true" />
-          موظفی سالانه مؤثر
-        </h2>
-
-        <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
-          <div className="glass-panel rounded-2xl p-4">
-            {person.yearlyProfiles.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                موظفی سالانه‌ای ثبت نشده است؛ موظفی پیش‌فرض پرونده اعمال می‌شود.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {person.yearlyProfiles.map((profile) => (
-                  <li
-                    key={profile.id}
-                    className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
-                  >
-                    <span className="flex items-center gap-1 text-slate-700">
-                      <span dir="ltr" className="inline-block font-medium">
-                        {profile.academicYearCode}
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        {profile.academicYearTitle}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      {profile.reductionReason ? (
-                        <span className="text-[11px] text-slate-500">
-                          {profile.reductionReason}
-                        </span>
-                      ) : null}
-                      <span className="font-semibold text-slate-900">
-                        {hoursFa(Number(profile.obligatedHoursTarget))}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <GraduationCap className="h-4 w-4 text-sky-700" aria-hidden="true" />
+            موظفی سالانه مؤثر
+          </h2>
           {canEdit && currentYear ? (
             <YearlyProfileForm
               personnelId={person.id}
@@ -404,6 +367,42 @@ export default async function PersonnelDetailPage({
               defaultYearId={currentYear.id}
             />
           ) : null}
+        </div>
+
+        <div className="glass-panel rounded-2xl p-4">
+          {person.yearlyProfiles.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              موظفی سالانه‌ای ثبت نشده است؛ موظفی پیش‌فرض پرونده اعمال می‌شود.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {person.yearlyProfiles.map((profile) => (
+                <li
+                  key={profile.id}
+                  className="glass-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
+                >
+                  <span className="flex items-center gap-1 text-slate-700">
+                    <span dir="ltr" className="inline-block font-medium">
+                      {profile.academicYearCode}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {profile.academicYearTitle}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {profile.reductionReason ? (
+                      <span className="text-[11px] text-slate-500">
+                        {profile.reductionReason}
+                      </span>
+                    ) : null}
+                    <span className="font-semibold text-slate-900">
+                      {hoursFa(Number(profile.obligatedHoursTarget))}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

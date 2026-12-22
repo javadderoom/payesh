@@ -54,12 +54,21 @@ export function OrgUnitFilters({
     ...uniqueLevels.map((level) => ({ value: level, label: level })),
   ];
 
+  const activeCount = [
+    search,
+    unitType,
+    educationLevel,
+    governanceType,
+    status !== "active" ? status : "",
+  ].filter(Boolean).length;
+
   return (
     <FilterDrawer
       open={open}
       onOpenChange={setOpen}
       triggerLabel="فیلتر واحدها"
       title="فیلتر واحدهای سازمانی"
+      activeCount={activeCount}
     >
       <form action="/org-units" method="get" className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">

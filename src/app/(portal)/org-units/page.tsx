@@ -156,7 +156,7 @@ export default async function OrgUnitsPage({
 
   return (
     <main className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <h1 className="text-lg font-bold text-slate-900">واحدهای سازمانی</h1>
           <p className="text-xs text-slate-500">
@@ -165,87 +165,86 @@ export default async function OrgUnitsPage({
           </p>
         </div>
 
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/org-units/import"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-white"
-            >
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              ورود گروهی
-            </Link>
-            <Link
-              href="/org-units/new"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-sky-800"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              ثبت واحد جدید
-            </Link>
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <OrgUnitFilters
+            search={search}
+            unitType={unitType}
+            status={status}
+            educationLevel={educationLevel}
+            governanceType={governanceType}
+            educationLevels={educationLevels}
+          />
+          {canEdit ? (
+            <>
+              <Link
+                href="/org-units/import"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-white"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                ورود گروهی
+              </Link>
+              <Link
+                href="/org-units/new"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-sky-800"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                ثبت واحد جدید
+              </Link>
+            </>
+          ) : null}
+        </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">
-        <OrgUnitFilters
-          search={search}
-          unitType={unitType}
-          status={status}
-          educationLevel={educationLevel}
-          governanceType={governanceType}
-          educationLevels={educationLevels}
+      <section aria-label="فهرست واحدها" className="min-w-0 space-y-3">
+        <ResponsiveDataView
+          columns={columns}
+          rows={rows}
+          cardListLabel="واحدهای سازمانی"
+          getRowKey={(row) => row.id}
+          emptyState="واحدی مطابق فیلترها پیدا نشد."
+          renderCard={(row) => (
+            <Link
+              href={`/org-units/${row.id}`}
+              className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-900">
+                  {row.name ?? "بدون نام"}
+                </p>
+                <UnitTypeBadge type={row.unitType} />
+              </div>
+              <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
+                {row.unitCode ?? "—"}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                {row.educationLevel ? (
+                  <span>دوره: {row.educationLevel}</span>
+                ) : null}
+                {row.governanceType ? <span>{row.governanceType}</span> : null}
+                {typeof row.studentCount === "number" ? (
+                  <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
+                ) : null}
+                <StatusBadge active={row.isActive !== false} />
+              </div>
+            </Link>
+          )}
         />
 
-        <section aria-label="فهرست واحدها" className="space-y-3">
-          <ResponsiveDataView
-            columns={columns}
-            rows={rows}
-            cardListLabel="واحدهای سازمانی"
-            getRowKey={(row) => row.id}
-            emptyState="واحدی مطابق فیلترها پیدا نشد."
-            renderCard={(row) => (
-              <Link
-                href={`/org-units/${row.id}`}
-                className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-slate-900">
-                    {row.name ?? "بدون نام"}
-                  </p>
-                  <UnitTypeBadge type={row.unitType} />
-                </div>
-                <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
-                  {row.unitCode ?? "—"}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-                  {row.educationLevel ? (
-                    <span>دوره: {row.educationLevel}</span>
-                  ) : null}
-                  {row.governanceType ? <span>{row.governanceType}</span> : null}
-                  {typeof row.studentCount === "number" ? (
-                    <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
-                  ) : null}
-                  <StatusBadge active={row.isActive !== false} />
-                </div>
-              </Link>
-            )}
-          />
-
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            hrefForPage={(target) =>
-              orgUnitsHref({
-                search,
-                unitType,
-                status,
-                educationLevel,
-                governanceType,
-                page: target,
-              })
-            }
-          />
-        </section>
-      </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          hrefForPage={(target) =>
+            orgUnitsHref({
+              search,
+              unitType,
+              status,
+              educationLevel,
+              governanceType,
+              page: target,
+            })
+          }
+        />
+      </section>
     </main>
   );
 }

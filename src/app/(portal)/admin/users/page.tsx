@@ -112,42 +112,41 @@ export default async function AdminUsersPage() {
 
   return (
     <main className="space-y-4">
-      <header className="space-y-0.5">
-        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-        <p className="text-xs text-slate-500">
-          {numberFa.format(activeUsers)} کاربر فعال از{" "}
-          {numberFa.format(users.length)} کاربر
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+          <p className="text-xs text-slate-500">
+            {numberFa.format(activeUsers)} کاربر فعال از{" "}
+            {numberFa.format(users.length)} کاربر
+          </p>
+        </div>
+        <CreateUserForm roles={roles} />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
-        <section aria-label="فهرست کاربران" className="min-w-0">
-          <ResponsiveDataView
-            columns={columns}
-            rows={users}
-            cardListLabel="کاربران سامانه"
-            getRowKey={(row) => row.id}
-            emptyState="کاربری ثبت نشده است."
-            renderCard={(row) => (
-              <article className="glass-panel space-y-2 rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-slate-900">{row.fullName}</p>
-                  <UserStatus user={row} />
-                </div>
-                <p className="text-xs text-slate-500" dir="ltr">
-                  {row.username} · {row.nationalCode}
-                </p>
-                <RoleChips titles={row.roleTitles} />
-                <div className="border-t border-slate-100 pt-2">
-                  <ToggleUserButton userId={row.id} isActive={row.isActive} />
-                </div>
-              </article>
-            )}
-          />
-        </section>
-
-        <CreateUserForm roles={roles} />
-      </div>
+      <section aria-label="فهرست کاربران" className="min-w-0">
+        <ResponsiveDataView
+          columns={columns}
+          rows={users}
+          cardListLabel="کاربران سامانه"
+          getRowKey={(row) => row.id}
+          emptyState="کاربری ثبت نشده است."
+          renderCard={(row) => (
+            <article className="glass-panel space-y-2 rounded-2xl p-4">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-900">{row.fullName}</p>
+                <UserStatus user={row} />
+              </div>
+              <p className="text-xs text-slate-500" dir="ltr">
+                {row.username} · {row.nationalCode}
+              </p>
+              <RoleChips titles={row.roleTitles} />
+              <div className="border-t border-slate-100 pt-2">
+                <ToggleUserButton userId={row.id} isActive={row.isActive} />
+              </div>
+            </article>
+          )}
+        />
+      </section>
     </main>
   );
 }

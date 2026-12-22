@@ -165,80 +165,79 @@ export default async function PersonnelPage({
               : " ثبت‌شده"}
           </p>
         </div>
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/personnel/import"
-              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/80 px-3.5 py-2 text-xs font-medium text-sky-800 transition-colors hover:bg-sky-100"
-            >
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              ورود گروهی
-            </Link>
-            <Link
-              href="/personnel/new"
-              className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-sky-700"
-            >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              ثبت پرسنل جدید
-            </Link>
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <PersonnelFilters
+            search={search}
+            staffCategory={staffCategory}
+            disciplineId={disciplineId}
+            disciplines={disciplines}
+          />
+          {canEdit ? (
+            <>
+              <Link
+                href="/personnel/import"
+                className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/80 px-3.5 py-2 text-xs font-medium text-sky-800 transition-colors hover:bg-sky-100"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                ورود گروهی
+              </Link>
+              <Link
+                href="/personnel/new"
+                className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-sky-700"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                ثبت پرسنل جدید
+              </Link>
+            </>
+          ) : null}
+        </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">
-        <PersonnelFilters
-          search={search}
-          staffCategory={staffCategory}
-          disciplineId={disciplineId}
-          disciplines={disciplines}
+      <section aria-label="فهرست پرسنل" className="min-w-0 space-y-3">
+        <ResponsiveDataView
+          columns={columns}
+          rows={rows}
+          cardListLabel="پرونده‌های پرسنلی"
+          getRowKey={(row) => row.id}
+          emptyState="پرونده‌ای مطابق فیلترها پیدا نشد."
+          renderCard={(row) => (
+            <Link
+              href={`/personnel/${row.id}`}
+              className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-900">{fullName(row)}</p>
+                <StaffCategoryBadge category={row.staffCategory} />
+              </div>
+              <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
+                {row.nationalCode ?? "—"}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                <span>{row.employmentStatus ?? "وضعیت نامشخص"}</span>
+                {row.mobile ? (
+                  <span dir="ltr" className="inline-block">
+                    {row.mobile}
+                  </span>
+                ) : null}
+                <span>موظفی: {hoursLabel(row.defaultObligatedHours)}</span>
+              </div>
+            </Link>
+          )}
         />
 
-        <section aria-label="فهرست پرسنل" className="min-w-0 space-y-3">
-          <ResponsiveDataView
-            columns={columns}
-            rows={rows}
-            cardListLabel="پرونده‌های پرسنلی"
-            getRowKey={(row) => row.id}
-            emptyState="پرونده‌ای مطابق فیلترها پیدا نشد."
-            renderCard={(row) => (
-              <Link
-                href={`/personnel/${row.id}`}
-                className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-slate-900">{fullName(row)}</p>
-                  <StaffCategoryBadge category={row.staffCategory} />
-                </div>
-                <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
-                  {row.nationalCode ?? "—"}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-                  <span>{row.employmentStatus ?? "وضعیت نامشخص"}</span>
-                  {row.mobile ? (
-                    <span dir="ltr" className="inline-block">
-                      {row.mobile}
-                    </span>
-                  ) : null}
-                  <span>موظفی: {hoursLabel(row.defaultObligatedHours)}</span>
-                </div>
-              </Link>
-            )}
-          />
-
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            hrefForPage={(target) =>
-              personnelHref({
-                search,
-                staffCategory,
-                disciplineId,
-                page: target,
-              })
-            }
-          />
-        </section>
-      </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          hrefForPage={(target) =>
+            personnelHref({
+              search,
+              staffCategory,
+              disciplineId,
+              page: target,
+            })
+          }
+        />
+      </section>
     </main>
   );
 }

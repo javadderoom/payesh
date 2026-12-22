@@ -24,12 +24,17 @@ export function AuditFilters({
 }: AuditFilterValues) {
   const [open, setOpen] = useState(false);
 
+  const activeCount = [module, action, from ? "1" : "", to ? "1" : ""].filter(
+    Boolean
+  ).length;
+
   return (
     <FilterDrawer
       open={open}
       onOpenChange={setOpen}
       triggerLabel="فیلتر لاگ"
       title="فیلتر لاگ ممیزی"
+      activeCount={activeCount}
     >
       <form action="/admin/audit-logs" method="get" className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">

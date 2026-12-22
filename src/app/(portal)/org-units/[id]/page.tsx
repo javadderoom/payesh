@@ -435,76 +435,11 @@ export default async function OrgUnitDetailPage({
               </span>
             ) : null}
           </h2>
-          <span className="text-[11px] text-slate-500">
-            {numberFa.format(needs.length)} نیاز ثبت‌شده
-          </span>
-        </div>
-
-        {!currentYear ? (
-          <p className="glass-panel rounded-2xl border-dashed p-6 text-center text-sm text-slate-500">
-            سال تحصیلی تعریف نشده است؛ ابتدا سال تحصیلی را در کاتالوگ‌ها ثبت
-            کنید.
-          </p>
-        ) : (
-          <div
-            className={
-              canEdit
-                ? "grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start"
-                : "min-w-0"
-            }
-          >
-            <div className="min-w-0">
-              <ResponsiveDataView
-                columns={needColumns}
-                rows={needs}
-                cardListLabel="نیازهای ساعتی واحد"
-                getRowKey={(need) => need.id}
-                emptyState="برای این واحد هنوز نیاز ساعتی ثبت نشده است."
-                renderCard={(need) => (
-                  <article className="glass-panel space-y-2 rounded-2xl p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-slate-900">
-                          {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
-                        </p>
-                        {need.positionTitle ? (
-                          <p className="text-[11px] text-slate-500">
-                            {need.positionTitle}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200/70">
-                        {hoursFa(Number(need.requiredHours))}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600">
-                      رشته: {need.disciplineName ?? "بدون رشته"}
-                      {need.requiredHeadcount !== null
-                        ? ` · نفر: ${numberFa.format(need.requiredHeadcount)}`
-                        : ""}
-                    </p>
-                    {need.notes ? (
-                      <p className="text-[11px] leading-5 text-slate-500">
-                        {need.notes}
-                      </p>
-                    ) : null}
-                    {canEdit ? (
-                      <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
-                        <Link
-                          href={`/org-units/${unit.id}?edit=${need.id}`}
-                          className="text-xs font-medium text-sky-800 hover:underline"
-                        >
-                          ویرایش
-                        </Link>
-                        <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
-                      </div>
-                    ) : null}
-                  </article>
-                )}
-              />
-            </div>
-
-            {canEdit ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-slate-500">
+              {numberFa.format(needs.length)} نیاز ثبت‌شده
+            </span>
+            {currentYear && canEdit ? (
               <StaffingNeedForm
                 key={editingNeed?.id ?? "new"}
                 orgUnitId={unit.id}
@@ -532,6 +467,64 @@ export default async function OrgUnitDetailPage({
                 }
               />
             ) : null}
+          </div>
+        </div>
+
+        {!currentYear ? (
+          <p className="glass-panel rounded-2xl border-dashed p-6 text-center text-sm text-slate-500">
+            سال تحصیلی تعریف نشده است؛ ابتدا سال تحصیلی را در کاتالوگ‌ها ثبت
+            کنید.
+          </p>
+        ) : (
+          <div className="min-w-0">
+            <ResponsiveDataView
+              columns={needColumns}
+              rows={needs}
+              cardListLabel="نیازهای ساعتی واحد"
+              getRowKey={(need) => need.id}
+              emptyState="برای این واحد هنوز نیاز ساعتی ثبت نشده است."
+              renderCard={(need) => (
+                <article className="glass-panel space-y-2 rounded-2xl p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
+                      </p>
+                      {need.positionTitle ? (
+                        <p className="text-[11px] text-slate-500">
+                          {need.positionTitle}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200/70">
+                      {hoursFa(Number(need.requiredHours))}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    رشته: {need.disciplineName ?? "بدون رشته"}
+                    {need.requiredHeadcount !== null
+                      ? ` · نفر: ${numberFa.format(need.requiredHeadcount)}`
+                      : ""}
+                  </p>
+                  {need.notes ? (
+                    <p className="text-[11px] leading-5 text-slate-500">
+                      {need.notes}
+                    </p>
+                  ) : null}
+                  {canEdit ? (
+                    <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
+                      <Link
+                        href={`/org-units/${unit.id}?edit=${need.id}`}
+                        className="text-xs font-medium text-sky-800 hover:underline"
+                      >
+                        ویرایش
+                      </Link>
+                      <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+                    </div>
+                  ) : null}
+                </article>
+              )}
+            />
           </div>
         )}
       </section>

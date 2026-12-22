@@ -153,69 +153,69 @@ export default async function AdminAuditLogsPage({
 
   return (
     <main className="space-y-4">
-      <header className="space-y-0.5">
-        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-        <p className="text-xs text-slate-500">
-          {numberFa.format(data.total)} رویداد ممیزی
-          {module || action || fromRaw || toRaw ? " مطابق فیلتر" : " ثبت‌شده"}
-        </p>
-      </header>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+          <p className="text-xs text-slate-500">
+            {numberFa.format(data.total)} رویداد ممیزی
+            {module || action || fromRaw || toRaw ? " مطابق فیلتر" : " ثبت‌شده"}
+          </p>
+        </div>
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">
         <AuditFilters
           module={module}
           action={action}
           from={fromDay}
           to={toDay}
         />
+      </header>
 
-        <section aria-label="رویدادهای ممیزی" className="min-w-0 space-y-3">
-          <ResponsiveDataView
-            columns={columns}
-            rows={data.items}
-            cardListLabel="رویدادهای ممیزی"
-            getRowKey={(row) => row.id}
-            emptyState="رویدادی مطابق فیلترها پیدا نشد."
-            renderCard={(row) => (
-              <article className="glass-panel space-y-2 rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-slate-900">
-                    {row.actorName ?? "سیستم"}
-                  </p>
-                  <span dir="ltr" className="inline-block text-[11px] text-slate-500">
-                    {timestampFa.format(row.createdAt)}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600">
-                  {moduleLabel(row.module)} ·{" "}
-                  <span dir="ltr" className="inline-block">
-                    {row.action}
-                  </span>
+      <section aria-label="رویدادهای ممیزی" className="min-w-0 space-y-3">
+        <ResponsiveDataView
+          columns={columns}
+          rows={data.items}
+          cardListLabel="رویدادهای ممیزی"
+          getRowKey={(row) => row.id}
+          emptyState="رویدادی مطابق فیلترها پیدا نشد."
+          renderCard={(row) => (
+            <article className="glass-panel space-y-2 rounded-2xl p-4">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-900">
+                  {row.actorName ?? "سیستم"}
                 </p>
-                {row.ipAddress ? (
-                  <p dir="ltr" className="text-right text-[11px] text-slate-400">
-                    {row.ipAddress}
-                  </p>
-                ) : null}
-              </article>
-            )}
-          />
+                <span dir="ltr" className="inline-block text-[11px] text-slate-500">
+                  {timestampFa.format(row.createdAt)}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                {moduleLabel(row.module)} ·{" "}
+                <span dir="ltr" className="inline-block">
+                  {row.action}
+                </span>
+              </p>
+              {row.ipAddress ? (
+                <p dir="ltr" className="text-right text-[11px] text-slate-400">
+                  {row.ipAddress}
+                </p>
+              ) : null}
+            </article>
+          )}
+        />
 
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            hrefForPage={(target) =>
-              auditHref({
-                module,
-                action,
-                from: fromRaw,
-                to: toRaw,
-                page: target,
-              })
-            }
-          />
-        </section>
-      </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          hrefForPage={(target) =>
+            auditHref({
+              module,
+              action,
+              from: fromRaw,
+              to: toRaw,
+              page: target,
+            })
+          }
+        />
+      </section>
     </main>
   );
 }

@@ -152,7 +152,7 @@ export function AppShell({
             <h1 className="text-sm font-semibold text-slate-800">{title}</h1>
             <span className="ms-auto text-xs text-slate-500">{user.fullName}</span>
           </header>
-          <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          <div className="w-full flex-1 p-4 sm:p-6">
             {children}
             {/* Clearance for the floating phone dock. */}
             <div className="h-24 md:hidden" aria-hidden="true" />

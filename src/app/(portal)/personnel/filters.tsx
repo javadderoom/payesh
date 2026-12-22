@@ -38,12 +38,15 @@ export function PersonnelFilters({
     })),
   ];
 
+  const activeCount = [search, staffCategory, disciplineId].filter(Boolean).length;
+
   return (
     <FilterDrawer
       open={open}
       onOpenChange={setOpen}
       triggerLabel="فیلتر پرسنل"
       title="فیلتر فهرست پرسنل"
+      activeCount={activeCount}
     >
       <form action="/personnel" method="get" className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">

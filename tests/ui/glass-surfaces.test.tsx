@@ -58,16 +58,17 @@ describe("glass surfaces", () => {
     ).toContain("glass-panel");
   });
 
-  it("frosts the desktop filter panel", () => {
+  it("uses the glass trigger for FilterDrawer without a static sidebar", () => {
     render(
       <FilterDrawer open={false} onOpenChange={() => {}}>
         <input aria-label="جستجوی واحد" />
       </FilterDrawer>
     );
 
-    expect(
-      screen.getByLabelText("جستجوی واحد").closest("aside")?.className
-    ).toContain("glass-panel");
+    expect(screen.getByRole("button", { name: "فیلترها" }).className).toContain(
+      "lg-glass"
+    );
+    expect(document.querySelector("aside")).toBeNull();
   });
 
   it("gives the pager the glass treatment", () => {

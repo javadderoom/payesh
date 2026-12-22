@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -194,6 +194,12 @@ beforeAll(() => {
     removeListener() {},
     dispatchEvent: () => false,
   }));
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
 });
 
 beforeEach(() => {
@@ -240,8 +246,10 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByText("#266535538")).toBeTruthy();
     expect(screen.getAllByText("علی رضایی")).toHaveLength(2);
     expect(screen.getByText("1405-77")).toBeTruthy();
+    // Form is collapsed inside a popup until the trigger button is clicked.
+    expect(screen.queryByText("سمت (اختیاری)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /افزودن نیاز ساعتی/ }));
     expect(screen.getByText("سمت (اختیاری)")).toBeTruthy();
-    expect(screen.getByText("افزودن نیاز ساعتی")).toBeTruthy();
     expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(3);
   });
 

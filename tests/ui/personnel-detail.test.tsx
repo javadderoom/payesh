@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -205,6 +205,12 @@ beforeAll(() => {
     removeListener() {},
     dispatchEvent: () => false,
   }));
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
 });
 
 beforeEach(() => {
@@ -250,7 +256,9 @@ describe("PersonnelDetailPage", () => {
     expect(screen.getByText("کاهش به دلیل پست ستادی")).toBeTruthy();
     expect(screen.getAllByText("دبستان شهید بهشتی").length).toBeGreaterThan(0);
     expect(screen.getAllByText("عربی").length).toBeGreaterThan(0);
-    expect(screen.getByText("ثبت موظفی سالانه")).toBeTruthy();
+    expect(document.querySelector('input[name="obligatedHoursTarget"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /ثبت موظفی سالانه/ }));
+    expect(document.querySelector('input[name="obligatedHoursTarget"]')).toBeTruthy();
     expect(screen.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")).toBeTruthy();
     expect(
       screen

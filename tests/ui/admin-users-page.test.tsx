@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -113,6 +113,12 @@ beforeAll(() => {
     removeListener() {},
     dispatchEvent: () => false,
   }));
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
 });
 
 beforeEach(() => {
@@ -135,7 +141,9 @@ describe("AdminUsersPage", () => {
       screen.getAllByText("کارشناس نیروی انسانی").length
     ).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText("تغییر رمز در ورود بعدی")).toHaveLength(2);
-    expect(screen.getByText("ساخت کاربر جدید")).toBeTruthy();
+    expect(document.querySelector('input[name="fullName"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /ساخت کاربر جدید/ }));
+    expect(document.querySelector('input[name="fullName"]')).toBeTruthy();
   });
 
   it("creates a user with the chosen role", async () => {
