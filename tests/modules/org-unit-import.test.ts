@@ -77,7 +77,8 @@ describe("org-unit bulk JSON import service", () => {
       .where(eq(academicYears.code, "1405-1406"));
     yearId = year.id;
 
-    // Seed one matched personnel with valid checksum nationalCode "0010350829"
+    // Seed one matched personnel with personnelCode matching EmployeesID
+    const matchedPersonnelCode = `88${String(unique).slice(0, 6)}`;
     const existingPerson = await db
       .select({ id: personnel.id })
       .from(personnel)
@@ -88,11 +89,17 @@ describe("org-unit bulk JSON import service", () => {
         .insert(personnel)
         .values({
           nationalCode: "0010350829",
+          personnelCode: matchedPersonnelCode,
           firstName: "زهرا",
           lastName: "احمدی",
         })
         .returning();
       createdPersonnelIds.push(p.id);
+    } else {
+      await db
+        .update(personnel)
+        .set({ personnelCode: matchedPersonnelCode })
+        .where(eq(personnel.id, existingPerson[0].id));
     }
   });
 
@@ -292,7 +299,9 @@ describe("org-unit bulk JSON import service", () => {
             entities: [
               {
                 Key: Number(`81${String(unique).slice(0, 6)}1`),
-                Username: "0010350829",
+                // Username in HRM is the registrar/operator account, NOT the employee's code
+                Username: "0010350837",
+                EmployeesID: Number(`88${String(unique).slice(0, 6)}`),
                 Name: "زهرا",
                 LastName: "احمدی",
                 OrgPositionDescription: posTitle,
@@ -304,7 +313,8 @@ describe("org-unit bulk JSON import service", () => {
               },
               {
                 Key: Number(`81${String(unique).slice(0, 6)}2`),
-                Username: "0010350829",
+                Username: "operator_abc",
+                EmployeesID: Number(`88${String(unique).slice(0, 6)}`),
                 Name: "زهرا",
                 LastName: "احمدی",
                 OrgPositionDescription: posTitle,
@@ -315,16 +325,18 @@ describe("org-unit bulk JSON import service", () => {
               },
               {
                 Key: Number(`81${String(unique).slice(0, 6)}3`),
-                Username: "0",
+                Username: "0010350829",
+                EmployeesID: null,
                 Name: "ناقص",
-                LastName: "کدملی",
+                LastName: "کدپرسنلی",
                 OrgPositionDescription: posTitle,
                 TeachingHourTypeCode: 1,
                 Hours: 4,
               },
               {
                 Key: Number(`81${String(unique).slice(0, 6)}4`),
-                Username: "0010350837",
+                Username: "0010350829",
+                EmployeesID: 77776666,
                 Name: "ناموجود",
                 LastName: "درپرسنل",
                 OrgPositionDescription: posTitle,
@@ -346,7 +358,7 @@ describe("org-unit bulk JSON import service", () => {
     expect(preview.skippedZeroNeedRows).toBe(1);
     expect(preview.matchedSignifRows).toBe(2);
     expect(preview.unmatchedSignifRows).toBe(1);
-    expect(preview.invalidNationalCodeSignifRows).toBe(1);
+    expect(preview.missingPersonnelCodeSignifRows).toBe(1);
 
     const fullOutcome = await importOrgUnitsFromJson(
       editor,
@@ -370,7 +382,7 @@ describe("org-unit bulk JSON import service", () => {
     expect(fullOutcome.needsZeroSkipped).toBe(1);
     expect(fullOutcome.assignmentsInserted).toBe(2);
     expect(fullOutcome.assignmentsUnmatched).toBe(1);
-    expect(fullOutcome.assignmentsInvalidNationalCode).toBe(1);
+    expect(fullOutcome.assignmentsMissingPersonnelCode).toBe(1);
 
     // Rich metadata & manualOverride on name must be preserved
     const [reloaded] = await db

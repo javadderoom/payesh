@@ -16,7 +16,6 @@ import {
 import {
   normalizeDigits,
   normalizePersianText,
-  validateIranianNationalCode,
 } from "@/core/normalization";
 import {
   NotFoundError,
@@ -54,8 +53,8 @@ export interface OrgUnitImportInput {
 export interface UnmatchedAssignmentSample {
   unitCode: string;
   fullName: string;
-  rawNationalCode: string;
-  reason: "invalid_national_code" | "personnel_not_found";
+  personnelCode: string;
+  reason: "missing_personnel_code" | "personnel_not_found";
 }
 
 export interface OrgUnitImportPreview {
@@ -71,7 +70,7 @@ export interface OrgUnitImportPreview {
   totalSignifRows: number;
   matchedSignifRows: number;
   unmatchedSignifRows: number;
-  invalidNationalCodeSignifRows: number;
+  missingPersonnelCodeSignifRows: number;
   unmatchedPersonnelSample: UnmatchedAssignmentSample[];
   warnings: Array<{ message: string; count: number }>;
 }
@@ -90,7 +89,7 @@ export interface OrgUnitImportOutcome {
   assignmentsUpdated: number;
   assignmentsSkipped: number;
   assignmentsUnmatched: number;
-  assignmentsInvalidNationalCode: number;
+  assignmentsMissingPersonnelCode: number;
   warnings: Array<{ message: string; count: number }>;
 }
 
@@ -178,9 +177,7 @@ interface ParsedSignifInput {
   externalKey: string;
   unitCode: string;
   unitExternalKey: string | null;
-  rawNationalCode: string;
-  normalizedNationalCode: string;
-  validNationalCode: boolean;
+  personnelCode: string;
   fullName: string;
   positionTitle: string;
   disciplineName: string | null;
@@ -427,8 +424,9 @@ function analyzePayload(input: OrgUnitImportInput): AnalyzedPayload {
         addWarning("ردیف ابلاغ با ساعت نامعتبر نادیده گرفته شد");
         continue;
       }
-      const rawNationalCode = cleanCode(row.Username, 32);
-      const nid = validateIranianNationalCode(rawNationalCode);
+      // HRM's Username is the registrar/operator account, NOT the employee's national code.
+      // EmployeesID is the employee's canonical personnel code.
+      const personnelCode = cleanCode(row.EmployeesID, 32).replace(/\D/g, "");
       const hourType = mapHrmHourType(
         row.TeachingHourTypeCode as number | string | null | undefined,
         typeof row.TeachingHourTypeDescription === "string"
@@ -460,9 +458,7 @@ function analyzePayload(input: OrgUnitImportInput): AnalyzedPayload {
         externalKey,
         unitCode: parsedUnit.unitCode,
         unitExternalKey: parsedUnit.externalKey,
-        rawNationalCode,
-        normalizedNationalCode: nid.normalized,
-        validNationalCode: nid.valid,
+        personnelCode,
         fullName,
         positionTitle,
         disciplineName,
@@ -626,7 +622,7 @@ export async function previewOrgUnitImport(
   let existingNeedRows = 0;
   let matchedSignifRows = 0;
   let unmatchedSignifRows = 0;
-  let invalidNationalCodeSignifRows = 0;
+  let missingPersonnelCodeSignifRows = 0;
   const unmatchedPersonnelSample: UnmatchedAssignmentSample[] = [];
 
   if (analyzed.format === "units_full" && input.academicYearId) {
@@ -658,24 +654,26 @@ export async function previewOrgUnitImport(
 
     if (includeAssignments && analyzed.signifs.length > 0) {
       const existingPersonnel = await db
-        .select({ nationalCode: personnel.nationalCode })
+        .select({ personnelCode: personnel.personnelCode })
         .from(personnel)
         .where(isNull(personnel.deletedAt));
       const personnelCodes = new Set(
-        existingPersonnel.map((p) => p.nationalCode)
+        existingPersonnel
+          .map((p) => (p.personnelCode ? cleanCode(p.personnelCode, 32).replace(/\D/g, "") : ""))
+          .filter(Boolean)
       );
       for (const s of analyzed.signifs) {
-        if (!s.validNationalCode) {
-          invalidNationalCodeSignifRows += 1;
+        if (!s.personnelCode) {
+          missingPersonnelCodeSignifRows += 1;
           if (unmatchedPersonnelSample.length < 20) {
             unmatchedPersonnelSample.push({
               unitCode: s.unitCode,
               fullName: s.fullName,
-              rawNationalCode: s.rawNationalCode || "—",
-              reason: "invalid_national_code",
+              personnelCode: "—",
+              reason: "missing_personnel_code",
             });
           }
-        } else if (personnelCodes.has(s.normalizedNationalCode)) {
+        } else if (personnelCodes.has(s.personnelCode)) {
           matchedSignifRows += 1;
         } else {
           unmatchedSignifRows += 1;
@@ -683,7 +681,7 @@ export async function previewOrgUnitImport(
             unmatchedPersonnelSample.push({
               unitCode: s.unitCode,
               fullName: s.fullName,
-              rawNationalCode: s.normalizedNationalCode,
+              personnelCode: s.personnelCode,
               reason: "personnel_not_found",
             });
           }
@@ -705,7 +703,7 @@ export async function previewOrgUnitImport(
     totalSignifRows: includeAssignments ? analyzed.signifs.length : 0,
     matchedSignifRows,
     unmatchedSignifRows,
-    invalidNationalCodeSignifRows,
+    missingPersonnelCodeSignifRows,
     unmatchedPersonnelSample,
     warnings: analyzed.warnings,
   };
@@ -881,7 +879,7 @@ export async function importOrgUnitsFromJson(
       let assignmentsUpdated = 0;
       let assignmentsSkipped = 0;
       let assignmentsUnmatched = 0;
-      let assignmentsInvalidNationalCode = 0;
+      let assignmentsMissingPersonnelCode = 0;
 
       if (isFullFormat && input.academicYearId) {
         const yearId = input.academicYearId;
@@ -990,12 +988,15 @@ export async function importOrgUnitsFromJson(
         // Upsert assignments from signifDetails when enabled
         if (includeAssignments && analyzed.signifs.length > 0) {
           const allPersonnel = await tx
-            .select({ id: personnel.id, nationalCode: personnel.nationalCode })
+            .select({ id: personnel.id, personnelCode: personnel.personnelCode })
             .from(personnel)
             .where(isNull(personnel.deletedAt));
-          const personnelIdByNid = new Map<string, string>();
+          const personnelIdByCode = new Map<string, string>();
           for (const p of allPersonnel) {
-            personnelIdByNid.set(p.nationalCode, p.id);
+            const normalizedCode = p.personnelCode
+              ? cleanCode(p.personnelCode, 32).replace(/\D/g, "")
+              : "";
+            if (normalizedCode) personnelIdByCode.set(normalizedCode, p.id);
           }
 
           const existingAssignments = await tx
@@ -1017,11 +1018,11 @@ export async function importOrgUnitsFromJson(
           }
 
           for (const s of analyzed.signifs) {
-            if (!s.validNationalCode) {
-              assignmentsInvalidNationalCode += 1;
+            if (!s.personnelCode) {
+              assignmentsMissingPersonnelCode += 1;
               continue;
             }
-            const personnelId = personnelIdByNid.get(s.normalizedNationalCode);
+            const personnelId = personnelIdByCode.get(s.personnelCode);
             if (!personnelId) {
               assignmentsUnmatched += 1;
               continue;
@@ -1148,7 +1149,8 @@ export async function importOrgUnitsFromJson(
       const totalInserted =
         unitsInserted + needsInserted + assignmentsInserted;
       const totalUpdated = unitsUpdated + needsUpdated + assignmentsUpdated;
-      const totalErrors = assignmentsUnmatched + assignmentsInvalidNationalCode;
+      const totalErrors =
+        assignmentsUnmatched + assignmentsMissingPersonnelCode;
 
       await tx.insert(ingestionRuns).values({
         id: runId,
@@ -1175,7 +1177,7 @@ export async function importOrgUnitsFromJson(
           assignmentsUpdated,
           assignmentsSkipped,
           assignmentsUnmatched,
-          assignmentsInvalidNationalCode,
+          assignmentsMissingPersonnelCode,
           warnings: analyzed.warnings,
         },
         executedBy: actor.id,
@@ -1195,7 +1197,7 @@ export async function importOrgUnitsFromJson(
         assignmentsUpdated,
         assignmentsSkipped,
         assignmentsUnmatched,
-        assignmentsInvalidNationalCode,
+        assignmentsMissingPersonnelCode,
         warnings: analyzed.warnings,
       };
     },

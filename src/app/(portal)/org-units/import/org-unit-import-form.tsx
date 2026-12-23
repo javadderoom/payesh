@@ -213,8 +213,8 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
                 <Stat label="ابلاغ منطبق‌شده" value={preview.matchedSignifRows} />
                 <Stat label="ابلاغ بدون پرسنل" value={preview.unmatchedSignifRows} />
                 <Stat
-                  label="ابلاغ با کد ملی نامعتبر"
-                  value={preview.invalidNationalCodeSignifRows}
+                  label="ابلاغ بدون شماره پرسنلی"
+                  value={preview.missingPersonnelCodeSignifRows}
                 />
               </>
             ) : null}
@@ -241,7 +241,7 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
               <ul className="grid gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
                 {preview.unmatchedPersonnelSample.map((item, idx) => (
                   <li
-                    key={`${item.unitCode}-${item.rawNationalCode}-${idx}`}
+                    key={`${item.unitCode}-${item.personnelCode}-${idx}`}
                     className="glass-inset rounded-lg px-2.5 py-1.5"
                   >
                     <span className="font-medium text-slate-800">
@@ -251,14 +251,14 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
                     <span dir="ltr" className="inline-block">
                       {item.unitCode}
                     </span>{" "}
-                    · کد ملی{" "}
+                    · پرسنلی{" "}
                     <span dir="ltr" className="inline-block">
-                      {item.rawNationalCode}
+                      {item.personnelCode}
                     </span>{" "}
                     ·{" "}
                     <span className="text-amber-700">
-                      {item.reason === "invalid_national_code"
-                        ? "کد ملی نامعتبر"
+                      {item.reason === "missing_personnel_code"
+                        ? "شماره پرسنلی ندارد"
                         : "پرسنل یافت نشد"}
                     </span>
                   </li>
@@ -294,8 +294,8 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
             <Stat label="ابلاغ به‌روزشده" value={outcome.assignmentsUpdated} />
             <Stat label="ابلاغ بدون پرسنل" value={outcome.assignmentsUnmatched} />
             <Stat
-              label="ابلاغ کد ملی نامعتبر"
-              value={outcome.assignmentsInvalidNationalCode}
+              label="ابلاغ بدون شماره پرسنلی"
+              value={outcome.assignmentsMissingPersonnelCode}
             />
           </div>
           <p className="text-[11px] text-slate-500">

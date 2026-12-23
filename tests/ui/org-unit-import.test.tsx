@@ -148,7 +148,7 @@ describe("OrgUnitImportPage and actions", () => {
       totalSignifRows: 0,
       matchedSignifRows: 0,
       unmatchedSignifRows: 0,
-      invalidNationalCodeSignifRows: 0,
+      missingPersonnelCodeSignifRows: 0,
       unmatchedPersonnelSample: [],
       warnings: [],
     };
