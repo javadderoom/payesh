@@ -307,3 +307,9 @@ button:not(:disabled):not([aria-disabled="true"]),
 .select-panel ul::-webkit-scrollbar-track {
   background: transparent;
 }
+
+.app-stage .lg-input:has(input[aria-invalid="true"]),
+.app-stage textarea[aria-invalid="true"] {
+  border-color: rgb(225 29 72 / 0.75);
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 0.14);
+}

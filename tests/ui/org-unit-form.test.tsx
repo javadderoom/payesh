@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -159,6 +159,22 @@ describe("OrgUnit create/edit pages and form", () => {
       const input = document.querySelector(`input[name="${name}"]`);
       expect(input?.getAttribute("dir")).toBe("ltr");
     }
+  });
+
+  it("disables native HTML validation and shows Persian inline field errors", async () => {
+    render(await NewOrgUnitPage());
+
+    const form = document.querySelector("form")!;
+    expect(form.hasAttribute("novalidate")).toBe(true);
+
+    fireEvent.submit(form);
+
+    expect(await screen.findByText("نام واحد سازمانی الزامی است.")).toBeTruthy();
+    expect(screen.getByText("کد رسمی واحد برای مدارس الزامی است.")).toBeTruthy();
+    expect(
+      document.querySelector('input[name="name"]')?.getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(createOrgUnitMock).not.toHaveBeenCalled();
   });
 
   it("redirects users without org_units:edit from NewOrgUnitPage", async () => {

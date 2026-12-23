@@ -1,12 +1,21 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Plus } from "lucide-react";
 import { Button, Input } from "glisse";
+import { FieldError } from "@/components/ui/field-error";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
+import { normalizeDigits } from "@/core/normalization";
 import {
   saveYearlyProfileAction,
   type PersonnelActionState,
@@ -23,6 +32,7 @@ export function YearlyProfileForm({
   defaultYearId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [state, formAction, pending] = useActionState<
     PersonnelActionState,
     FormData
@@ -33,11 +43,42 @@ export function YearlyProfileForm({
     if (state.ok) {
       toast.success("موظفی سالانه ذخیره شد.");
       formRef.current?.reset();
+      setFieldErrors({});
       setOpen(false);
     } else if (state.error) {
       toast.error(state.error);
     }
   }, [state]);
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) setFieldErrors({});
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const raw = normalizeDigits(String(data.get("obligatedHoursTarget") ?? "").trim());
+    const errors: Record<string, string> = {};
+    if (!raw) {
+      errors.obligatedHoursTarget = "ساعات موظفی مؤثر الزامی است.";
+    } else {
+      const hours = Number(raw);
+      if (Number.isNaN(hours) || hours < 0 || hours > 60) {
+        errors.obligatedHoursTarget = "ساعات موظفی باید عددی بین ۰ تا ۶۰ باشد.";
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      form.querySelector<HTMLElement>('[name="obligatedHoursTarget"]')?.focus();
+      return;
+    }
+    setFieldErrors({});
+    startTransition(() => {
+      formAction(data);
+    });
+  }
 
   const yearItems = years.map((year) => ({
     value: year.id,
@@ -59,11 +100,16 @@ export function YearlyProfileForm({
 
       <FormDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         title="ثبت موظفی سالانه"
         description="تنظیم ساعات موظفی مؤثر برای یک سال تحصیلی بدون تغییر موظفی پیش‌فرض پرونده."
       >
-        <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex flex-col gap-3"
+        >
           <input type="hidden" name="personnelId" value={personnelId} />
 
           <ResponsiveFormGrid>
@@ -78,22 +124,40 @@ export function YearlyProfileForm({
                 size="lg"
               />
             </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-slate-700">
-                ساعات موظفی مؤثر
-              </span>
-              <Input
-                name="obligatedHoursTarget"
-                type="number"
-                min={0}
-                max={60}
-                step="0.5"
-                dir="ltr"
-                required
-                placeholder="مثلاً 24"
-                size="lg"
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-medium text-slate-700">
+                  ساعات موظفی مؤثر
+                </span>
+                <Input
+                  name="obligatedHoursTarget"
+                  type="number"
+                  min={0}
+                  max={60}
+                  step="0.5"
+                  dir="ltr"
+                  aria-invalid={
+                    fieldErrors.obligatedHoursTarget ? "true" : undefined
+                  }
+                  aria-describedby={
+                    fieldErrors.obligatedHoursTarget
+                      ? "obligatedHoursTarget-error"
+                      : undefined
+                  }
+                  onValueChange={() =>
+                    setFieldErrors((prev) =>
+                      prev.obligatedHoursTarget ? {} : prev
+                    )
+                  }
+                  placeholder="مثلاً 24"
+                  size="lg"
+                />
+              </label>
+              <FieldError
+                id="obligatedHoursTarget-error"
+                message={fieldErrors.obligatedHoursTarget}
               />
-            </label>
+            </div>
           </ResponsiveFormGrid>
 
           <label className="flex flex-col gap-1.5">
@@ -108,7 +172,7 @@ export function YearlyProfileForm({
               type="button"
               variant="glass"
               size="lg"
-              onClick={() => setOpen(false)}
+              onClick={() => handleOpenChange(false)}
             >
               انصراف
             </Button>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
   beforeAll,
@@ -177,6 +177,34 @@ describe("Personnel entry form", () => {
     expect(screen.getByRole("combobox", { name: "نوع کادر" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "سمت پایه" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "ثبت پرسنل" })).toBeTruthy();
+  });
+
+  it("disables native HTML validation and shows Persian inline field errors", async () => {
+    render(await NewPersonnelPage());
+
+    const form = document.querySelector("form")!;
+    expect(form.hasAttribute("novalidate")).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("کد ملی"), {
+      target: { value: "12345" },
+    });
+    fireEvent.change(screen.getByLabelText("شماره همراه"), {
+      target: { value: "0812" },
+    });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText("نام الزامی است.")).toBeTruthy();
+    expect(screen.getByText("نام خانوادگی الزامی است.")).toBeTruthy();
+    expect(
+      screen.getByText("کد ملی معتبر نیست؛ ۱۰ رقم صحیح وارد کنید.")
+    ).toBeTruthy();
+    expect(
+      screen.getByText("شماره همراه معتبر نیست؛ نمونه درست: 09121234567")
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("کد ملی").getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(createPersonnelMock).not.toHaveBeenCalled();
   });
 
   it("saves a new person and redirects to the profile", async () => {

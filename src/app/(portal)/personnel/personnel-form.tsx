@@ -1,18 +1,28 @@
 "use client";
 
 import {
+  startTransition,
   useActionState,
   useEffect,
   useId,
+  useState,
   type ComponentProps,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import Link from "next/link";
 import { Button, Input } from "glisse";
+import { FieldError } from "@/components/ui/field-error";
 import { JalaliDateInput } from "@/components/ui/jalali-date-input";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
+import { parseJalaliDate } from "@/core/jalali";
+import {
+  normalizeDigits,
+  validateIranianMobile,
+  validateIranianNationalCode,
+} from "@/core/normalization";
 import {
   createPersonnelAction,
   updatePersonnelAction,
@@ -75,39 +85,115 @@ const GENDER_ITEMS = [
 
 const labelClass = "text-[13px] font-medium text-slate-700";
 
+function validatePersonnelForm(data: FormData): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const str = (key: string) => {
+    const v = data.get(key);
+    return typeof v === "string" ? v.trim() : "";
+  };
+
+  if (!str("firstName")) errors.firstName = "نام الزامی است.";
+  if (!str("lastName")) errors.lastName = "نام خانوادگی الزامی است.";
+
+  const nationalCode = str("nationalCode");
+  if (!nationalCode) {
+    errors.nationalCode = "کد ملی الزامی است.";
+  } else if (!validateIranianNationalCode(nationalCode).valid) {
+    errors.nationalCode = "کد ملی معتبر نیست؛ ۱۰ رقم صحیح وارد کنید.";
+  }
+
+  const mobile = str("mobile");
+  if (mobile && !validateIranianMobile(mobile).valid) {
+    errors.mobile = "شماره همراه معتبر نیست؛ نمونه درست: 09121234567";
+  }
+
+  const birthDate = str("birthDate");
+  if (birthDate) {
+    try {
+      parseJalaliDate(birthDate);
+    } catch {
+      errors.birthDate = "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01";
+    }
+  }
+
+  const checkRange = (key: string, label: string, max: number, integer = false) => {
+    const raw = normalizeDigits(str(key));
+    if (!raw) return;
+    const n = Number(raw);
+    if (
+      Number.isNaN(n) ||
+      n < 0 ||
+      n > max ||
+      (integer && !Number.isInteger(n))
+    ) {
+      errors[key] = integer
+        ? `${label} باید عدد صحیح بین ۰ تا ${max} باشد.`
+        : `${label} باید بین ۰ تا ${max} باشد.`;
+    }
+  };
+  checkRange("defaultObligatedHours", "موظفی پیش‌فرض", 60);
+  checkRange("serviceYears", "سال سابقه", 60, true);
+  checkRange("serviceMonths", "ماه سابقه", 11, true);
+  checkRange("serviceDays", "روز سابقه", 31, true);
+
+  return errors;
+}
+
+function mapServerPersonnelError(message: string): Record<string, string> {
+  if (message.includes("تاریخ تولد")) return { birthDate: message };
+  if (message.includes("کد ملی")) return { nationalCode: message };
+  if (message.includes("شماره پرسنلی")) return { personnelCode: message };
+  if (message.includes("همراه")) return { mobile: message };
+  return {};
+}
+
 function TextField({
   label,
   name,
+  error,
+  onClearError,
   ...props
-}: ComponentProps<typeof Input> & { label: string; name: string }) {
+}: ComponentProps<typeof Input> & {
+  label: string;
+  name: string;
+  error?: string;
+  onClearError?: (name: string) => void;
+}) {
+  const errId = error ? `${name}-error` : undefined;
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className={labelClass}>{label}</span>
-      <Input name={name} size="lg" {...props} />
-    </label>
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1.5">
+        <span className={labelClass}>{label}</span>
+        <Input
+          name={name}
+          size="lg"
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={errId}
+          onValueChange={() => onClearError?.(name)}
+          {...props}
+        />
+      </label>
+      <FieldError id={errId} message={error} />
+    </div>
   );
 }
 
 function SelectField({
   label,
+  name,
   items,
   defaultValue,
-  ...props
-}: ComponentProps<typeof Select> & {
+}: {
   label: string;
+  name: string;
   items: readonly { value: string; label: string }[];
+  defaultValue?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <label className="flex flex-col gap-1.5">
       <span className={labelClass}>{label}</span>
-      <Select
-        items={items}
-        defaultValue={defaultValue ?? items[0]?.value ?? ""}
-        size="lg"
-        aria-label={label}
-        {...props}
-      />
-    </div>
+      <Select name={name} items={items} defaultValue={defaultValue} size="lg" />
+    </label>
   );
 }
 
@@ -116,7 +202,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="glass-panel space-y-3 rounded-2xl p-4"
+      className="glass-panel space-y-3 rounded-2xl p-4 sm:p-5"
     >
       <h2 id={titleId} className="text-sm font-semibold text-slate-800">
         {title}
@@ -138,12 +224,45 @@ export function PersonnelForm({
     PersonnelFormState,
     FormData
   >(isEdit ? updatePersonnelAction : createPersonnelAction, { ok: false });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function clearError(name: string) {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
 
   useEffect(() => {
-    if (state.error) {
+    if (!state.error) return;
+    const mapped = mapServerPersonnelError(state.error);
+    if (Object.keys(mapped).length > 0) {
+      setFieldErrors(mapped);
+    } else {
       toast.error(state.error);
     }
   }, [state]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const errors = validatePersonnelForm(data);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      const firstKey = Object.keys(errors)[0];
+      const firstEl = form.querySelector<HTMLElement>(`[name="${firstKey}"]`);
+      firstEl?.focus();
+      toast.error("لطفاً خطاهای مشخص‌شده در فرم را اصلاح کنید.");
+      return;
+    }
+    setFieldErrors({});
+    startTransition(() => {
+      formAction(data);
+    });
+  }
 
   const positionItems = [
     { value: "", label: "بدون سمت پایه" },
@@ -161,7 +280,7 @@ export function PersonnelForm({
   ];
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {isEdit && person ? (
         <input type="hidden" name="personnelId" value={person.id} />
       ) : null}
@@ -171,23 +290,26 @@ export function PersonnelForm({
           <TextField
             label="نام"
             name="firstName"
-            required
             defaultValue={person?.firstName ?? ""}
+            error={fieldErrors.firstName}
+            onClearError={clearError}
           />
           <TextField
             label="نام خانوادگی"
             name="lastName"
-            required
             defaultValue={person?.lastName ?? ""}
+            error={fieldErrors.lastName}
+            onClearError={clearError}
           />
           <TextField
             label="کد ملی"
             name="nationalCode"
-            required
             dir="ltr"
             inputMode="numeric"
             maxLength={10}
             defaultValue={person?.nationalCode ?? ""}
+            error={fieldErrors.nationalCode}
+            onClearError={clearError}
           />
           <TextField
             label="شماره پرسنلی"
@@ -195,6 +317,8 @@ export function PersonnelForm({
             dir="ltr"
             inputMode="numeric"
             defaultValue={person?.personnelCode ?? ""}
+            error={fieldErrors.personnelCode}
+            onClearError={clearError}
           />
           <TextField
             label="نام پدر"
@@ -207,12 +331,15 @@ export function PersonnelForm({
             items={GENDER_ITEMS}
             defaultValue={person?.gender ?? ""}
           />
-          <JalaliDateInput
-            id="birthDate"
-            name="birthDate"
-            label="تاریخ تولد (شمسی)"
-            value={person?.birthDate ?? null}
-          />
+          <div className="flex flex-col gap-1">
+            <JalaliDateInput
+              id="birthDate"
+              name="birthDate"
+              label="تاریخ تولد (شمسی)"
+              value={person?.birthDate ?? null}
+            />
+            <FieldError id="birthDate-error" message={fieldErrors.birthDate} />
+          </div>
           <TextField
             label="شماره همراه"
             name="mobile"
@@ -220,6 +347,8 @@ export function PersonnelForm({
             inputMode="tel"
             placeholder="09121234567"
             defaultValue={person?.mobile ?? ""}
+            error={fieldErrors.mobile}
+            onClearError={clearError}
           />
           <TextField
             label="تلفن ثابت"
@@ -343,6 +472,8 @@ export function PersonnelForm({
             step="0.5"
             dir="ltr"
             defaultValue={person?.defaultObligatedHours ?? ""}
+            error={fieldErrors.defaultObligatedHours}
+            onClearError={clearError}
           />
         </ResponsiveFormGrid>
       </Section>
@@ -357,6 +488,8 @@ export function PersonnelForm({
             max={60}
             dir="ltr"
             defaultValue={person?.serviceYears?.toString() ?? ""}
+            error={fieldErrors.serviceYears}
+            onClearError={clearError}
           />
           <TextField
             label="ماه"
@@ -366,6 +499,8 @@ export function PersonnelForm({
             max={11}
             dir="ltr"
             defaultValue={person?.serviceMonths?.toString() ?? ""}
+            error={fieldErrors.serviceMonths}
+            onClearError={clearError}
           />
           <TextField
             label="روز"
@@ -375,6 +510,8 @@ export function PersonnelForm({
             max={31}
             dir="ltr"
             defaultValue={person?.serviceDays?.toString() ?? ""}
+            error={fieldErrors.serviceDays}
+            onClearError={clearError}
           />
         </ResponsiveFormGrid>
       </Section>
