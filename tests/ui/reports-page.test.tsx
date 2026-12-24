@@ -12,6 +12,7 @@ const {
   revalidatePathMock,
   toastSuccess,
   toastError,
+  toastWarning,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -24,13 +25,14 @@ const {
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  toastWarning: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/components/ui/toast", () => ({
-  toast: { success: toastSuccess, error: toastError },
+  toast: { success: toastSuccess, error: toastError, warning: toastWarning },
 }));
 vi.mock("@/core/auth/auth-service", () => ({
   getCurrentUser: getCurrentUserMock,
@@ -129,6 +131,134 @@ describe("ReportsPage", () => {
     render(await ReportsPage());
 
     expect(screen.queryByRole("button", { name: /خروجی Excel/ })).toBeNull();
+  });
+
+  it("round-trips saved grouped reports with aggregates, HAVING and IN filters", async () => {
+    listSavedReportsMock.mockResolvedValue([
+      {
+        id: "sr-agg",
+        title: "گزارش تجمعی",
+        description: null,
+        datasetKey: "org_units",
+        querySpec: {
+          columns: [
+            "unit_type",
+            { field: "student_count", aggregate: "sum", alias: "sum_students" },
+          ],
+          filters: [
+            {
+              field: "unit_type",
+              operator: "in",
+              value: ["school", "admin_unit"],
+            },
+          ],
+          groupBy: ["unit_type"],
+          having: [
+            {
+              field: "student_count",
+              aggregate: "sum",
+              operator: "gt",
+              value: 0,
+            },
+          ],
+          orderBy: [{ field: "sum_students", direction: "desc" }],
+        },
+        isShared: false,
+        ownerId: "u1",
+      },
+    ]);
+
+    render(await ReportsPage());
+
+    fireEvent.click(screen.getByRole("button", { name: "گزارش تجمعی" }));
+    fireEvent.click(screen.getByRole("button", { name: /اجرای گزارش/ }));
+
+    await waitFor(() => expect(executeReportMock).toHaveBeenCalledTimes(1));
+    const submittedSpec = executeReportMock.mock.calls[0][1];
+    expect(submittedSpec).toMatchObject({
+      dataset: "org_units",
+      columns: [
+        "unit_type",
+        { field: "student_count", aggregate: "sum", alias: "sum_students" },
+      ],
+      filters: [
+        {
+          field: "unit_type",
+          operator: "in",
+          value: ["school", "admin_unit"],
+        },
+      ],
+      groupBy: ["unit_type"],
+      having: [
+        {
+          field: "student_count",
+          aggregate: "sum",
+          operator: "gt",
+          value: 0,
+        },
+      ],
+      orderBy: [{ field: "sum_students", direction: "desc" }],
+      page: 1,
+      pageSize: 50,
+    });
+  });
+
+  it("warns when the Excel export hits the row cap", async () => {
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const createUrlDescriptor = Object.getOwnPropertyDescriptor(
+      URL,
+      "createObjectURL"
+    );
+    const revokeUrlDescriptor = Object.getOwnPropertyDescriptor(
+      URL,
+      "revokeObjectURL"
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => "blob:test"),
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      headers: new Headers({
+        "Content-Disposition":
+          'attachment; filename="payesh-org_units-1405-01-01.xlsx"',
+        "X-Export-Truncated": "true",
+      }),
+      blob: async () => new Blob(["xlsx"]),
+    } as Response);
+
+    try {
+      render(await ReportsPage());
+      fireEvent.click(screen.getByRole("button", { name: /خروجی Excel/ }));
+
+      await waitFor(() =>
+        expect(toastWarning).toHaveBeenCalledWith(
+          expect.stringContaining("حداکثر ۵٬۰۰۰ سطر")
+        )
+      );
+      expect(toastSuccess).not.toHaveBeenCalledWith(
+        "فایل اکسل آماده و دانلود شد."
+      );
+    } finally {
+      fetchSpy.mockRestore();
+      clickSpy.mockRestore();
+      if (createUrlDescriptor) {
+        Object.defineProperty(URL, "createObjectURL", createUrlDescriptor);
+      } else {
+        delete (URL as unknown as Record<string, unknown>).createObjectURL;
+      }
+      if (revokeUrlDescriptor) {
+        Object.defineProperty(URL, "revokeObjectURL", revokeUrlDescriptor);
+      } else {
+        delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
+      }
+    }
   });
 
   it("redirects users without reports:view", async () => {

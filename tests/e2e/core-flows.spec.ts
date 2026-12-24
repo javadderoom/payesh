@@ -79,38 +79,45 @@ test("first login forces a password change, then the portal is responsive", asyn
     }
   }
 
-  // 4. Phone shows cards, desktop shows the table.
+  // 4. Phone shows cards, desktop shows the table. Search narrows the list so
+  //    the seeded fixture is on the first page even when real data is loaded.
+  const unitSearchUrl = `/org-units?search=${encodeURIComponent(E2E_UNIT_NAME)}`;
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/org-units");
+  await page.goto(unitSearchUrl);
   await expect(
     page.getByRole("list", { name: "واحدهای سازمانی" })
   ).toBeVisible();
   await expect(page.locator("table")).toBeHidden();
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/org-units");
+  await page.goto(unitSearchUrl);
   await expect(page.locator("table")).toBeVisible();
 
   // 5. Detail pages open with their seeded rows.
   await page.getByRole("link", { name: E2E_UNIT_NAME }).first().click();
   await expect(page.getByText("نیازسنجی ساعتی")).toBeVisible();
 
-  await page.goto("/personnel");
+  await page.goto(`/personnel?search=${encodeURIComponent(E2E_PERSONNEL_NAME)}`);
   await page.getByRole("link", { name: E2E_PERSONNEL_NAME }).first().click();
   await expect(page.getByRole("heading", { name: /آزمون/ })).toBeVisible();
+  // The assignment dialog title only mounts when the dialog is opened.
+  await page.getByRole("button", { name: "افزودن ابلاغ" }).click();
   await expect(
     page.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")
   ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")
+  ).toBeHidden();
 
   // 5b. The custom select opens its own glass listbox instead of the
   //     browser's, keeps the chosen label on the trigger and submits through
   //     the hidden field. Screenshots double as the visual check.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/personnel");
-  const staffCategory = page
-    .locator("aside")
-    .getByRole("combobox")
-    .first();
+  await page.getByRole("button", { name: "فیلتر پرسنل" }).click();
+  const filterDialog = page.getByRole("dialog");
+  const staffCategory = filterDialog.getByRole("combobox").first();
   await staffCategory.click();
   const listbox = page.getByRole("listbox");
   await expect(listbox).toBeVisible();
@@ -124,13 +131,16 @@ test("first login forces a password change, then the portal is responsive", asyn
   await expect(staffCategory).toContainText("کادر مدرسه");
   await expect(listbox).toBeHidden();
 
-  // The hidden field carries the choice into the GET form, and the reloaded
-  // page shows it back on the trigger.
+  // The hidden field carries the choice into the GET form, and reopening the
+  // filter drawer on the reloaded page shows it back on the trigger.
   await page.getByRole("button", { name: "اعمال فیلتر" }).click();
   await expect(page).toHaveURL(/staffCategory=school_staff/);
-  await expect(
-    page.locator("aside").getByRole("combobox").first()
-  ).toContainText("کادر مدرسه");
+  await page.getByRole("button", { name: "فیلتر پرسنل" }).click();
+  await expect(filterDialog.getByRole("combobox").first()).toContainText(
+    "کادر مدرسه"
+  );
+  await page.keyboard.press("Escape");
+  await expect(filterDialog).toBeHidden();
 
   // On phones the same fields live in a sheet: the list opens inline there,
   // and Escape closes the list before the sheet.

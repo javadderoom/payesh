@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -138,6 +138,9 @@ beforeEach(() => {
   ]);
   setCurrentAcademicYearMock.mockResolvedValue({ id: "y-2" });
   createCatalogItemMock.mockResolvedValue({ id: "ci-new" });
+  updatePositionMock.mockResolvedValue({ id: "pos-1" });
+  updateDisciplineMock.mockResolvedValue({ id: "d-1" });
+  updateCatalogItemMock.mockResolvedValue({ id: "ci-1" });
   syncCatalogItemsMock.mockResolvedValue({ insertedCount: 4 });
 });
 
@@ -201,6 +204,47 @@ describe("AdminCatalogsPage", () => {
     const synced = await syncCatalogItemsAction();
     expect(synced.ok).toBe(true);
     expect(syncCatalogItemsMock).toHaveBeenCalledWith(user, "127.0.0.1");
+  });
+
+  it("keeps dialogs usable after a successful save instead of replaying the old result", async () => {
+    render(await AdminCatalogsPage());
+    fireEvent.click(screen.getByRole("tab", { name: /سمت‌ها/ }));
+
+    // First open + successful save closes the dialog and shows one toast.
+    fireEvent.click(screen.getByRole("button", { name: "ویرایش" }));
+    expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
+    fireEvent.submit(screen.getByText("ذخیره تغییرات").closest("form")!);
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("سمت ویرایش شد.")
+    );
+    expect(updatePositionMock).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByText("ذخیره تغییرات")).toBeNull()
+    );
+
+    // Opening the dialog again must not replay the previous success effect.
+    fireEvent.click(screen.getByRole("button", { name: /افزودن سمت/ }));
+    await waitFor(() => expect(screen.getByText("ثبت سمت")).toBeTruthy());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText("ثبت سمت")).toBeTruthy();
+    expect(toastSuccess).toHaveBeenCalledTimes(1);
+
+    // Same for lookup dialogs after editing one item.
+    fireEvent.click(screen.getByRole("tab", { name: /مقادیر پایه/ }));
+    fireEvent.click(screen.getByRole("button", { name: "ویرایش" }));
+    fireEvent.submit(screen.getByText("ذخیره تغییرات").closest("form")!);
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("آیتم کاتالوگ ویرایش شد.")
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("ذخیره تغییرات")).toBeNull()
+    );
+    fireEvent.click(screen.getByRole("button", { name: /افزودن مقدار/ }));
+    await waitFor(() => expect(screen.getByText("ثبت مقدار")).toBeTruthy());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText("ثبت مقدار")).toBeTruthy();
+    expect(toastSuccess).toHaveBeenCalledTimes(2);
   });
 
   it("redirects users without admin:manage_catalogs", async () => {

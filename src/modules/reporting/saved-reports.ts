@@ -92,6 +92,15 @@ export async function saveReportTemplate(
   }
   const data = parsed.data;
 
+  const datasetDef = REPORT_DATASETS[data.datasetKey];
+  for (const perm of datasetDef.requiredPermissions) {
+    if (!hasPermission(actor, perm)) {
+      throw new ForbiddenError(
+        `شما مجوز لازم برای ذخیره گزارش روی دیتاست «${datasetDef.title}» را ندارید.`
+      );
+    }
+  }
+
   const built = validateReportSpec(
     {
       dataset: data.datasetKey,
@@ -99,13 +108,6 @@ export async function saveReportTemplate(
     } as unknown as ReportQuerySpec,
     data.datasetKey
   );
-  for (const perm of built.datasetDef.requiredPermissions) {
-    if (!hasPermission(actor, perm)) {
-      throw new ForbiddenError(
-        `شما مجوز لازم برای ذخیره گزارش روی دیتاست «${built.datasetDef.title}» را ندارید.`
-      );
-    }
-  }
 
   const normalizedSharedRoles = data.isShared
     ? Array.from(new Set(data.sharedRoleKeys))

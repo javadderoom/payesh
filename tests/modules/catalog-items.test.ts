@@ -6,7 +6,10 @@ import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import {
   createCatalogItem,
   listCatalogOptionsByCategories,
+  setCurrentAcademicYear,
   updateCatalogItem,
+  updatePosition,
+  updateTeachingDiscipline,
 } from "@/modules/catalogs/service";
 import { ValidationError } from "@/core/rbac/permissions";
 
@@ -63,6 +66,21 @@ describe("catalog_items service", () => {
         code: "custom_type",
         label: "نوع سفارشی",
       })
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it("rejects malformed UUIDs with ValidationError instead of database errors", async () => {
+    await expect(
+      updateCatalogItem(adminActor, "not-a-uuid", { label: "برچسب" })
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      updatePosition(adminActor, "not-a-uuid", { title: "سمت" })
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      updateTeachingDiscipline(adminActor, "not-a-uuid", { name: "رشته" })
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      setCurrentAcademicYear(adminActor, "not-a-uuid")
     ).rejects.toThrow(ValidationError);
   });
 });

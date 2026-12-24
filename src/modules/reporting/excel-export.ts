@@ -3,10 +3,14 @@ import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
 import { formatJalaliDate, todayInTehran } from "@/core/jalali";
 import { requirePermission } from "@/core/rbac/permissions";
-import { executeReport, type ReportQuerySpec } from "./query-engine";
+import {
+  executeReport,
+  REPORT_PAGE_SIZE_HARD_MAX,
+  type ReportQuerySpec,
+} from "./query-engine";
 
 const FORMULA_INJECTION_PREFIX_RE = /^[=+\-@\t\r]/;
-const EXCEL_EXPORT_MAX_ROWS = 5000;
+export const EXCEL_EXPORT_MAX_ROWS = 5000;
 
 /**
  * Neutralize spreadsheet formula injection payloads (`=`, `+`, `-`, `@`, `\t`, `\r`)
@@ -32,20 +36,33 @@ export function neutralizeExcelCell(value: unknown): unknown {
 export async function exportReportToExcelBuffer(
   actor: SessionUser | null | undefined,
   spec: ReportQuerySpec,
-  ipAddress?: string
-): Promise<{ buffer: Buffer; filename: string; rowCount: number }> {
+  ipAddress?: string,
+  options?: { maxRows?: number }
+): Promise<{
+  buffer: Buffer;
+  filename: string;
+  rowCount: number;
+  truncated: boolean;
+}> {
   requirePermission(actor, "reports:export");
 
+  const maxRows = Math.min(
+    REPORT_PAGE_SIZE_HARD_MAX - 1,
+    Math.max(1, Math.floor(options?.maxRows ?? EXCEL_EXPORT_MAX_ROWS))
+  );
+  const fetchLimit = maxRows + 1;
   const result = await executeReport(
     actor,
     {
       ...spec,
       page: 1,
-      pageSize: EXCEL_EXPORT_MAX_ROWS,
+      pageSize: fetchLimit,
     },
     ipAddress,
-    { maxPageSize: EXCEL_EXPORT_MAX_ROWS, skipAudit: true, skipCount: true }
+    { maxPageSize: fetchLimit, skipAudit: true, skipCount: true }
   );
+  const truncated = result.rows.length > maxRows;
+  const exportRows = truncated ? result.rows.slice(0, maxRows) : result.rows;
 
   const workbook = new Workbook();
   workbook.creator = "پایش";
@@ -62,7 +79,7 @@ export async function exportReportToExcelBuffer(
   }
 
   // Neutralize cell payloads once while tracking column widths.
-  const safeRows: Array<Record<string, unknown>> = result.rows.map((row) => {
+  const safeRows: Array<Record<string, unknown>> = exportRows.map((row) => {
     const safeRow: Record<string, unknown> = {};
     for (const col of result.columns) {
       const safeVal = neutralizeExcelCell(row[col.key]);
@@ -106,11 +123,12 @@ export async function exportReportToExcelBuffer(
     metadata: {
       dataset: result.dataset,
       columns: result.columns.map((c) => c.key),
-      rowCount: result.rows.length,
+      rowCount: exportRows.length,
+      truncated,
       filename,
     },
     ipAddress,
   });
 
-  return { buffer, filename, rowCount: result.rows.length };
+  return { buffer, filename, rowCount: exportRows.length, truncated };
 }

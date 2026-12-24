@@ -5,6 +5,7 @@ import {
   useActionState,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -223,8 +224,13 @@ function PositionDialog({
     savePositionAction,
     { ok: false }
   );
+  // `onOpenChange` is a fresh function on every parent render; handle each
+  // action result once so reopening the dialog never replays an old success.
+  const handledStateRef = useRef<CatalogActionState | null>(null);
 
   useEffect(() => {
+    if (handledStateRef.current === state) return;
+    handledStateRef.current = state;
     if (state.ok && state.timestamp) {
       toast.success(state.message ?? "ذخیره شد.");
       setErrors({});
@@ -360,8 +366,11 @@ function DisciplineDialog({
     saveDisciplineAction,
     { ok: false }
   );
+  const handledStateRef = useRef<CatalogActionState | null>(null);
 
   useEffect(() => {
+    if (handledStateRef.current === state) return;
+    handledStateRef.current = state;
     if (state.ok && state.timestamp) {
       toast.success(state.message ?? "ذخیره شد.");
       setErrors({});
@@ -472,8 +481,11 @@ function LookupItemDialog({
     { ok: false }
   );
   const meta = getCatalogCategoryMeta(category);
+  const handledStateRef = useRef<CatalogActionState | null>(null);
 
   useEffect(() => {
+    if (handledStateRef.current === state) return;
+    handledStateRef.current = state;
     if (state.ok && state.timestamp) {
       toast.success(state.message ?? "ذخیره شد.");
       setErrors({});

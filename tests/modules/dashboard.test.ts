@@ -26,6 +26,7 @@ describe("dashboard statistics", () => {
   const createdPersonnelIds: string[] = [];
   const createdAssignmentIds: string[] = [];
   const createdDisciplineIds: string[] = [];
+  const createdAcademicYearIds: string[] = [];
 
   let eduActor: SessionUser;
   let partnerActor: SessionUser;
@@ -132,6 +133,11 @@ describe("dashboard statistics", () => {
         .delete(teachingDisciplines)
         .where(inArray(teachingDisciplines.id, createdDisciplineIds));
     }
+    if (createdAcademicYearIds.length > 0) {
+      await db
+        .delete(academicYears)
+        .where(inArray(academicYears.id, createdAcademicYearIds));
+    }
     if (createdUserIds.length > 0) {
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
@@ -215,6 +221,34 @@ describe("dashboard statistics", () => {
     expect(
       after.activeAssignments! - before.activeAssignments!
     ).toBe(1);
+
+    // Active assignments from other academic years must not affect the current-year KPI.
+    const [otherYear] = await db
+      .insert(academicYears)
+      .values({
+        code: `98${Math.floor(100000 + Math.random() * 899999)}`,
+        title: "سال تحصیلی غیرجاری آزمایشی",
+        isCurrent: false,
+      })
+      .returning();
+    createdAcademicYearIds.push(otherYear.id);
+
+    const [otherYearAssignment] = await db
+      .insert(assignments)
+      .values({
+        academicYearId: otherYear.id,
+        personnelId: person.id,
+        orgUnitId: school.id,
+        roleType: "teacher",
+        teachingDisciplineId: arabicDisciplineId,
+        obligatedHours: "8.00",
+      })
+      .returning();
+    createdAssignmentIds.push(otherYearAssignment.id);
+
+    const withOtherYear = await getDashboardStats(eduActor);
+    expect(withOtherYear.activeAssignments).toBe(after.activeAssignments);
+    expect(withOtherYear.staffing!.assignedHours).toBe(after.staffing!.assignedHours);
   });
 
   it("hides every block the actor has no permission for", async () => {

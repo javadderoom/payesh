@@ -103,6 +103,12 @@ function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
   return res.data;
 }
 
+function assertUuid(id: string, message: string): void {
+  if (!z.string().uuid().safeParse(id).success) {
+    throw new ValidationError(message);
+  }
+}
+
 export async function listAcademicYears(actor: SessionUser | null | undefined) {
   requireAuthenticated(actor);
   return db.select().from(academicYears).orderBy(desc(academicYears.code));
@@ -157,6 +163,7 @@ export async function setCurrentAcademicYear(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_catalogs");
+  assertUuid(academicYearId, "سال تحصیلی نامعتبر است.");
 
   const updated = await db.transaction(async (tx) => {
     const [target] = await tx
@@ -261,6 +268,7 @@ export async function updateTeachingDiscipline(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_catalogs");
+  assertUuid(id, "شناسه رشته تدریس نامعتبر است.");
   const data = parseOrThrow(updateDisciplineSchema, input);
 
   const [existing] = await db
@@ -394,6 +402,7 @@ export async function updatePosition(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_catalogs");
+  assertUuid(id, "شناسه سمت نامعتبر است.");
   const data = parseOrThrow(updatePositionSchema, input);
 
   const [existing] = await db
@@ -613,6 +622,7 @@ export async function updateCatalogItem(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_catalogs");
+  assertUuid(id, "شناسه آیتم کاتالوگ نامعتبر است.");
   const data = parseOrThrow(updateCatalogItemSchema, input);
 
   const [existing] = await db
@@ -836,8 +846,13 @@ export async function syncCatalogItemsFromExistingRecords(
     isSystem: boolean;
   }> = [];
 
-  for (const source of SYNC_SOURCES) {
-    const rows = await source.load();
+  const loadedSources = await Promise.all(
+    SYNC_SOURCES.map((source) => source.load())
+  );
+
+  for (let index = 0; index < SYNC_SOURCES.length; index += 1) {
+    const source = SYNC_SOURCES[index];
+    const rows = loadedSources[index];
     const values = Array.from(
       new Set(
         rows
@@ -863,22 +878,25 @@ export async function syncCatalogItemsFromExistingRecords(
     }
   }
 
+  let insertedCount = 0;
   if (toInsert.length > 0) {
-    await db
+    const inserted = await db
       .insert(catalogItems)
       .values(toInsert)
       .onConflictDoNothing({
         target: [catalogItems.category, catalogItems.code],
-      });
+      })
+      .returning({ id: catalogItems.id });
+    insertedCount = inserted.length;
   }
 
   await logAuditEvent({
     actorId: actor.id,
     action: "catalog.item.sync",
     module: "catalogs",
-    metadata: { insertedCount: toInsert.length },
+    metadata: { insertedCount },
     ipAddress,
   });
 
-  return { insertedCount: toInsert.length };
+  return { insertedCount };
 }

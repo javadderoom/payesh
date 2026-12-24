@@ -82,7 +82,7 @@ export async function getDashboardStats(
           .from(personnel)
           .where(isNull(personnel.deletedAt))
       : null,
-    canViewPersonnel
+    canViewPersonnel && currentYear
       ? db
           .select({ total: count() })
           .from(assignments)
@@ -98,7 +98,11 @@ export async function getDashboardStats(
             and(eq(assignments.orgUnitId, orgUnits.id), isNull(orgUnits.deletedAt))
           )
           .where(
-            and(isNull(assignments.deletedAt), eq(assignments.status, "active"))
+            and(
+              isNull(assignments.deletedAt),
+              eq(assignments.status, "active"),
+              eq(assignments.academicYearId, currentYear.id)
+            )
           )
       : null,
   ]);
@@ -224,7 +228,11 @@ export async function getDashboardStats(
         }
       : null,
     personnelTotal: personnelRow ? Number(personnelRow.total) : null,
-    activeAssignments: assignmentRow ? Number(assignmentRow.total) : null,
+    activeAssignments: canViewPersonnel
+      ? assignmentRow
+        ? Number(assignmentRow.total)
+        : 0
+      : null,
     staffing,
   };
 }

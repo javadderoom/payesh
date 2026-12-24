@@ -21,6 +21,8 @@ import type {
   ReportDatasetMeta,
 } from "@/modules/reporting/datasets";
 import type {
+  ReportAggregate,
+  ReportHavingOperator,
   ReportOperator,
   ReportResult,
 } from "@/modules/reporting/query-engine";
@@ -55,10 +57,44 @@ interface FilterRow {
   value: string;
 }
 
+type SavedColumnSpec =
+  | string
+  | { field: string; aggregate?: ReportAggregate; alias?: string };
+
+interface SavedHavingSpec {
+  field: string;
+  operator: ReportHavingOperator;
+  value: unknown;
+  aggregate?: ReportAggregate;
+}
+
+const HAVING_OPERATOR_KEYS: readonly string[] = [
+  "eq",
+  "neq",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+];
+
+interface SavedQueryExtras {
+  columns: SavedColumnSpec[] | null;
+  groupBy: string[];
+  having: SavedHavingSpec[];
+}
+
+function splitInValues(raw: string): string[] {
+  return raw
+    .split(/[,،\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 const OPERATOR_ITEMS: Array<{ value: ReportOperator; label: string }> = [
   { value: "contains", label: "شامل" },
   { value: "eq", label: "برابر با" },
   { value: "neq", label: "مخالف با" },
+  { value: "in", label: "در فهرست (با ویرگول جدا کنید)" },
   { value: "gt", label: "بزرگ‌تر از" },
   { value: "gte", label: "بزرگ‌تر یا مساوی" },
   { value: "lt", label: "کوچک‌تر از" },
@@ -98,6 +134,7 @@ export function ReportsWorkspace({
     initialDataset ? [...initialDataset.defaultColumns] : []
   );
   const [filters, setFilters] = useState<FilterRow[]>([]);
+  const [savedExtras, setSavedExtras] = useState<SavedQueryExtras | null>(null);
   const [nextFilterId, setNextFilterId] = useState(1);
   const [sortField, setSortField] = useState("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -126,6 +163,24 @@ export function ReportsWorkspace({
     );
   }
 
+  function resolveSelectedColumns(): SavedColumnSpec[] {
+    const base =
+      selectedColumns.length > 0
+        ? selectedColumns
+        : [...activeDataset.defaultColumns];
+    if (!savedExtras?.columns) return base;
+    const selectedSet = new Set(base);
+    const kept = savedExtras.columns.filter((spec) => {
+      const field = typeof spec === "string" ? spec : spec.field;
+      return selectedSet.has(field);
+    });
+    const covered = new Set(
+      kept.map((spec) => (typeof spec === "string" ? spec : spec.field))
+    );
+    const appended = base.filter((field) => !covered.has(field));
+    return [...kept, ...appended];
+  }
+
   function buildSpec(targetPage = page, targetPageSize = pageSize) {
     const cleanFilters = filters
       .filter(
@@ -135,21 +190,27 @@ export function ReportsWorkspace({
             row.operator === "is_not_null" ||
             row.value.trim().length > 0)
       )
-      .map((row) => ({
-        field: row.field,
-        operator: row.operator,
-        ...(row.operator === "is_null" || row.operator === "is_not_null"
-          ? {}
-          : { value: row.value.trim() }),
-      }));
+      .map((row) => {
+        if (row.operator === "is_null" || row.operator === "is_not_null") {
+          return { field: row.field, operator: row.operator };
+        }
+        const raw = row.value.trim();
+        if (row.operator === "in") {
+          return {
+            field: row.field,
+            operator: row.operator,
+            value: splitInValues(raw),
+          };
+        }
+        return { field: row.field, operator: row.operator, value: raw };
+      });
 
     return {
       dataset: activeDataset.key,
-      columns:
-        selectedColumns.length > 0
-          ? selectedColumns
-          : [...activeDataset.defaultColumns],
+      columns: resolveSelectedColumns(),
       filters: cleanFilters,
+      ...(savedExtras?.groupBy.length ? { groupBy: savedExtras.groupBy } : {}),
+      ...(savedExtras?.having.length ? { having: savedExtras.having } : {}),
       ...(sortField
         ? { orderBy: [{ field: sortField, direction: sortDirection }] }
         : {}),
@@ -178,6 +239,7 @@ export function ReportsWorkspace({
     setDatasetKey(next.key);
     setSelectedColumns([...next.defaultColumns]);
     setFilters([]);
+    setSavedExtras(null);
     setSortField("");
     setSortDirection("asc");
     setResult(null);
@@ -221,6 +283,7 @@ export function ReportsWorkspace({
         toast.error(err.message ?? "تولید فایل اکسل ناموفق بود.");
         return;
       }
+      const truncated = res.headers.get("X-Export-Truncated") === "true";
       const blob = await res.blob();
       const disposition = res.headers.get("Content-Disposition") ?? "";
       const match = disposition.match(/filename="([^"]+)"/);
@@ -234,7 +297,13 @@ export function ReportsWorkspace({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      toast.success("فایل اکسل آماده و دانلود شد.");
+      if (truncated) {
+        toast.warning(
+          "فایل اکسل با حداکثر ۵٬۰۰۰ سطر تولید شد؛ برای دریافت همه ردیف‌ها فیلترها را محدود کنید."
+        );
+      } else {
+        toast.success("فایل اکسل آماده و دانلود شد.");
+      }
     } catch {
       toast.error("ارتباط با سرور برای خروجی اکسل برقرار نشد.");
     } finally {
@@ -259,6 +328,8 @@ export function ReportsWorkspace({
         querySpec: {
           columns: spec.columns,
           filters: spec.filters,
+          ...(spec.groupBy ? { groupBy: spec.groupBy } : {}),
+          ...(spec.having ? { having: spec.having } : {}),
           ...(spec.orderBy ? { orderBy: spec.orderBy } : {}),
         },
         isShared: saveShared,
@@ -279,12 +350,69 @@ export function ReportsWorkspace({
     const target = datasets.find((ds) => ds.key === saved.datasetKey);
     if (!target) return;
     setDatasetKey(target.key);
-    const cols = Array.isArray(saved.querySpec.columns)
-      ? saved.querySpec.columns
-          .map((c) => (typeof c === "string" ? c : (c as { field?: string }).field))
-          .filter((c): c is string => Boolean(c))
-      : [...target.defaultColumns];
-    setSelectedColumns(cols.length > 0 ? cols : [...target.defaultColumns]);
+    const rawColumns = Array.isArray(saved.querySpec.columns)
+      ? (saved.querySpec.columns as SavedColumnSpec[])
+      : null;
+    const cols: string[] = [];
+    if (rawColumns) {
+      for (const c of rawColumns) {
+        if (typeof c === "string") {
+          cols.push(c);
+        } else if (c && typeof c === "object" && typeof c.field === "string") {
+          cols.push(c.field);
+        }
+      }
+    }
+    const uniqueCols = Array.from(new Set(cols));
+    setSelectedColumns(
+      uniqueCols.length > 0 ? uniqueCols : [...target.defaultColumns]
+    );
+
+    const hasColumnObjects = Boolean(
+      rawColumns?.some((c) => typeof c === "object" && c !== null)
+    );
+    const rawGroupBy = Array.isArray(saved.querySpec.groupBy)
+      ? (saved.querySpec.groupBy as unknown[]).filter(
+          (v): v is string => typeof v === "string" && v.length > 0
+        )
+      : [];
+    const rawHaving: SavedHavingSpec[] = Array.isArray(saved.querySpec.having)
+      ? (saved.querySpec.having as unknown[]).flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const entry = item as {
+            field?: unknown;
+            operator?: unknown;
+            value?: unknown;
+            aggregate?: unknown;
+          };
+          if (
+            typeof entry.field !== "string" ||
+            typeof entry.operator !== "string" ||
+            !HAVING_OPERATOR_KEYS.includes(entry.operator)
+          ) {
+            return [];
+          }
+          return [
+            {
+              field: entry.field,
+              operator: entry.operator as ReportHavingOperator,
+              value: entry.value,
+              ...(typeof entry.aggregate === "string"
+                ? { aggregate: entry.aggregate as ReportAggregate }
+                : {}),
+            },
+          ];
+        })
+      : [];
+    setSavedExtras(
+      hasColumnObjects || rawGroupBy.length > 0 || rawHaving.length > 0
+        ? {
+            columns: hasColumnObjects ? rawColumns : null,
+            groupBy: rawGroupBy,
+            having: rawHaving,
+          }
+        : null
+    );
 
     const rawFilters = Array.isArray(saved.querySpec.filters)
       ? saved.querySpec.filters
@@ -294,11 +422,16 @@ export function ReportsWorkspace({
       .map((item) => {
         const f = item as { field?: string; operator?: ReportOperator; value?: unknown };
         if (!f.field || !f.operator) return null;
+        const value = Array.isArray(f.value)
+          ? f.value.map((entry) => String(entry ?? "")).join("، ")
+          : f.value !== undefined && f.value !== null
+            ? String(f.value)
+            : "";
         return {
           id: counter++,
           field: f.field,
           operator: f.operator,
-          value: f.value !== undefined && f.value !== null ? String(f.value) : "",
+          value,
         };
       })
       .filter((row): row is FilterRow => row !== null);
@@ -327,6 +460,13 @@ export function ReportsWorkspace({
   }
 
   const filterableColumns = activeDataset.columns.filter((col) => col.filterable);
+  const sortOptions = activeDataset.columns.map((col) => ({
+    value: col.key,
+    label: col.label,
+  }));
+  if (sortField && !sortOptions.some((item) => item.value === sortField)) {
+    sortOptions.push({ value: sortField, label: sortField });
+  }
 
   return (
     <div className="space-y-4">
@@ -392,10 +532,7 @@ export function ReportsWorkspace({
                 aria-label="مرتب‌سازی بر اساس"
                 items={[
                   { value: "", label: "پیش‌فرض" },
-                  ...activeDataset.columns.map((col) => ({
-                    value: col.key,
-                    label: col.label,
-                  })),
+                  ...sortOptions,
                 ]}
                 value={sortField}
                 onValueChange={setSortField}
@@ -580,7 +717,11 @@ export function ReportsWorkspace({
                           )
                         )
                       }
-                      placeholder="مقدار فیلتر…"
+                      placeholder={
+                        row.operator === "in"
+                          ? "مقدار۱، مقدار۲، …"
+                          : "مقدار فیلتر…"
+                      }
                       size="sm"
                     />
                   </div>

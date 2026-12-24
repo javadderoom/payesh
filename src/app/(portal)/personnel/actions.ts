@@ -113,6 +113,7 @@ export async function createPersonnelAction(
   }
 
   revalidatePath("/personnel");
+  revalidatePath("/");
   redirect(`/personnel/${created.id}`);
 }
 
@@ -149,5 +150,6 @@ export async function updatePersonnelAction(
 
   revalidatePath("/personnel");
   revalidatePath(`/personnel/${id}`);
+  revalidatePath("/");
   redirect(`/personnel/${id}`);
 }

@@ -81,6 +81,7 @@ export async function saveNeedAction(
   try {
     await upsertUnitStaffingNeed(user, parsed.data, await requestIp());
     revalidatePath(`/org-units/${parsed.data.orgUnitId}`);
+    revalidatePath("/");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "org unit staffing action") };
@@ -115,6 +116,7 @@ export async function deleteNeedAction(
       await requestIp()
     );
     revalidatePath(`/org-units/${parsed.data.orgUnitId}`);
+    revalidatePath("/");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "org unit staffing action") };

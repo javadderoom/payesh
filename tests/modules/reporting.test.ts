@@ -608,6 +608,27 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
       )
     ).rejects.toThrow(ForbiddenError);
 
+    // Authorization must run before spec validation so no dataset/column details leak.
+    await expect(
+      executeReport(
+        partnerActor,
+        { dataset: "school_staffing_balance", columns: ["not_allowed_column"] },
+        "127.0.0.1"
+      )
+    ).rejects.toThrow(ForbiddenError);
+
+    await expect(
+      saveReportTemplate(
+        partnerActor,
+        {
+          title: "قالب غیرمجاز",
+          datasetKey: "org_units",
+          querySpec: { columns: ["not_allowed_column"] },
+        },
+        "127.0.0.1"
+      )
+    ).rejects.toThrow(ForbiddenError);
+
     // Rejects malicious unregistered column
     await expect(
       executeReport(
@@ -666,6 +687,30 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
     );
     expect(exported.filename).toMatch(/^payesh-personnel-.*\.xlsx$/);
     expect(exported.rowCount).toBe(1);
+    expect(exported.truncated).toBe(false);
+
+    // Excel export exceeding the row cap reports truncation instead of dropping rows silently.
+    const capped = await exportReportToExcelBuffer(
+      execActor,
+      {
+        dataset: "personnel",
+        columns: ["national_code", "full_name"],
+        filters: [
+          {
+            field: "id",
+            operator: "in",
+            value: [pFormulaNameId, pIdleTeacherId],
+          },
+        ],
+      },
+      "127.0.0.1",
+      { maxRows: 1 }
+    );
+    expect(capped.rowCount).toBe(1);
+    expect(capped.truncated).toBe(true);
+    const cappedWorkbook = new Workbook();
+    await cappedWorkbook.xlsx.load(capped.buffer);
+    expect(cappedWorkbook.worksheets[0].rowCount).toBe(2);
 
     const wb = new Workbook();
     await wb.xlsx.load(exported.buffer);

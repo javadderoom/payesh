@@ -98,6 +98,53 @@ describe("reporting allowlist validation, permissions, and Excel injection safet
         columns: [{ field: "name", alias: "bad alias;" }],
       })
     ).toThrow(ValidationError);
+
+    // Non-aggregatable columns (ids, strings, arrays) must reject every aggregate.
+    expect(() =>
+      validateReportSpec({
+        dataset: "assignments",
+        columns: [{ field: "id", aggregate: "count" }],
+      })
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      validateReportSpec({
+        dataset: "personnel",
+        columns: [{ field: "full_name", aggregate: "min" }],
+      })
+    ).toThrow(ValidationError);
+
+    // HAVING value must be a real number, not coerced from empty string/null.
+    expect(() =>
+      validateReportSpec({
+        dataset: "school_staffing_balance",
+        having: [{ field: "balance_hours", operator: "lt", value: "" }],
+      })
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      validateReportSpec({
+        dataset: "school_staffing_balance",
+        having: [{ field: "balance_hours", operator: "lt", value: null }],
+      })
+    ).toThrow(ValidationError);
+
+    // Non-aggregate HAVING on a string GROUP BY column would fail SQL typing.
+    expect(() =>
+      validateReportSpec({
+        dataset: "school_staffing_balance",
+        columns: ["role_type", "required_hours"],
+        groupBy: ["role_type"],
+        having: [{ field: "role_type", operator: "eq", value: 1 }],
+      })
+    ).toThrow(ValidationError);
+
+    // Persian digits in HAVING are normalized and accepted.
+    const parsedHaving = validateReportSpec({
+      dataset: "personnel_load_balance",
+      having: [{ field: "obligated_gap", operator: "lt", value: "۰" }],
+    });
+    expect(parsedHaving.spec.having?.[0]?.value).toBe(0);
   });
 
   it("exposes permitted datasets strictly based on underlying module permissions", () => {

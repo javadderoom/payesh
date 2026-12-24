@@ -28,6 +28,7 @@ export interface CatalogActionState {
 
 function revalidateCatalogConsumers() {
   revalidatePath("/admin/catalogs");
+  revalidatePath("/");
   revalidatePath("/org-units");
   revalidatePath("/org-units/new");
   revalidatePath("/personnel");

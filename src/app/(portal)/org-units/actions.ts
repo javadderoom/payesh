@@ -101,6 +101,7 @@ export async function createOrgUnitAction(
   }
 
   revalidatePath("/org-units");
+  revalidatePath("/");
   redirect(`/org-units/${createdId}`);
 }
 
@@ -127,6 +128,7 @@ export async function updateOrgUnitAction(
 
   revalidatePath("/org-units");
   revalidatePath(`/org-units/${id}`);
+  revalidatePath("/");
   redirect(`/org-units/${id}`);
 }
 
@@ -149,5 +151,6 @@ export async function archiveOrgUnitAction(
   }
 
   revalidatePath("/org-units");
+  revalidatePath("/");
   redirect("/org-units");
 }

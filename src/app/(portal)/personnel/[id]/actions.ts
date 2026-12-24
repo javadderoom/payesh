@@ -60,6 +60,7 @@ export async function saveYearlyProfileAction(
   try {
     await upsertPersonnelYearlyProfile(user, parsed.data, await requestIp());
     revalidatePath(`/personnel/${parsed.data.personnelId}`);
+    revalidatePath("/");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "personnel page action") };
@@ -168,9 +169,11 @@ export async function saveAssignmentsAction(
       saved += 1;
     }
     revalidatePath(`/personnel/${personnelId}`);
+    revalidatePath("/");
     return { ok: true };
   } catch (err) {
     revalidatePath(`/personnel/${personnelId}`);
+    revalidatePath("/");
     const message = actionError(err, "personnel page action");
     return {
       ok: false,
@@ -215,6 +218,7 @@ export async function deleteAssignmentAction(
       await requestIp()
     );
     revalidatePath(`/personnel/${parsed.data.personnelId}`);
+    revalidatePath("/");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "personnel page action") };

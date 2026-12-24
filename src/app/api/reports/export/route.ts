@@ -34,7 +34,8 @@ export async function POST(request: Request) {
     "127.0.0.1";
 
   try {
-    const { buffer, filename } = await exportReportToExcelBuffer(user, body, ip);
+    const { buffer, filename, truncated } =
+      await exportReportToExcelBuffer(user, body, ip);
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-store",
+        ...(truncated ? { "X-Export-Truncated": "true" } : {}),
       },
     });
   } catch (err) {

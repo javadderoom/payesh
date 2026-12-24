@@ -74,11 +74,31 @@ const filterSpecSchema = z.object({
   value: z.unknown().optional(),
 });
 
+const havingValueSchema = z.unknown().transform((raw, ctx) => {
+  let numeric: number;
+  if (typeof raw === "number") {
+    numeric = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = normalizeDigits(raw).trim();
+    numeric = trimmed ? Number(trimmed) : Number.NaN;
+  } else {
+    numeric = Number.NaN;
+  }
+  if (!Number.isFinite(numeric)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "مقدار شرط HAVING باید عددی معتبر باشد.",
+    });
+    return z.NEVER;
+  }
+  return numeric;
+});
+
 const havingSpecSchema = z.object({
   field: z.string().trim().min(1),
   aggregate: z.enum(AGGREGATES).optional(),
   operator: z.enum(HAVING_OPERATORS),
-  value: z.coerce.number(),
+  value: havingValueSchema,
 });
 
 const orderSpecSchema = z.object({
@@ -149,6 +169,11 @@ function getAllowedColumn(datasetDef: ReportDatasetDef, field: string): ReportCo
 }
 
 function buildAggregateSql(col: ReportColumnDef, aggregate: ReportAggregate): SQL {
+  if (!col.aggregatable) {
+    throw new ValidationError(
+      `تابع تجمیعی «${AGGREGATE_LABELS[aggregate]}» روی ستون «${col.label}» مجاز نیست.`
+    );
+  }
   if ((aggregate === "sum" || aggregate === "avg") && col.type !== "number") {
     throw new ValidationError(
       `تابع تجمیعی ${aggregate} فقط روی ستون‌های عددی مجاز است («${col.label}»).`
@@ -411,8 +436,13 @@ export function validateReportSpec(
           `فیلتر HAVING بدون تابع تجمیعی فقط روی ستون‌های گروه‌بندی مجاز است («${col.label}»).`
         );
       }
+      if (col.type !== "number") {
+        throw new ValidationError(
+          `فیلتر HAVING بدون تابع تجمیعی فقط روی ستون‌های عددی گروه‌بندی مجاز است («${col.label}»).`
+        );
+      }
       havingConditions.push(
-        buildComparisonSql(col.sqlRef, h.operator, h.value, col.type)
+        buildComparisonSql(col.sqlRef, h.operator, h.value, "number")
       );
     } else if (PRE_AGGREGATED_DATASETS.has(spec.dataset)) {
       // Pre-aggregated balance datasets already compute grouped metrics per unit/person.
@@ -497,14 +527,22 @@ export async function executeReport(
 ): Promise<ReportResult> {
   requirePermission(actor, "reports:view");
 
-  const built = validateReportSpec(rawSpec);
-  for (const perm of built.datasetDef.requiredPermissions) {
-    if (!actor.permissions.includes(perm)) {
-      throw new ForbiddenError(
-        `شما مجوز لازم برای مشاهده دیتاست «${built.datasetDef.title}» را ندارید.`
-      );
+  const requestedDataset = (rawSpec as { dataset?: unknown } | null | undefined)?.dataset;
+  if (
+    typeof requestedDataset === "string" &&
+    (DATASET_KEYS as readonly string[]).includes(requestedDataset)
+  ) {
+    const datasetDef = REPORT_DATASETS[requestedDataset as DatasetKey];
+    for (const perm of datasetDef.requiredPermissions) {
+      if (!actor.permissions.includes(perm)) {
+        throw new ForbiddenError(
+          `شما مجوز لازم برای مشاهده دیتاست «${datasetDef.title}» را ندارید.`
+        );
+      }
     }
   }
+
+  const built = validateReportSpec(rawSpec);
 
   const maxPageSize = options?.maxPageSize ?? REPORT_MAX_PAGE_SIZE;
   if (built.spec.pageSize > maxPageSize) {

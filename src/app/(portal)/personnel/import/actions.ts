@@ -102,6 +102,7 @@ export async function importPersonnelAction(
       await requestIp()
     );
     revalidatePath("/personnel");
+    revalidatePath("/");
     return { ok: true, outcome };
   } catch (err) {
     return { ok: false, error: actionError(err, "import personnel") };
