@@ -1111,12 +1111,14 @@ export function CatalogsWorkspace({
                       pagedItems.map((item) => (
                         <tr key={item.id} className="hover:bg-white/40">
                           <td className="px-3 py-2 font-medium text-slate-800">
-                            {item.label}
-                            {item.isSystem ? (
-                              <span className="ms-2 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                                سیستمی
-                              </span>
-                            ) : null}
+                            <span className="inline-flex items-center gap-2">
+                              <span>{item.label}</span>
+                              {item.isSystem ? (
+                                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                                  سیستمی
+                                </span>
+                              ) : null}
+                            </span>
                           </td>
                           <td className="px-3 py-2">
                             <span dir="ltr" className="inline-block font-mono text-xs text-slate-600">

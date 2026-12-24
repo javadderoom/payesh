@@ -133,7 +133,7 @@ beforeEach(() => {
       label: "ابتدایی",
       sortOrder: 1,
       isActive: true,
-      isSystem: false,
+      isSystem: true,
     },
   ]);
   setCurrentAcademicYearMock.mockResolvedValue({ id: "y-2" });
@@ -164,6 +164,14 @@ describe("AdminCatalogsPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /مقادیر پایه/ }));
     expect(screen.getAllByText("ابتدایی").length).toBeGreaterThan(0);
+    const systemBadge = screen.getByText("سیستمی");
+    // Label and system badge must be separated by a real flex gap, not an
+    // inline margin that collapses inside the table cell.
+    const badgeGroup = systemBadge.parentElement;
+    expect(badgeGroup?.className).toContain("inline-flex");
+    expect(badgeGroup?.className).toContain("gap-2");
+    expect(badgeGroup?.children[0]?.textContent).toBe("ابتدایی");
+    expect(badgeGroup?.children[1]?.textContent).toBe("سیستمی");
     expect(screen.getByRole("button", { name: /همگام‌سازی از داده‌های موجود/ })).toBeTruthy();
   });
 
