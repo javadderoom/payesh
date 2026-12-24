@@ -28,6 +28,10 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!identifier.trim() || !password) {
+      toast.error("شناسه کاربری و رمز عبور را وارد کنید.");
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch("/api/auth/login", {
@@ -53,7 +57,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
   return (
     <AuthCard>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <AuthHeading title="ورود به حساب">
           برای ادامه، شناسه کاربری یا کد ملی و رمز عبور خود را وارد کنید.
         </AuthHeading>

@@ -241,6 +241,7 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByRole("link", { name: /ویرایش واحد/ }).getAttribute("href")).toBe(
       "/org-units/ou-1/edit"
     );
+    expect(screen.getByRole("button", { name: /بایگانی واحد/ })).toBeTruthy();
     expect(screen.getAllByText("۲۰ ساعت")).toHaveLength(2);
     expect(screen.getByText(/−\s*۴/)).toBeTruthy();
     expect(screen.getByText("#266535538")).toBeTruthy();
@@ -262,6 +263,7 @@ describe("OrgUnitDetailPage", () => {
     render(await renderPage());
 
     expect(screen.queryByRole("link", { name: /ویرایش واحد/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /بایگانی واحد/ })).toBeNull();
     expect(screen.queryByText("افزودن نیاز ساعتی")).toBeNull();
     expect(screen.queryByText("ویرایش")).toBeNull();
     expect(screen.queryByText("عملیات")).toBeNull();

@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Input } from "glisse";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
@@ -37,6 +38,7 @@ export function AssignmentRowsForm({
     PersonnelActionState,
     FormData
   >(saveAssignmentsAction, { ok: false });
+  const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<number[]>([0]);
   const nextKey = useRef(1);
   const formRef = useRef<HTMLFormElement>(null);
@@ -46,6 +48,7 @@ export function AssignmentRowsForm({
       toast.success("ابلاغ‌ها ثبت شدند.");
       formRef.current?.reset();
       setRows([nextKey.current++]);
+      setOpen(false);
     } else if (state.error) {
       toast.error(state.error);
     }
@@ -82,27 +85,39 @@ export function AssignmentRowsForm({
     setRows((prev) => (prev.length > 1 ? prev.filter((row) => row !== key) : prev));
 
   return (
-    <form
-      ref={formRef}
-      action={formAction}
-      noValidate
-      className="glass-panel flex flex-col gap-3 rounded-2xl p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-800">
-          افزودن ابلاغ (چند ردیف هم‌زمان)
-        </h3>
-        <Button
-          type="button"
-          variant="glass"
-          size="sm"
-          onClick={addRow}
-          disabled={rows.length >= MAX_ROWS}
+    <>
+      <Button
+        type="button"
+        variant="filled"
+        size="sm"
+        onClick={() => setOpen(true)}
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        افزودن ابلاغ
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="افزودن ابلاغ (چند ردیف هم‌زمان)"
+      >
+        <form
+          ref={formRef}
+          action={formAction}
+          noValidate
+          className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pe-1"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          ردیف
-        </Button>
-      </div>
+          <div className="flex items-center justify-end">
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={addRow}
+              disabled={rows.length >= MAX_ROWS}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              ردیف
+            </Button>
+          </div>
 
       <input type="hidden" name="personnelId" value={personnelId} />
       <input type="hidden" name="academicYearId" value={academicYearId} />
@@ -206,15 +221,17 @@ export function AssignmentRowsForm({
         </fieldset>
       ))}
 
-      <Button
-        type="submit"
-        variant="filled"
-        size="lg"
-        loading={pending}
-        className="self-start"
-      >
-        ثبت ابلاغ‌ها
-      </Button>
-    </form>
+          <Button
+            type="submit"
+            variant="filled"
+            size="lg"
+            loading={pending}
+            className="self-start"
+          >
+            ثبت ابلاغ‌ها
+          </Button>
+        </form>
+      </FormDialog>
+    </>
   );
 }

@@ -18,6 +18,8 @@ const {
   createUserByAdminMock,
   deactivateUserMock,
   activateUserMock,
+  updateUserRolesMock,
+  resetUserPasswordByAdminMock,
   revalidatePathMock,
   toastSuccess,
   toastError,
@@ -31,6 +33,8 @@ const {
   createUserByAdminMock: vi.fn(),
   deactivateUserMock: vi.fn(),
   activateUserMock: vi.fn(),
+  updateUserRolesMock: vi.fn(),
+  resetUserPasswordByAdminMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -54,6 +58,8 @@ vi.mock("@/modules/admin/service", () => ({
   createUserByAdmin: createUserByAdminMock,
   deactivateUser: deactivateUserMock,
   activateUser: activateUserMock,
+  updateUserRoles: updateUserRolesMock,
+  resetUserPasswordByAdmin: resetUserPasswordByAdminMock,
 }));
 
 import AdminUsersPage from "@/app/(portal)/admin/users/page";
@@ -141,6 +147,8 @@ describe("AdminUsersPage", () => {
       screen.getAllByText("کارشناس نیروی انسانی").length
     ).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText("تغییر رمز در ورود بعدی")).toHaveLength(2);
+    expect(screen.getAllByText("نقش‌ها").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("بازنشانی رمز").length).toBeGreaterThan(0);
     expect(document.querySelector('input[name="fullName"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /ساخت کاربر جدید/ }));
     expect(document.querySelector('input[name="fullName"]')).toBeTruthy();

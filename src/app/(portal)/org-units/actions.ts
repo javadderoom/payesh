@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
   createOrgUnit,
+  softDeleteOrgUnit,
   updateOrgUnit,
 } from "@/modules/org-units/service";
 import { actionError, field } from "../action-utils";
@@ -127,4 +128,26 @@ export async function updateOrgUnitAction(
   revalidatePath("/org-units");
   revalidatePath(`/org-units/${id}`);
   redirect(`/org-units/${id}`);
+}
+
+/** Archive (soft-delete) an organizational unit and redirect to the list. */
+export async function archiveOrgUnitAction(
+  id: string
+): Promise<OrgUnitFormState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, error: "نشست شما منقضی شده است؛ دوباره وارد شوید." };
+  }
+  if (!id) {
+    return { ok: false, error: "شناسه واحد سازمانی نامعتبر است." };
+  }
+
+  try {
+    await softDeleteOrgUnit(user, id, await requestIp());
+  } catch (err) {
+    return { ok: false, error: actionError(err, "org unit archive action") };
+  }
+
+  revalidatePath("/org-units");
+  redirect("/org-units");
 }

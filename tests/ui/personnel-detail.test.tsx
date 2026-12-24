@@ -256,6 +256,8 @@ describe("PersonnelDetailPage", () => {
     expect(document.querySelector('input[name="obligatedHoursTarget"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /ثبت موظفی سالانه/ }));
     expect(document.querySelector('input[name="obligatedHoursTarget"]')).toBeTruthy();
+    expect(screen.getByText("افزودن ابلاغ")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /افزودن ابلاغ/ }));
     expect(screen.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")).toBeTruthy();
     expect(
       screen

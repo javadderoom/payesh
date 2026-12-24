@@ -27,6 +27,10 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      toast.error("همه فیلدها را تکمیل کنید.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       toast.error("رمز جدید و تکرار آن یکسان نیستند.");
       return;
@@ -54,7 +58,7 @@ export function ChangePasswordForm({ mustChange }: { mustChange: boolean }) {
 
   return (
     <AuthCard>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <AuthHeading title="تغییر رمز عبور">
           {mustChange
             ? "برای ادامه، ابتدا باید رمز عبور خود را تغییر دهید."

@@ -410,10 +410,21 @@ export default async function PersonnelDetailPage({
               {numberFa.format(person.assignments.length)} ردیف
             </span>
           </h2>
-          <p className="text-[11px] text-slate-500">
-            جمع فعال: موظف {hoursFa(activeHours.obligated)} · غیرموظف{" "}
-            {hoursFa(activeHours.nonObligated)}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] text-slate-500">
+              جمع فعال: موظف {hoursFa(activeHours.obligated)} · غیرموظف{" "}
+              {hoursFa(activeHours.nonObligated)}
+            </p>
+            {canEdit && currentYear && orgUnitOptions.length > 0 ? (
+              <AssignmentRowsForm
+                personnelId={person.id}
+                academicYearId={currentYear.id}
+                orgUnits={orgUnitOptions}
+                positions={positions}
+                disciplines={disciplines}
+              />
+            ) : null}
+          </div>
         </div>
 
         <ResponsiveDataView
@@ -458,22 +469,12 @@ export default async function PersonnelDetailPage({
           )}
         />
 
-        {canEdit && currentYear ? (
-          orgUnitOptions.length > 0 ? (
-            <AssignmentRowsForm
-              personnelId={person.id}
-              academicYearId={currentYear.id}
-              orgUnits={orgUnitOptions}
-              positions={positions}
-              disciplines={disciplines}
-            />
-          ) : (
-            <p className="glass-panel rounded-2xl border-dashed p-4 text-center text-xs text-slate-500">
-              <UserRound className="mx-auto mb-1 h-4 w-4" aria-hidden="true" />
-              برای ثبت ابلاغ، ابتدا باید واحدی سازمانی وجود داشته باشد و به
-              فهرست واحدها دسترسی داشته باشید.
-            </p>
-          )
+        {canEdit && currentYear && orgUnitOptions.length === 0 ? (
+          <p className="glass-panel rounded-2xl border-dashed p-4 text-center text-xs text-slate-500">
+            <UserRound className="mx-auto mb-1 h-4 w-4" aria-hidden="true" />
+            برای ثبت ابلاغ، ابتدا باید واحدی سازمانی وجود داشته باشد و به
+            فهرست واحدها دسترسی داشته باشید.
+          </p>
         ) : null}
       </section>
     </main>

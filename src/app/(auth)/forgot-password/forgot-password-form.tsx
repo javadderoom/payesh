@@ -43,6 +43,10 @@ export function ForgotPasswordForm() {
 
   async function handleRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!identifier.trim()) {
+      toast.error("شناسه کاربری یا کد ملی را وارد کنید.");
+      return;
+    }
     setLoading(true);
     try {
       const reply = await post("/api/auth/forgot-password", { identifier });
@@ -62,6 +66,10 @@ export function ForgotPasswordForm() {
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!code.trim() || !newPassword || !confirmPassword) {
+      toast.error("همه فیلدها را تکمیل کنید.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       toast.error("رمز جدید و تکرار آن یکسان نیستند.");
       return;
@@ -88,7 +96,7 @@ export function ForgotPasswordForm() {
   return (
     <AuthCard>
       {step === "request" ? (
-        <form onSubmit={handleRequest} className="flex flex-col gap-5">
+        <form onSubmit={handleRequest} noValidate className="flex flex-col gap-5">
           <AuthHeading title="بازنشانی رمز عبور">
             شناسه کاربری یا کد ملی خود را وارد کنید تا کد تایید پیامک شود.
           </AuthHeading>
@@ -111,7 +119,7 @@ export function ForgotPasswordForm() {
           <AuthLink href="/login">بازگشت به ورود</AuthLink>
         </form>
       ) : (
-        <form onSubmit={handleConfirm} className="flex flex-col gap-5">
+        <form onSubmit={handleConfirm} noValidate className="flex flex-col gap-5">
           <AuthHeading title="تعیین رمز جدید">{notice}</AuthHeading>
           {devOtp ? (
             <AuthNotice>

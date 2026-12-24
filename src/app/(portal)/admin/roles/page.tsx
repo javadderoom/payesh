@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { listRoles } from "@/modules/admin/service";
 import { requirePageUser } from "../../access";
 import { PERMISSION_LABELS } from "../permission-labels";
+import { RoleFormDialog } from "./role-form-dialog";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -11,11 +12,14 @@ export default async function AdminRolesPage() {
 
   return (
     <main className="space-y-4">
-      <header className="space-y-0.5">
-        <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
-        <p className="text-xs text-slate-500">
-          {numberFa.format(roles.length)} نقش تعریف‌شده
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <h1 className="text-lg font-bold text-slate-900">مدیریت سامانه</h1>
+          <p className="text-xs text-slate-500">
+            {numberFa.format(roles.length)} نقش تعریف‌شده
+          </p>
+        </div>
+        <RoleFormDialog />
       </header>
 
       <section
@@ -40,11 +44,14 @@ export default async function AdminRolesPage() {
                   {role.key}
                 </p>
               </div>
-              {role.isSystem ? (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-                  سیستمی
-                </span>
-              ) : null}
+              <div className="flex items-center gap-2">
+                {role.isSystem ? (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
+                    سیستمی
+                  </span>
+                ) : null}
+                <RoleFormDialog role={role} />
+              </div>
             </div>
 
             {role.description ? (

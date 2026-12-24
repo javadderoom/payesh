@@ -6,6 +6,7 @@ import { listRoles, listUsers } from "@/modules/admin/service";
 import { requirePageUser } from "../../access";
 import { CreateUserForm } from "./create-user-form";
 import { ToggleUserButton } from "./toggle-user-button";
+import { UserRowActions } from "./user-row-actions";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -105,7 +106,15 @@ export default async function AdminUsersPage() {
       key: "actions",
       header: "عملیات",
       render: (row) => (
-        <ToggleUserButton userId={row.id} isActive={row.isActive} />
+        <div className="flex flex-wrap items-center gap-3">
+          <UserRowActions
+            userId={row.id}
+            fullName={row.fullName}
+            roleIds={row.roleIds}
+            allRoles={roles}
+          />
+          <ToggleUserButton userId={row.id} isActive={row.isActive} />
+        </div>
       ),
     },
   ];
@@ -140,7 +149,13 @@ export default async function AdminUsersPage() {
                 {row.username} · {row.nationalCode}
               </p>
               <RoleChips titles={row.roleTitles} />
-              <div className="border-t border-slate-100 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <UserRowActions
+                  userId={row.id}
+                  fullName={row.fullName}
+                  roleIds={row.roleIds}
+                  allRoles={roles}
+                />
                 <ToggleUserButton userId={row.id} isActive={row.isActive} />
               </div>
             </article>

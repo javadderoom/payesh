@@ -29,6 +29,7 @@ import {
 } from "@/modules/org-units/service";
 import { requirePageUser } from "../../access";
 import { StatusBadge, UnitTypeBadge } from "../badges";
+import { ArchiveOrgUnitButton } from "./archive-unit-button";
 import { DeleteNeedButton } from "./need-row-actions";
 import { StaffingNeedForm } from "./staffing-need-form";
 
@@ -258,13 +259,16 @@ export default async function OrgUnitDetailPage({
           <UnitTypeBadge type={unit.unitType} />
           <StatusBadge active={unit.isActive} />
           {canEdit ? (
-            <Link
-              href={`/org-units/${unit.id}/edit`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-white"
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              ویرایش واحد
-            </Link>
+            <>
+              <Link
+                href={`/org-units/${unit.id}/edit`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-white"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                ویرایش واحد
+              </Link>
+              <ArchiveOrgUnitButton orgUnitId={unit.id} name={unit.name} />
+            </>
           ) : null}
         </div>
       </header>
