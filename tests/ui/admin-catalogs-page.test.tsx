@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -8,7 +8,16 @@ const {
   listAcademicYearsMock,
   listPositionsMock,
   listTeachingDisciplinesMock,
+  listCatalogItemsMock,
   setCurrentAcademicYearMock,
+  createAcademicYearMock,
+  createPositionMock,
+  updatePositionMock,
+  createDisciplineMock,
+  updateDisciplineMock,
+  createCatalogItemMock,
+  updateCatalogItemMock,
+  syncCatalogItemsMock,
   revalidatePathMock,
   toastSuccess,
   toastError,
@@ -20,7 +29,16 @@ const {
   listAcademicYearsMock: vi.fn(),
   listPositionsMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
+  listCatalogItemsMock: vi.fn(),
   setCurrentAcademicYearMock: vi.fn(),
+  createAcademicYearMock: vi.fn(),
+  createPositionMock: vi.fn(),
+  updatePositionMock: vi.fn(),
+  createDisciplineMock: vi.fn(),
+  updateDisciplineMock: vi.fn(),
+  createCatalogItemMock: vi.fn(),
+  updateCatalogItemMock: vi.fn(),
+  syncCatalogItemsMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -39,11 +57,24 @@ vi.mock("@/modules/catalogs/service", () => ({
   listAcademicYears: listAcademicYearsMock,
   listPositions: listPositionsMock,
   listTeachingDisciplines: listTeachingDisciplinesMock,
+  listCatalogItems: listCatalogItemsMock,
   setCurrentAcademicYear: setCurrentAcademicYearMock,
+  createAcademicYear: createAcademicYearMock,
+  createPosition: createPositionMock,
+  updatePosition: updatePositionMock,
+  createTeachingDiscipline: createDisciplineMock,
+  updateTeachingDiscipline: updateDisciplineMock,
+  createCatalogItem: createCatalogItemMock,
+  updateCatalogItem: updateCatalogItemMock,
+  syncCatalogItemsFromExistingRecords: syncCatalogItemsMock,
 }));
 
 import AdminCatalogsPage from "@/app/(portal)/admin/catalogs/page";
-import { setCurrentYearAction } from "@/app/(portal)/admin/catalogs/actions";
+import {
+  saveCatalogItemAction,
+  setCurrentYearAction,
+  syncCatalogItemsAction,
+} from "@/app/(portal)/admin/catalogs/actions";
 
 const user = {
   id: "u1",
@@ -57,7 +88,6 @@ const user = {
 };
 
 beforeAll(() => {
-  // glisse measures its glass surfaces; jsdom has no layout engine.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -66,6 +96,12 @@ beforeAll(() => {
       disconnect() {}
     }
   );
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
 });
 
 beforeEach(() => {
@@ -78,31 +114,54 @@ beforeEach(() => {
   listPositionsMock.mockResolvedValue([
     {
       id: "pos-1",
+      code: "principal",
       title: "مدیر مدرسه",
       roleType: "principal",
       defaultObligatedHours: "36.00",
+      requiresDiscipline: false,
       isActive: true,
     },
   ]);
   listTeachingDisciplinesMock.mockResolvedValue([
-    { id: "d-1", name: "عربی", code: "AR" },
+    { id: "d-1", name: "عربی", code: "AR", aliases: ["عربی متوسطه"], isActive: true },
+  ]);
+  listCatalogItemsMock.mockResolvedValue([
+    {
+      id: "ci-1",
+      category: "education_level",
+      code: "ابتدایی",
+      label: "ابتدایی",
+      sortOrder: 1,
+      isActive: true,
+      isSystem: false,
+    },
   ]);
   setCurrentAcademicYearMock.mockResolvedValue({ id: "y-2" });
+  createCatalogItemMock.mockResolvedValue({ id: "ci-new" });
+  syncCatalogItemsMock.mockResolvedValue({ insertedCount: 4 });
 });
 
 afterEach(cleanup);
 
 describe("AdminCatalogsPage", () => {
-  it("lists academic years, positions and disciplines", async () => {
+  it("renders tabs and lets the admin switch between years, positions, disciplines and lookups", async () => {
     render(await AdminCatalogsPage());
 
     expect(screen.getByText("1405-1406")).toBeTruthy();
     expect(screen.getByText("جاری")).toBeTruthy();
     expect(screen.getByText("تعیین به‌عنوان جاری")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: /سمت‌ها/ }));
     expect(screen.getByText("مدیر مدرسه")).toBeTruthy();
-    expect(screen.getByText("مدیر")).toBeTruthy();
-    expect(screen.getByText("موظفی: ۳۶ ساعت")).toBeTruthy();
+    expect(screen.getByText("۳۶ ساعت")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: /رشته‌های تدریس/ }));
     expect(screen.getByText("عربی")).toBeTruthy();
+    expect(screen.getByText("عربی متوسطه")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: /مقادیر پایه/ }));
+    expect(screen.getAllByText("ابتدایی").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /همگام‌سازی از داده‌های موجود/ })).toBeTruthy();
   });
 
   it("promotes another year to current through the action", async () => {
@@ -118,6 +177,30 @@ describe("AdminCatalogsPage", () => {
       "127.0.0.1"
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/admin/catalogs");
+  });
+
+  it("creates lookup items and syncs existing values via server actions", async () => {
+    const data = new FormData();
+    data.set("category", "governance_type");
+    data.set("label", "هیأت امنایی");
+    data.set("sortOrder", "3");
+
+    const created = await saveCatalogItemAction({ ok: false }, data);
+    expect(created.ok).toBe(true);
+    expect(createCatalogItemMock).toHaveBeenCalledWith(
+      user,
+      {
+        category: "governance_type",
+        code: "هیأت امنایی",
+        label: "هیأت امنایی",
+        sortOrder: 3,
+      },
+      "127.0.0.1"
+    );
+
+    const synced = await syncCatalogItemsAction();
+    expect(synced.ok).toBe(true);
+    expect(syncCatalogItemsMock).toHaveBeenCalledWith(user, "127.0.0.1");
   });
 
   it("redirects users without admin:manage_catalogs", async () => {

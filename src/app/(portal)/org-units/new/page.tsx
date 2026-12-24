@@ -1,10 +1,29 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
 import { requirePageUser } from "../../access";
 import { OrgUnitForm } from "../org-unit-form";
 
+const ORG_UNIT_CATALOG_CATEGORIES = [
+  "unit_type",
+  "unit_subtype",
+  "education_level",
+  "modality",
+  "governance_type",
+  "gender_type",
+  "shift_type",
+  "sub_shift_type",
+  "location_type",
+  "annex_status",
+  "complex_type",
+] as const;
+
 export default async function NewOrgUnitPage() {
-  await requirePageUser("org_units:edit");
+  const user = await requirePageUser("org_units:edit");
+  const catalogOptions = await listCatalogOptionsByCategories(
+    user,
+    ORG_UNIT_CATALOG_CATEGORIES
+  );
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-4">
@@ -24,7 +43,7 @@ export default async function NewOrgUnitPage() {
         </p>
       </header>
 
-      <OrgUnitForm mode="create" />
+      <OrgUnitForm mode="create" catalogOptions={catalogOptions} />
     </main>
   );
 }

@@ -39,6 +39,13 @@ vi.mock("@/modules/personnel/personnel-service", () => ({
 
 vi.mock("@/modules/catalogs/service", () => ({
   listTeachingDisciplines: listTeachingDisciplinesMock,
+  listCatalogOptionsByCategories: async () => ({
+    staff_category: [
+      { value: "school_staff", label: "کادر مدرسه" },
+      { value: "admin_staff", label: "کادر اداری" },
+      { value: "both", label: "هر دو" },
+    ],
+  }),
 }));
 
 import PersonnelPage from "@/app/(portal)/personnel/page";

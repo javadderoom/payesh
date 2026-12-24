@@ -2,11 +2,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { NotFoundError } from "@/core/rbac/permissions";
-import { listPositions, listTeachingDisciplines } from "@/modules/catalogs/service";
+import {
+  listCatalogOptionsByCategories,
+  listPositions,
+  listTeachingDisciplines,
+} from "@/modules/catalogs/service";
 import { getPersonnelDetail } from "@/modules/personnel/personnel-service";
 import { requirePageUser } from "../../../access";
 import { requestIp } from "../../../request-ip";
 import { PersonnelForm } from "../../personnel-form";
+
+const PERSONNEL_CATALOG_CATEGORIES = [
+  "staff_category",
+  "person_gender",
+  "employment_status",
+  "employment_type",
+  "degree",
+  "current_status",
+  "employment_state",
+  "payroll_status",
+  "occupational_category",
+] as const;
 
 export default async function EditPersonnelPage({
   params,
@@ -26,9 +42,10 @@ export default async function EditPersonnelPage({
     throw err;
   }
 
-  const [positions, disciplines] = await Promise.all([
+  const [positions, disciplines, catalogOptions] = await Promise.all([
     listPositions(user),
     listTeachingDisciplines(user),
+    listCatalogOptionsByCategories(user, PERSONNEL_CATALOG_CATEGORIES),
   ]);
 
   return (
@@ -59,6 +76,7 @@ export default async function EditPersonnelPage({
           id: discipline.id,
           name: discipline.name,
         }))}
+        catalogOptions={catalogOptions}
       />
     </main>
   );

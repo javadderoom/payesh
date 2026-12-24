@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   numeric,
   pgTable,
   text,
@@ -67,3 +68,30 @@ export const positionCatalog = pgTable("position_catalog", {
     .notNull()
     .defaultNow(),
 });
+
+export const catalogItems = pgTable(
+  "catalog_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    category: varchar("category", { length: 64 }).notNull(),
+    code: varchar("code", { length: 120 }).notNull(),
+    label: varchar("label", { length: 160 }).notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    isSystem: boolean("is_system").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("catalog_items_category_code_uq").on(table.category, table.code),
+    index("catalog_items_category_active_idx").on(
+      table.category,
+      table.isActive,
+      table.sortOrder
+    ),
+  ]
+);

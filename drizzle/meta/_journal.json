@@ -64,6 +64,13 @@
       "when": 1797950482990,
       "tag": "0008_org_units_external_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798118086138,
+      "tag": "0009_catalog_items",
+      "breakpoints": true
     }
   ]
 }

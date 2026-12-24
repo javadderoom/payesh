@@ -5,13 +5,7 @@ import Link from "next/link";
 import { Button, Input } from "glisse";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
 import { Select } from "@/components/ui/select";
-
-const STAFF_CATEGORY_ITEMS = [
-  { value: "", label: "همه کادرها" },
-  { value: "school_staff", label: "کادر مدرسه" },
-  { value: "admin_staff", label: "کادر اداری" },
-  { value: "both", label: "هر دو" },
-];
+import { buildSelectOptionsWithCurrent } from "@/modules/catalogs/categories";
 
 export interface PersonnelFilterValues {
   search?: string;
@@ -19,16 +13,24 @@ export interface PersonnelFilterValues {
   disciplineId?: string;
 }
 
-/** Search, staff category and discipline filters for the personnel list. */
+/** Search, staff category and discipline filters powered by DB-backed catalogs. */
 export function PersonnelFilters({
   search = "",
   staffCategory = "",
   disciplineId = "",
   disciplines,
+  staffCategories = [],
 }: PersonnelFilterValues & {
   disciplines: readonly { id: string; name: string }[];
+  staffCategories?: readonly { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
+
+  const staffCategoryItems = buildSelectOptionsWithCurrent(
+    staffCategories,
+    staffCategory,
+    "همه کادرها"
+  );
 
   const disciplineItems = [
     { value: "", label: "همه رشته‌ها" },
@@ -66,7 +68,7 @@ export function PersonnelFilters({
           </span>
           <Select
             name="staffCategory"
-            items={STAFF_CATEGORY_ITEMS}
+            items={staffCategoryItems}
             defaultValue={staffCategory}
             size="lg"
           />

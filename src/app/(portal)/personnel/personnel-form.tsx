@@ -17,12 +17,15 @@ import { JalaliDateInput } from "@/components/ui/jalali-date-input";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
+import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
 import { parseJalaliDate } from "@/core/jalali";
 import {
   normalizeDigits,
+  normalizePersianText,
   validateIranianMobile,
   validateIranianNationalCode,
 } from "@/core/normalization";
+import { buildSelectOptionsWithCurrent } from "@/modules/catalogs/categories";
 import {
   createPersonnelAction,
   updatePersonnelAction,
@@ -62,6 +65,20 @@ export interface PersonnelFormPerson {
   serviceYears: number | null;
   serviceMonths: number | null;
   serviceDays: number | null;
+  qualifiedRoles?: readonly string[];
+  qualifiedDisciplines?: readonly { id: string; name: string }[];
+}
+
+export interface PersonnelCatalogOptions {
+  staff_category?: readonly { value: string; label: string }[];
+  person_gender?: readonly { value: string; label: string }[];
+  employment_status?: readonly { value: string; label: string }[];
+  employment_type?: readonly { value: string; label: string }[];
+  degree?: readonly { value: string; label: string }[];
+  current_status?: readonly { value: string; label: string }[];
+  employment_state?: readonly { value: string; label: string }[];
+  payroll_status?: readonly { value: string; label: string }[];
+  occupational_category?: readonly { value: string; label: string }[];
 }
 
 export interface PersonnelFormProps {
@@ -69,19 +86,8 @@ export interface PersonnelFormProps {
   person?: PersonnelFormPerson;
   positions: readonly { id: string; title: string }[];
   disciplines: readonly { id: string; name: string }[];
+  catalogOptions?: PersonnelCatalogOptions;
 }
-
-const STAFF_CATEGORY_ITEMS = [
-  { value: "school_staff", label: "کادر مدرسه" },
-  { value: "admin_staff", label: "کادر اداری" },
-  { value: "both", label: "هر دو" },
-];
-
-const GENDER_ITEMS = [
-  { value: "", label: "نامشخص" },
-  { value: "مرد", label: "مرد" },
-  { value: "زن", label: "زن" },
-];
 
 const labelClass = "text-[13px] font-medium text-slate-700";
 
@@ -218,8 +224,16 @@ export function PersonnelForm({
   person,
   positions,
   disciplines,
+  catalogOptions,
 }: PersonnelFormProps) {
   const isEdit = mode === "edit" && Boolean(person);
+  const [disciplineFilter, setDisciplineFilter] = useState("");
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(() => [
+    ...(person?.qualifiedRoles ?? []),
+  ]);
+  const [selectedDisciplines, setSelectedDisciplines] = useState<string[]>(
+    () => (person?.qualifiedDisciplines ?? []).map((item) => item.id)
+  );
   const [state, formAction, pending] = useActionState<
     PersonnelFormState,
     FormData
@@ -279,6 +293,65 @@ export function PersonnelForm({
     })),
   ];
 
+  const staffCategoryItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.staff_category?.length
+      ? catalogOptions.staff_category
+      : [
+          { value: "school_staff", label: "کادر مدرسه" },
+          { value: "admin_staff", label: "کادر اداری" },
+          { value: "both", label: "هر دو" },
+        ],
+    person?.staffCategory ?? "school_staff"
+  );
+  const genderItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.person_gender ?? [],
+    person?.gender,
+    "نامشخص"
+  );
+  const employmentStatusItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.employment_status ?? [],
+    person?.employmentStatus ?? "شاغل"
+  );
+  const employmentTypeItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.employment_type ?? [],
+    person?.employmentType,
+    "نامشخص"
+  );
+  const currentStatusItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.current_status ?? [],
+    person?.currentStatus,
+    "نامشخص"
+  );
+  const employmentStateItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.employment_state ?? [],
+    person?.employmentState,
+    "نامشخص"
+  );
+  const payrollStatusItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.payroll_status ?? [],
+    person?.payrollStatus,
+    "نامشخص"
+  );
+  const degreeItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.degree ?? [],
+    person?.degree,
+    "نامشخص"
+  );
+  const occupationalCategoryItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.occupational_category ?? [],
+    person?.occupationalCategory,
+    "نامشخص"
+  );
+
+  const normalizedDisciplineFilter = normalizePersianText(
+    disciplineFilter
+  ).toLowerCase();
+  const visibleDisciplines = normalizedDisciplineFilter
+    ? disciplines.filter((d) =>
+        d.name.toLowerCase().includes(normalizedDisciplineFilter)
+      )
+    : disciplines;
+
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {isEdit && person ? (
@@ -328,7 +401,7 @@ export function PersonnelForm({
           <SelectField
             label="جنسیت"
             name="gender"
-            items={GENDER_ITEMS}
+            items={genderItems}
             defaultValue={person?.gender ?? ""}
           />
           <div className="flex flex-col gap-1">
@@ -365,34 +438,37 @@ export function PersonnelForm({
           <SelectField
             label="نوع کادر"
             name="staffCategory"
-            items={STAFF_CATEGORY_ITEMS}
+            items={staffCategoryItems}
             defaultValue={person?.staffCategory ?? "school_staff"}
           />
-          <TextField
+          <SelectField
             label="وضعیت اشتغال"
             name="employmentStatus"
-            placeholder="شاغل، بازنشسته…"
+            items={employmentStatusItems}
             defaultValue={person?.employmentStatus ?? "شاغل"}
           />
-          <TextField
+          <SelectField
             label="نوع استخدام"
             name="employmentType"
-            placeholder="رسمی، پیمانی…"
+            items={employmentTypeItems}
             defaultValue={person?.employmentType ?? ""}
           />
-          <TextField
+          <SelectField
             label="وضعیت جاری"
             name="currentStatus"
+            items={currentStatusItems}
             defaultValue={person?.currentStatus ?? ""}
           />
-          <TextField
+          <SelectField
             label="حالت اشتغال"
             name="employmentState"
+            items={employmentStateItems}
             defaultValue={person?.employmentState ?? ""}
           />
-          <TextField
+          <SelectField
             label="وضعیت حقوق‌بگیری"
             name="payrollStatus"
+            items={payrollStatusItems}
             defaultValue={person?.payrollStatus ?? ""}
           />
         </ResponsiveFormGrid>
@@ -400,9 +476,10 @@ export function PersonnelForm({
 
       <Section title="تحصیلات و تخصص">
         <ResponsiveFormGrid columns={3}>
-          <TextField
+          <SelectField
             label="مدرک تحصیلی"
             name="degree"
+            items={degreeItems}
             defaultValue={person?.degree ?? ""}
           />
           <TextField
@@ -410,9 +487,10 @@ export function PersonnelForm({
             name="studyField"
             defaultValue={person?.studyField ?? ""}
           />
-          <TextField
+          <SelectField
             label="رسته"
             name="occupationalCategory"
+            items={occupationalCategoryItems}
             defaultValue={person?.occupationalCategory ?? ""}
           />
           <TextField
@@ -514,6 +592,104 @@ export function PersonnelForm({
             onClearError={clearError}
           />
         </ResponsiveFormGrid>
+      </Section>
+
+      <Section title="صلاحیت‌های تدریس و نقش‌ها">
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <p className={labelClass}>نقش‌های دارای صلاحیت</p>
+            <div className="flex flex-wrap gap-2">
+              {ROLE_TYPES.map((role) => {
+                const checked = selectedRoles.includes(role);
+                return (
+                  <label
+                    key={role}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ring-1 transition-colors ${
+                      checked
+                        ? "bg-sky-50 font-medium text-sky-800 ring-sky-300"
+                        : "bg-white/60 text-slate-600 ring-slate-200/80 hover:bg-white"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      name="qualifiedRoles"
+                      value={role}
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedRoles((prev) =>
+                          prev.includes(role)
+                            ? prev.filter((item) => item !== role)
+                            : [...prev, role]
+                        )
+                      }
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-sky-700"
+                    />
+                    {ROLE_TYPE_LABELS[role] ?? role}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className={labelClass}>
+                رشته‌های تدریس دارای صلاحیت ({selectedDisciplines.length})
+              </p>
+              <div className="w-56">
+                <Input
+                  value={disciplineFilter}
+                  onValueChange={setDisciplineFilter}
+                  placeholder="فیلتر نام رشته…"
+                  size="sm"
+                />
+              </div>
+            </div>
+            {selectedDisciplines.map((id) => (
+              <input
+                key={`hidden-${id}`}
+                type="hidden"
+                name="qualifiedDisciplineIds"
+                value={id}
+              />
+            ))}
+            <div className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto rounded-xl border border-white/60 bg-white/40 p-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleDisciplines.length === 0 ? (
+                <p className="col-span-full text-xs text-slate-500">
+                  رشته‌ای مطابق جستجو پیدا نشد.
+                </p>
+              ) : (
+                visibleDisciplines.map((disc) => {
+                  const checked = selectedDisciplines.includes(disc.id);
+                  return (
+                    <label
+                      key={disc.id}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs transition-colors ${
+                        checked
+                          ? "bg-sky-50 font-medium text-sky-800"
+                          : "text-slate-700 hover:bg-white/70"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedDisciplines((prev) =>
+                            prev.includes(disc.id)
+                              ? prev.filter((item) => item !== disc.id)
+                              : [...prev, disc.id]
+                          )
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-sky-700"
+                      />
+                      <span className="truncate">{disc.name}</span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
       </Section>
 
       <div className="flex flex-wrap items-center gap-2">

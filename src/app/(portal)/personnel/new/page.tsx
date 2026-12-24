@@ -1,13 +1,30 @@
-import { listPositions, listTeachingDisciplines } from "@/modules/catalogs/service";
+import {
+  listCatalogOptionsByCategories,
+  listPositions,
+  listTeachingDisciplines,
+} from "@/modules/catalogs/service";
 import { requirePageUser } from "../../access";
 import { PersonnelForm } from "../personnel-form";
+
+const PERSONNEL_CATALOG_CATEGORIES = [
+  "staff_category",
+  "person_gender",
+  "employment_status",
+  "employment_type",
+  "degree",
+  "current_status",
+  "employment_state",
+  "payroll_status",
+  "occupational_category",
+] as const;
 
 export default async function NewPersonnelPage() {
   const user = await requirePageUser("personnel:edit");
 
-  const [positions, disciplines] = await Promise.all([
+  const [positions, disciplines, catalogOptions] = await Promise.all([
     listPositions(user),
     listTeachingDisciplines(user),
+    listCatalogOptionsByCategories(user, PERSONNEL_CATALOG_CATEGORIES),
   ]);
 
   return (
@@ -30,6 +47,7 @@ export default async function NewPersonnelPage() {
           id: discipline.id,
           name: discipline.name,
         }))}
+        catalogOptions={catalogOptions}
       />
     </main>
   );

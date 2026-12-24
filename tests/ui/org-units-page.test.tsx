@@ -33,6 +33,22 @@ vi.mock("@/core/auth/auth-service", () => ({
   getCurrentUser: getCurrentUserMock,
 }));
 
+vi.mock("@/modules/catalogs/service", () => ({
+  listCatalogOptionsByCategories: async () => ({
+    unit_type: [
+      { value: "school", label: "مدرسه" },
+      { value: "admin_unit", label: "واحد اداری" },
+    ],
+    governance_type: [
+      { value: "دولتی", label: "دولتی" },
+      { value: "غیردولتی", label: "غیردولتی" },
+    ],
+    education_level: [
+      { value: "ابتدایی", label: "ابتدایی" },
+    ],
+  }),
+}));
+
 vi.mock("@/modules/org-units/service", () => ({
   listOrgUnits: listOrgUnitsMock,
   listOrgUnitEducationLevels: listOrgUnitEducationLevelsMock,

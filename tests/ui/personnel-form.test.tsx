@@ -68,6 +68,24 @@ vi.mock("@/modules/personnel/personnel-service", () => ({
 vi.mock("@/modules/catalogs/service", () => ({
   listPositions: listPositionsMock,
   listTeachingDisciplines: listTeachingDisciplinesMock,
+  listCatalogOptionsByCategories: async () => ({
+    staff_category: [
+      { value: "school_staff", label: "کادر مدرسه" },
+      { value: "admin_staff", label: "کادر اداری" },
+      { value: "both", label: "هر دو" },
+    ],
+    person_gender: [
+      { value: "مرد", label: "مرد" },
+      { value: "زن", label: "زن" },
+    ],
+    employment_status: [{ value: "شاغل", label: "شاغل" }],
+    employment_type: [{ value: "رسمی", label: "رسمی" }],
+    degree: [{ value: "کارشناسی", label: "کارشناسی" }],
+    current_status: [],
+    employment_state: [],
+    payroll_status: [],
+    occupational_category: [],
+  }),
 }));
 
 import NewPersonnelPage from "@/app/(portal)/personnel/new/page";

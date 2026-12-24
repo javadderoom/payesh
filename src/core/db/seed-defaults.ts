@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "./index";
-import { academicYears, positionCatalog, roles } from "./schema";
+import { academicYears, catalogItems, positionCatalog, roles } from "./schema";
+import { DEFAULT_CATALOG_ITEMS } from "@/modules/catalogs/categories";
 
 export const DEFAULT_ROLES = [
   {
@@ -159,6 +160,20 @@ export async function seedDefaultRolesAndCatalogs(): Promise<void> {
         requiresDiscipline: pos.requiresDiscipline,
       })
       .onConflictDoNothing({ target: positionCatalog.code });
+  }
+
+  for (const item of DEFAULT_CATALOG_ITEMS) {
+    await db
+      .insert(catalogItems)
+      .values({
+        category: item.category,
+        code: item.code,
+        label: item.label,
+        sortOrder: item.sortOrder,
+        isSystem: item.isSystem ?? false,
+        isActive: true,
+      })
+      .onConflictDoNothing({ target: [catalogItems.category, catalogItems.code] });
   }
 
   // Serialize seeding across concurrent test files/instances: a second

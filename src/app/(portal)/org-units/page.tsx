@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/pagination";
 import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
+import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
 import {
   listOrgUnitEducationLevels,
   listOrgUnits,
@@ -62,7 +63,7 @@ export default async function OrgUnitsPage({
   const isActive =
     status === "active" ? true : status === "inactive" ? false : undefined;
 
-  const [data, educationLevels] = await Promise.all([
+  const [data, educationLevels, catalogOptions] = await Promise.all([
     listOrgUnits(user, {
       search: search || undefined,
       unitType: unitType || undefined,
@@ -73,6 +74,11 @@ export default async function OrgUnitsPage({
       pageSize,
     }),
     listOrgUnitEducationLevels(user),
+    listCatalogOptionsByCategories(user, [
+      "unit_type",
+      "governance_type",
+      "education_level",
+    ]),
   ]);
   const rows = data.items as OrgUnitRow[];
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
@@ -156,6 +162,11 @@ export default async function OrgUnitsPage({
             educationLevel={educationLevel}
             governanceType={governanceType}
             educationLevels={educationLevels}
+            options={{
+              unitTypes: catalogOptions.unit_type,
+              governanceTypes: catalogOptions.governance_type,
+              educationLevels: catalogOptions.education_level,
+            }}
           />
           {canEdit ? (
             <>

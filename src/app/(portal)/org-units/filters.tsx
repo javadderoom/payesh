@@ -5,12 +5,7 @@ import Link from "next/link";
 import { Button, Input } from "glisse";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
 import { Select } from "@/components/ui/select";
-
-const UNIT_TYPE_ITEMS = [
-  { value: "", label: "همه واحدها" },
-  { value: "school", label: "مدرسه" },
-  { value: "admin_unit", label: "واحد اداری" },
-];
+import { buildSelectOptionsWithCurrent } from "@/modules/catalogs/categories";
 
 const STATUS_ITEMS = [
   { value: "active", label: "فعال" },
@@ -18,13 +13,13 @@ const STATUS_ITEMS = [
   { value: "all", label: "همه" },
 ];
 
-const GOVERNANCE_ITEMS = [
-  { value: "", label: "همه" },
-  { value: "دولتی", label: "دولتی" },
-  { value: "غیردولتی", label: "غیردولتی" },
-];
+export interface OrgUnitFilterOptions {
+  unitTypes?: readonly { value: string; label: string }[];
+  governanceTypes?: readonly { value: string; label: string }[];
+  educationLevels?: readonly { value: string; label: string }[];
+}
 
-/** Search and org-unit filters, as a static panel on desktop and a sheet on phones. */
+/** Search and org-unit filters powered by DB-backed catalogs. */
 export function OrgUnitFilters({
   search = "",
   unitType = "",
@@ -32,6 +27,7 @@ export function OrgUnitFilters({
   educationLevel = "",
   governanceType = "",
   educationLevels = [],
+  options,
 }: {
   search?: string;
   unitType?: string;
@@ -39,20 +35,33 @@ export function OrgUnitFilters({
   educationLevel?: string;
   governanceType?: string;
   educationLevels?: readonly string[];
+  options?: OrgUnitFilterOptions;
 }) {
   const [open, setOpen] = useState(false);
 
-  const uniqueLevels = Array.from(
-    new Set(
-      [...educationLevels, ...(educationLevel ? [educationLevel] : [])].filter(
-        Boolean
-      )
-    )
-  ).sort((a, b) => a.localeCompare(b, "fa"));
-  const educationLevelItems = [
-    { value: "", label: "همه دوره‌ها" },
-    ...uniqueLevels.map((level) => ({ value: level, label: level })),
+  const unitTypeItems = buildSelectOptionsWithCurrent(
+    options?.unitTypes ?? [],
+    unitType,
+    "همه واحدها"
+  );
+  const governanceItems = buildSelectOptionsWithCurrent(
+    options?.governanceTypes ?? [],
+    governanceType,
+    "همه"
+  );
+
+  const catalogLevels = options?.educationLevels ?? [];
+  const mergedLevels = [
+    ...catalogLevels,
+    ...educationLevels
+      .filter((lvl) => !catalogLevels.some((item) => item.value === lvl))
+      .map((lvl) => ({ value: lvl, label: lvl })),
   ];
+  const educationLevelItems = buildSelectOptionsWithCurrent(
+    mergedLevels,
+    educationLevel,
+    "همه دوره‌ها"
+  );
 
   const activeCount = [
     search,
@@ -96,7 +105,7 @@ export function OrgUnitFilters({
           <span className="text-[13px] font-medium text-slate-700">نوع واحد</span>
           <Select
             name="unitType"
-            items={UNIT_TYPE_ITEMS}
+            items={unitTypeItems}
             defaultValue={unitType}
             size="lg"
           />
@@ -120,7 +129,7 @@ export function OrgUnitFilters({
           </span>
           <Select
             name="governanceType"
-            items={GOVERNANCE_ITEMS}
+            items={governanceItems}
             defaultValue={governanceType}
             size="lg"
           />

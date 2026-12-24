@@ -16,6 +16,7 @@ import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { normalizeDigits } from "@/core/normalization";
+import { buildSelectOptionsWithCurrent } from "@/modules/catalogs/categories";
 import {
   createOrgUnitAction,
   updateOrgUnitAction,
@@ -58,38 +59,29 @@ export interface OrgUnitFormData {
   janitorRoomCount: number;
 }
 
+export interface OrgUnitCatalogOptions {
+  unit_type?: readonly { value: string; label: string }[];
+  unit_subtype?: readonly { value: string; label: string }[];
+  education_level?: readonly { value: string; label: string }[];
+  modality?: readonly { value: string; label: string }[];
+  governance_type?: readonly { value: string; label: string }[];
+  gender_type?: readonly { value: string; label: string }[];
+  shift_type?: readonly { value: string; label: string }[];
+  sub_shift_type?: readonly { value: string; label: string }[];
+  location_type?: readonly { value: string; label: string }[];
+  annex_status?: readonly { value: string; label: string }[];
+  complex_type?: readonly { value: string; label: string }[];
+}
+
 export interface OrgUnitFormProps {
   mode: "create" | "edit";
   unit?: OrgUnitFormData;
+  catalogOptions?: OrgUnitCatalogOptions;
 }
-
-const UNIT_TYPE_ITEMS = [
-  { value: "school", label: "مدرسه" },
-  { value: "admin_unit", label: "واحد اداری" },
-];
 
 const ACTIVE_ITEMS = [
   { value: "true", label: "فعال" },
   { value: "false", label: "غیرفعال" },
-];
-
-const GOVERNANCE_ITEMS = [
-  { value: "", label: "نامشخص" },
-  { value: "دولتی", label: "دولتی" },
-  { value: "غیردولتی", label: "غیردولتی" },
-];
-
-const GENDER_ITEMS = [
-  { value: "", label: "نامشخص" },
-  { value: "پسرانه", label: "پسرانه" },
-  { value: "دخترانه", label: "دخترانه" },
-  { value: "مختلط", label: "مختلط" },
-];
-
-const LOCATION_ITEMS = [
-  { value: "", label: "نامشخص" },
-  { value: "داخلی-شهری", label: "داخلی-شهری" },
-  { value: "داخلی-روستایی", label: "داخلی-روستایی" },
 ];
 
 const COUNT_FIELDS: ReadonlyArray<readonly [string, string, number]> = [
@@ -236,7 +228,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Shared create/edit form for schools and administrative units. */
-export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
+export function OrgUnitForm({ mode, unit, catalogOptions }: OrgUnitFormProps) {
   const action = mode === "edit" ? updateOrgUnitAction : createOrgUnitAction;
   const [state, formAction, pending] = useActionState<OrgUnitFormState, FormData>(
     action,
@@ -285,6 +277,66 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
   const cancelHref =
     mode === "edit" && unit ? `/org-units/${unit.id}` : "/org-units";
 
+  const unitTypeItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.unit_type?.length
+      ? catalogOptions.unit_type
+      : [
+          { value: "school", label: "مدرسه" },
+          { value: "admin_unit", label: "واحد اداری" },
+        ],
+    unit?.unitType ?? "school"
+  );
+  const unitSubtypeItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.unit_subtype ?? [],
+    unit?.unitSubtype,
+    "نامشخص"
+  );
+  const educationLevelItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.education_level ?? [],
+    unit?.educationLevel,
+    "نامشخص"
+  );
+  const modalityItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.modality ?? [],
+    unit?.modality,
+    "نامشخص"
+  );
+  const governanceItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.governance_type ?? [],
+    unit?.governanceType,
+    "نامشخص"
+  );
+  const genderItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.gender_type ?? [],
+    unit?.genderType,
+    "نامشخص"
+  );
+  const shiftItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.shift_type ?? [],
+    unit?.shiftType,
+    "نامشخص"
+  );
+  const subShiftItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.sub_shift_type ?? [],
+    unit?.subShiftType,
+    "نامشخص"
+  );
+  const locationItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.location_type ?? [],
+    unit?.locationType,
+    "نامشخص"
+  );
+  const annexItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.annex_status ?? [],
+    unit?.annexStatus,
+    "نامشخص"
+  );
+  const complexItems = buildSelectOptionsWithCurrent(
+    catalogOptions?.complex_type ?? [],
+    unit?.complexType,
+    "نامشخص"
+  );
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {mode === "edit" && unit ? (
@@ -314,19 +366,20 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
             <span className={labelClass}>نوع واحد</span>
             <Select
               name="unitType"
-              items={UNIT_TYPE_ITEMS}
+              items={unitTypeItems}
               defaultValue={unit?.unitType ?? "school"}
               size="lg"
             />
           </label>
-          <TextField
-            label="نوع فرعی"
-            name="unitSubtype"
-            defaultValue={unit?.unitSubtype ?? ""}
-            placeholder="مثلاً مدرسه، مجتمع آموزشی"
-            error={fieldErrors.unitSubtype}
-            onClearError={clearError}
-          />
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>نوع فرعی</span>
+            <Select
+              name="unitSubtype"
+              items={unitSubtypeItems}
+              defaultValue={unit?.unitSubtype ?? ""}
+              size="lg"
+            />
+          </label>
           <TextField
             label="کد واحد مادر"
             name="parentUnitCode"
@@ -350,23 +403,29 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
 
       <Section title="مشخصات آموزشی و سازمانی">
         <ResponsiveFormGrid columns={3}>
-          <TextField
-            label="دوره تحصیلی"
-            name="educationLevel"
-            defaultValue={unit?.educationLevel ?? ""}
-            placeholder="مثلاً ابتدایی"
-          />
-          <TextField
-            label="شیوه / حالت"
-            name="modality"
-            defaultValue={unit?.modality ?? ""}
-            placeholder="مثلاً عادی، راه دور"
-          />
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>دوره تحصیلی</span>
+            <Select
+              name="educationLevel"
+              items={educationLevelItems}
+              defaultValue={unit?.educationLevel ?? ""}
+              size="lg"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>شیوه / حالت</span>
+            <Select
+              name="modality"
+              items={modalityItems}
+              defaultValue={unit?.modality ?? ""}
+              size="lg"
+            />
+          </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>نوع اداره</span>
             <Select
               name="governanceType"
-              items={GOVERNANCE_ITEMS}
+              items={governanceItems}
               defaultValue={unit?.governanceType ?? ""}
               size="lg"
             />
@@ -375,44 +434,56 @@ export function OrgUnitForm({ mode, unit }: OrgUnitFormProps) {
             <span className={labelClass}>جنسیت</span>
             <Select
               name="genderType"
-              items={GENDER_ITEMS}
+              items={genderItems}
               defaultValue={unit?.genderType ?? ""}
               size="lg"
             />
           </label>
-          <TextField
-            label="نوبت"
-            name="shiftType"
-            defaultValue={unit?.shiftType ?? ""}
-            placeholder="مثلاً اول"
-          />
-          <TextField
-            label="زیرنوبت"
-            name="subShiftType"
-            defaultValue={unit?.subShiftType ?? ""}
-            placeholder="مثلاً ثابت صبح"
-          />
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>نوبت</span>
+            <Select
+              name="shiftType"
+              items={shiftItems}
+              defaultValue={unit?.shiftType ?? ""}
+              size="lg"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>زیرنوبت</span>
+            <Select
+              name="subShiftType"
+              items={subShiftItems}
+              defaultValue={unit?.subShiftType ?? ""}
+              size="lg"
+            />
+          </label>
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>محل استقرار</span>
             <Select
               name="locationType"
-              items={LOCATION_ITEMS}
+              items={locationItems}
               defaultValue={unit?.locationType ?? ""}
               size="lg"
             />
           </label>
-          <TextField
-            label="وضعیت ضمیمه"
-            name="annexStatus"
-            defaultValue={unit?.annexStatus ?? ""}
-            placeholder="مثلاً مستقل، ضمیمه دارد"
-          />
-          <TextField
-            label="نوع مجتمع"
-            name="complexType"
-            defaultValue={unit?.complexType ?? ""}
-            placeholder="مثلاً غیر مجتمع"
-          />
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>وضعیت ضمیمه</span>
+            <Select
+              name="annexStatus"
+              items={annexItems}
+              defaultValue={unit?.annexStatus ?? ""}
+              size="lg"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>نوع مجتمع</span>
+            <Select
+              name="complexType"
+              items={complexItems}
+              defaultValue={unit?.complexType ?? ""}
+              size="lg"
+            />
+          </label>
           <NumberField
             label="درجه مدرسه"
             name="schoolGrade"

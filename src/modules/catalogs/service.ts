@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
@@ -6,9 +6,17 @@ import { db } from "@/core/db";
 import { rethrowUniqueConflict } from "@/core/db/errors";
 import {
   academicYears,
+  catalogItems,
+  orgUnits,
+  personnel,
   positionCatalog,
   teachingDisciplines,
 } from "@/core/db/schema";
+import {
+  CATALOG_CATEGORY_KEYS,
+  type CatalogCategoryKey,
+  getCatalogCategoryMeta,
+} from "./categories";
 import { normalizeDigits, normalizePersianText } from "@/core/normalization";
 import { ROLE_TYPES } from "@/core/domain-constants";
 import {
@@ -435,4 +443,442 @@ export async function updatePosition(
   });
 
   return updated;
+}
+
+const createCatalogItemSchema = z.object({
+  category: z.enum(CATALOG_CATEGORY_KEYS),
+  code: z
+    .string()
+    .trim()
+    .min(1, "کد / مقدار آیتم الزامی است.")
+    .max(120)
+    .transform(normalizePersianText),
+  label: z
+    .string()
+    .trim()
+    .min(1, "عنوان نمایشی الزامی است.")
+    .max(160)
+    .transform(normalizePersianText),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional().default(0),
+});
+
+const updateCatalogItemSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(1, "عنوان نمایشی الزامی است.")
+    .max(160)
+    .transform(normalizePersianText)
+    .optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+  isActive: z.boolean().optional(),
+});
+
+/** List generic catalog lookup items (optionally filtered by category). */
+export async function listCatalogItems(
+  actor: SessionUser | null | undefined,
+  options: { category?: CatalogCategoryKey; includeInactive?: boolean } = {}
+) {
+  requireAuthenticated(actor);
+  const conditions = [];
+  if (options.category) {
+    conditions.push(eq(catalogItems.category, options.category));
+  }
+  if (!options.includeInactive) {
+    conditions.push(eq(catalogItems.isActive, true));
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  return db
+    .select()
+    .from(catalogItems)
+    .where(whereClause)
+    .orderBy(
+      asc(catalogItems.category),
+      asc(catalogItems.sortOrder),
+      asc(catalogItems.label)
+    );
+}
+
+export type CatalogOption = { value: string; label: string };
+
+/** Fetch active options for multiple catalog categories in one query. */
+export async function listCatalogOptionsByCategories<
+  const K extends CatalogCategoryKey,
+>(
+  actor: SessionUser | null | undefined,
+  categories: readonly K[]
+): Promise<Record<K, CatalogOption[]>> {
+  requireAuthenticated(actor);
+  const result = {} as Record<K, CatalogOption[]>;
+  for (const cat of categories) {
+    result[cat] = [];
+  }
+  if (categories.length === 0) return result;
+
+  const rows = await db
+    .select({
+      category: catalogItems.category,
+      code: catalogItems.code,
+      label: catalogItems.label,
+    })
+    .from(catalogItems)
+    .where(
+      and(
+        eq(catalogItems.isActive, true),
+        inArray(catalogItems.category, [...categories])
+      )
+    )
+    .orderBy(
+      asc(catalogItems.category),
+      asc(catalogItems.sortOrder),
+      asc(catalogItems.label)
+    );
+
+  for (const row of rows) {
+    const key = row.category as K;
+    if (result[key]) {
+      result[key].push({ value: row.code, label: row.label });
+    }
+  }
+
+  return result;
+}
+
+/** Create a new editable lookup item inside a catalog category. */
+export async function createCatalogItem(
+  actor: SessionUser | null | undefined,
+  input: z.input<typeof createCatalogItemSchema>,
+  ipAddress?: string
+) {
+  requirePermission(actor, "admin:manage_catalogs");
+  const data = parseOrThrow(createCatalogItemSchema, input);
+  const meta = getCatalogCategoryMeta(data.category);
+  if (meta?.lockCode) {
+    throw new ValidationError(
+      "افزودن کد جدید برای این دسته‌بندی سیستمی مجاز نیست؛ فقط برچسب موارد موجود قابل ویرایش است."
+    );
+  }
+
+  const existing = await db
+    .select({ id: catalogItems.id })
+    .from(catalogItems)
+    .where(
+      and(
+        eq(catalogItems.category, data.category),
+        eq(catalogItems.code, data.code)
+      )
+    )
+    .limit(1);
+  if (existing.length > 0) {
+    throw new ConflictError("این مقدار قبلاً در این دسته‌بندی ثبت شده است.");
+  }
+
+  const [created] = await db
+    .insert(catalogItems)
+    .values({
+      category: data.category,
+      code: data.code,
+      label: data.label,
+      sortOrder: data.sortOrder,
+      isActive: true,
+      isSystem: false,
+    })
+    .returning()
+    .catch((err) =>
+      rethrowUniqueConflict(err, "این مقدار قبلاً در این دسته‌بندی ثبت شده است.")
+    );
+
+  await logAuditEvent({
+    actorId: actor.id,
+    action: "catalog.item.create",
+    module: "catalogs",
+    entityId: created.id,
+    metadata: {
+      category: created.category,
+      code: created.code,
+      label: created.label,
+    },
+    ipAddress,
+  });
+
+  return created;
+}
+
+/** Update label, sort order, or active status of a catalog lookup item. */
+export async function updateCatalogItem(
+  actor: SessionUser | null | undefined,
+  id: string,
+  input: z.input<typeof updateCatalogItemSchema>,
+  ipAddress?: string
+) {
+  requirePermission(actor, "admin:manage_catalogs");
+  const data = parseOrThrow(updateCatalogItemSchema, input);
+
+  const [existing] = await db
+    .select()
+    .from(catalogItems)
+    .where(eq(catalogItems.id, id))
+    .limit(1);
+  if (!existing) {
+    throw new NotFoundError("آیتم کاتالوگ یافت نشد.");
+  }
+  if (existing.isSystem && data.isActive === false) {
+    throw new ValidationError("امکان غیرفعال‌سازی آیتم سیستمی وجود ندارد.");
+  }
+
+  const [updated] = await db
+    .update(catalogItems)
+    .set({
+      ...(data.label !== undefined ? { label: data.label } : {}),
+      ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(catalogItems.id, id))
+    .returning();
+
+  await logAuditEvent({
+    actorId: actor.id,
+    action: "catalog.item.update",
+    module: "catalogs",
+    entityId: updated.id,
+    metadata: {
+      category: updated.category,
+      code: updated.code,
+      before: {
+        label: existing.label,
+        sortOrder: existing.sortOrder,
+        isActive: existing.isActive,
+      },
+      after: {
+        label: updated.label,
+        sortOrder: updated.sortOrder,
+        isActive: updated.isActive,
+      },
+    },
+    ipAddress,
+  });
+
+  return updated;
+}
+
+const SYNC_SOURCES: ReadonlyArray<{
+  category: CatalogCategoryKey;
+  load: () => Promise<Array<{ value: string | null }>>;
+}> = [
+  {
+    category: "governance_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.governanceType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "gender_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.genderType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "location_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.locationType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "education_level",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.educationLevel })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "modality",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.modality })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "shift_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.shiftType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "sub_shift_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.subShiftType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "annex_status",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.annexStatus })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "complex_type",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.complexType })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "unit_subtype",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.unitSubtype })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "person_gender",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.gender })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "employment_status",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.employmentStatus })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "employment_type",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.employmentType })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "degree",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.degree })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "current_status",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.currentStatus })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "employment_state",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.employmentState })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "payroll_status",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.payrollStatus })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "occupational_category",
+    load: () =>
+      db
+        .selectDistinct({ value: personnel.occupationalCategory })
+        .from(personnel)
+        .where(isNull(personnel.deletedAt)),
+  },
+];
+
+/** Pull distinct non-empty domain values from existing org_units and personnel rows into catalog_items. */
+export async function syncCatalogItemsFromExistingRecords(
+  actor: SessionUser | null | undefined,
+  ipAddress?: string
+): Promise<{ insertedCount: number }> {
+  requirePermission(actor, "admin:manage_catalogs");
+
+  const existingRows = await db
+    .select({ category: catalogItems.category, code: catalogItems.code })
+    .from(catalogItems);
+  const existingKeys = new Set(
+    existingRows.map((row) => `${row.category}::${row.code}`)
+  );
+
+  const toInsert: Array<{
+    category: string;
+    code: string;
+    label: string;
+    sortOrder: number;
+    isActive: boolean;
+    isSystem: boolean;
+  }> = [];
+
+  for (const source of SYNC_SOURCES) {
+    const rows = await source.load();
+    const values = Array.from(
+      new Set(
+        rows
+          .map((row) => (row.value ? normalizePersianText(row.value) : ""))
+          .filter((val) => val.length > 0 && val.length <= 120)
+      )
+    ).sort((a, b) => a.localeCompare(b, "fa"));
+
+    let order = 100;
+    for (const val of values) {
+      const key = `${source.category}::${val}`;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        toInsert.push({
+          category: source.category,
+          code: val,
+          label: val,
+          sortOrder: order++,
+          isActive: true,
+          isSystem: false,
+        });
+      }
+    }
+  }
+
+  if (toInsert.length > 0) {
+    await db
+      .insert(catalogItems)
+      .values(toInsert)
+      .onConflictDoNothing({
+        target: [catalogItems.category, catalogItems.code],
+      });
+  }
+
+  await logAuditEvent({
+    actorId: actor.id,
+    action: "catalog.item.sync",
+    module: "catalogs",
+    metadata: { insertedCount: toInsert.length },
+    ipAddress,
+  });
+
+  return { insertedCount: toInsert.length };
 }

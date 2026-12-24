@@ -10,7 +10,10 @@ import {
 } from "@/components/ui/pagination";
 import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
-import { listTeachingDisciplines } from "@/modules/catalogs/service";
+import {
+  listCatalogOptionsByCategories,
+  listTeachingDisciplines,
+} from "@/modules/catalogs/service";
 import { listPersonnel } from "@/modules/personnel/personnel-service";
 import { requirePageUser } from "../access";
 import { PersonnelFilters } from "./filters";
@@ -71,7 +74,7 @@ export default async function PersonnelPage({
     PAGE_SIZE
   );
 
-  const [data, disciplines] = await Promise.all([
+  const [data, disciplines, catalogOptions] = await Promise.all([
     listPersonnel(user, {
       search: search || undefined,
       staffCategory: staffCategory || undefined,
@@ -80,6 +83,7 @@ export default async function PersonnelPage({
       pageSize,
     }),
     listTeachingDisciplines(user),
+    listCatalogOptionsByCategories(user, ["staff_category"]),
   ]);
   const rows = data.items as PersonnelRow[];
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
@@ -160,6 +164,7 @@ export default async function PersonnelPage({
             staffCategory={staffCategory}
             disciplineId={disciplineId}
             disciplines={disciplines}
+            staffCategories={catalogOptions.staff_category}
           />
           {canEdit ? (
             <>

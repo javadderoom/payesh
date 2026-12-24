@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import { parseJalaliDate } from "@/core/jalali";
+import { ROLE_TYPES } from "@/core/domain-constants";
 import {
   createPersonnel,
   updatePersonnel,
@@ -62,6 +63,16 @@ function personnelPayload(formData: FormData) {
     primaryDisciplineId: optionalText(formData, "primaryDisciplineId"),
     currentDisciplineId: optionalText(formData, "currentDisciplineId"),
     defaultObligatedHours: optionalNumber(formData, "defaultObligatedHours"),
+    qualifiedRoles: formData
+      .getAll("qualifiedRoles")
+      .filter(
+        (v): v is (typeof ROLE_TYPES)[number] =>
+          typeof v === "string" &&
+          ROLE_TYPES.includes(v as (typeof ROLE_TYPES)[number])
+      ),
+    qualifiedDisciplineIds: formData
+      .getAll("qualifiedDisciplineIds")
+      .filter((v): v is string => typeof v === "string" && v.length > 0),
   };
 }
 
