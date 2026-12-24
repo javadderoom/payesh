@@ -3,6 +3,7 @@ import {
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
 import { Pagination } from "@/components/ui/pagination";
+import { parsePageSize } from "@/components/ui/pagination-utils";
 import { queryAuditLogs, type AuditLogRow } from "@/core/audit/audit-service";
 import { parseJalaliDate } from "@/core/jalali";
 import { requirePageUser } from "../../access";
@@ -11,6 +12,7 @@ import { AuditFilters } from "./filters";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 const PAGE_SIZE = 25;
+const AUDIT_PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
 
 // Iran has no DST since 2022, so a fixed +03:30 turns a Tehran calendar day
 // into the UTC instants used by `audit_logs.created_at`.
@@ -38,29 +40,6 @@ function parseDateParam(raw: string): Date | null {
   }
 }
 
-function auditHref({
-  module,
-  action,
-  from,
-  to,
-  page,
-}: {
-  module: string;
-  action: string;
-  from: string;
-  to: string;
-  page: number;
-}): string {
-  const query = new URLSearchParams();
-  if (module) query.set("module", module);
-  if (action) query.set("action", action);
-  if (from) query.set("from", from);
-  if (to) query.set("to", to);
-  if (page > 1) query.set("page", String(page));
-  const suffix = query.toString();
-  return suffix ? `/admin/audit-logs?${suffix}` : "/admin/audit-logs";
-}
-
 function moduleLabel(module: string): string {
   return (
     AUDIT_MODULES.find((item) => item.value === module)?.label ?? module
@@ -80,6 +59,11 @@ export default async function AdminAuditLogsPage({
   const fromRaw = first(params.from);
   const toRaw = first(params.to);
   const page = Math.max(1, Number(first(params.page)) || 1);
+  const pageSize = parsePageSize(
+    first(params.pageSize),
+    AUDIT_PAGE_SIZE_OPTIONS,
+    PAGE_SIZE
+  );
 
   const fromDay = parseDateParam(fromRaw);
   const toDay = parseDateParam(toRaw);
@@ -96,9 +80,9 @@ export default async function AdminAuditLogsPage({
     from,
     to,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
   });
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
 
   const columns: DataColumn<AuditLogRow>[] = [
     {
@@ -205,15 +189,17 @@ export default async function AdminAuditLogsPage({
         <Pagination
           page={page}
           totalPages={totalPages}
-          hrefForPage={(target) =>
-            auditHref({
-              module,
-              action,
-              from: fromRaw,
-              to: toRaw,
-              page: target,
-            })
-          }
+          totalItems={data.total}
+          pageSize={pageSize}
+          defaultPageSize={PAGE_SIZE}
+          pageSizeOptions={AUDIT_PAGE_SIZE_OPTIONS}
+          basePath="/admin/audit-logs"
+          query={{
+            module,
+            action,
+            from: fromRaw,
+            to: toRaw,
+          }}
         />
       </section>
     </main>

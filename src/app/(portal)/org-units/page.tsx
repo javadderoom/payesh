@@ -4,7 +4,11 @@ import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
-import { Pagination } from "@/components/ui/pagination";
+import {
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  Pagination,
+} from "@/components/ui/pagination";
+import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
 import {
   listOrgUnitEducationLevels,
@@ -30,32 +34,6 @@ function parseStatus(raw: string): StatusFilter {
   return "active";
 }
 
-function orgUnitsHref({
-  search,
-  unitType,
-  status,
-  educationLevel,
-  governanceType,
-  page,
-}: {
-  search: string;
-  unitType: string;
-  status: StatusFilter;
-  educationLevel: string;
-  governanceType: string;
-  page: number;
-}): string {
-  const query = new URLSearchParams();
-  if (search) query.set("search", search);
-  if (unitType) query.set("unitType", unitType);
-  if (status !== "active") query.set("status", status);
-  if (educationLevel) query.set("educationLevel", educationLevel);
-  if (governanceType) query.set("governanceType", governanceType);
-  if (page > 1) query.set("page", String(page));
-  const suffix = query.toString();
-  return suffix ? `/org-units?${suffix}` : "/org-units";
-}
-
 export default async function OrgUnitsPage({
   searchParams,
 }: {
@@ -75,6 +53,11 @@ export default async function OrgUnitsPage({
   const educationLevel = first(params.educationLevel).trim();
   const governanceType = first(params.governanceType).trim();
   const page = Math.max(1, Number(first(params.page)) || 1);
+  const pageSize = parsePageSize(
+    first(params.pageSize),
+    DEFAULT_PAGE_SIZE_OPTIONS,
+    PAGE_SIZE
+  );
 
   const isActive =
     status === "active" ? true : status === "inactive" ? false : undefined;
@@ -87,12 +70,12 @@ export default async function OrgUnitsPage({
       governanceType: governanceType || undefined,
       isActive,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     }),
     listOrgUnitEducationLevels(user),
   ]);
   const rows = data.items as OrgUnitRow[];
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
   const hasActiveFilter = Boolean(
     search || unitType || educationLevel || governanceType || status !== "active"
   );
@@ -233,16 +216,17 @@ export default async function OrgUnitsPage({
         <Pagination
           page={page}
           totalPages={totalPages}
-          hrefForPage={(target) =>
-            orgUnitsHref({
-              search,
-              unitType,
-              status,
-              educationLevel,
-              governanceType,
-              page: target,
-            })
-          }
+          totalItems={data.total}
+          pageSize={pageSize}
+          defaultPageSize={PAGE_SIZE}
+          basePath="/org-units"
+          query={{
+            search,
+            unitType,
+            status: status !== "active" ? status : "",
+            educationLevel,
+            governanceType,
+          }}
         />
       </section>
     </main>

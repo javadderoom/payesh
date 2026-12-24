@@ -4,7 +4,11 @@ import {
   ResponsiveDataView,
   type DataColumn,
 } from "@/components/ui/responsive-data-view";
-import { Pagination } from "@/components/ui/pagination";
+import {
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  Pagination,
+} from "@/components/ui/pagination";
+import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
 import { listTeachingDisciplines } from "@/modules/catalogs/service";
 import { listPersonnel } from "@/modules/personnel/personnel-service";
@@ -44,26 +48,6 @@ function hoursLabel(value: string | null | undefined): string {
   return `${numberFa.format(Number(value))} ساعت`;
 }
 
-function personnelHref({
-  search,
-  staffCategory,
-  disciplineId,
-  page,
-}: {
-  search: string;
-  staffCategory: string;
-  disciplineId: string;
-  page: number;
-}): string {
-  const query = new URLSearchParams();
-  if (search) query.set("search", search);
-  if (staffCategory) query.set("staffCategory", staffCategory);
-  if (disciplineId) query.set("disciplineId", disciplineId);
-  if (page > 1) query.set("page", String(page));
-  const suffix = query.toString();
-  return suffix ? `/personnel?${suffix}` : "/personnel";
-}
-
 export default async function PersonnelPage({
   searchParams,
 }: {
@@ -81,6 +65,11 @@ export default async function PersonnelPage({
     : "";
   const disciplineId = first(params.disciplineId);
   const page = Math.max(1, Number(first(params.page)) || 1);
+  const pageSize = parsePageSize(
+    first(params.pageSize),
+    DEFAULT_PAGE_SIZE_OPTIONS,
+    PAGE_SIZE
+  );
 
   const [data, disciplines] = await Promise.all([
     listPersonnel(user, {
@@ -88,12 +77,12 @@ export default async function PersonnelPage({
       staffCategory: staffCategory || undefined,
       disciplineId: disciplineId || undefined,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     }),
     listTeachingDisciplines(user),
   ]);
   const rows = data.items as PersonnelRow[];
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
   const canEdit = hasPermission(user, "personnel:edit");
 
   const columns: DataColumn<PersonnelRow>[] = [
@@ -228,14 +217,15 @@ export default async function PersonnelPage({
         <Pagination
           page={page}
           totalPages={totalPages}
-          hrefForPage={(target) =>
-            personnelHref({
-              search,
-              staffCategory,
-              disciplineId,
-              page: target,
-            })
-          }
+          totalItems={data.total}
+          pageSize={pageSize}
+          defaultPageSize={PAGE_SIZE}
+          basePath="/personnel"
+          query={{
+            search,
+            staffCategory,
+            disciplineId,
+          }}
         />
       </section>
     </main>

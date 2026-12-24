@@ -20,7 +20,7 @@ const {
   listAcademicYearsMock,
   listPositionsMock,
   listTeachingDisciplinesMock,
-  listOrgUnitsMock,
+  listOrgUnitOptionsMock,
   revalidatePathMock,
   toastSuccess,
   toastError,
@@ -36,7 +36,7 @@ const {
   listAcademicYearsMock: vi.fn(),
   listPositionsMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
-  listOrgUnitsMock: vi.fn(),
+  listOrgUnitOptionsMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -83,7 +83,7 @@ vi.mock("@/modules/catalogs/service", () => ({
 }));
 
 vi.mock("@/modules/org-units/service", () => ({
-  listOrgUnits: listOrgUnitsMock,
+  listOrgUnitOptions: listOrgUnitOptionsMock,
 }));
 
 import PersonnelDetailPage from "@/app/(portal)/personnel/[id]/page";
@@ -224,12 +224,9 @@ beforeEach(() => {
   listTeachingDisciplinesMock.mockResolvedValue([
     { id: DISCIPLINE_ID, name: "عربی" },
   ]);
-  listOrgUnitsMock.mockResolvedValue({
-    items: [{ id: UNIT_ID, name: "دبستان شهید بهشتی", unitCode: "123456" }],
-    total: 1,
-    page: 1,
-    pageSize: 100,
-  });
+  listOrgUnitOptionsMock.mockResolvedValue([
+    { id: UNIT_ID, name: "دبستان شهید بهشتی", unitCode: "123456", isActive: true },
+  ]);
   createAssignmentMock.mockResolvedValue({ id: "as-2" });
   upsertYearlyMock.mockResolvedValue({ id: "yp-2" });
 });

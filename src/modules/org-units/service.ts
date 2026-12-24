@@ -130,7 +130,7 @@ export async function listOrgUnits(
   requirePermission(actor, "org_units:view");
 
   const page = Math.max(1, filters.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+  const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 25));
   const offset = (page - 1) * pageSize;
 
   const conditions: SQL[] = [];
@@ -198,6 +198,37 @@ export async function listOrgUnits(
     page,
     pageSize,
   };
+}
+
+/** Return all non-deleted org units for dropdown selectors (no 100-row cap). */
+export async function listOrgUnitOptions(
+  actor: SessionUser | null | undefined,
+  options: { onlyActive?: boolean } = {}
+): Promise<Array<{ id: string; name: string; unitCode: string; isActive: boolean }>> {
+  requirePermission(actor, "org_units:view");
+
+  const conditions: SQL[] = [isNull(orgUnits.deletedAt)];
+  if (options.onlyActive) {
+    conditions.push(eq(orgUnits.isActive, true));
+  }
+
+  const rows = await db
+    .select({
+      id: orgUnits.id,
+      name: orgUnits.name,
+      unitCode: orgUnits.unitCode,
+      isActive: orgUnits.isActive,
+    })
+    .from(orgUnits)
+    .where(and(...conditions))
+    .orderBy(asc(orgUnits.name));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name ?? row.unitCode ?? "بدون نام",
+    unitCode: row.unitCode ?? "",
+    isActive: row.isActive !== false,
+  }));
 }
 
 /** Return sorted distinct non-empty education levels across active org units. */

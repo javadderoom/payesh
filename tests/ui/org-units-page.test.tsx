@@ -24,7 +24,10 @@ const {
   listOrgUnitEducationLevelsMock: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+vi.mock("next/navigation", () => ({
+  redirect: redirectMock,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 vi.mock("@/core/auth/auth-service", () => ({
   getCurrentUser: getCurrentUserMock,
@@ -196,7 +199,8 @@ describe("OrgUnitsPage", () => {
       pageSize: 20,
     });
     expect(screen.getByText("۴۵ واحد مطابق فیلتر")).toBeTruthy();
-    expect(screen.getByText("صفحه ۲ از ۳")).toBeTruthy();
+    expect(screen.getByText(/صفحه ۲ از ۳/)).toBeTruthy();
+    expect(screen.getByText(/نمایش ۲۱–۴۰ از ۴۵/)).toBeTruthy();
     const nextHref =
       screen.getByRole("link", { name: /بعدی/ }).getAttribute("href") ?? "";
     expect(nextHref).toContain("page=3");

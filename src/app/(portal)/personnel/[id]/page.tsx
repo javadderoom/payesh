@@ -17,7 +17,7 @@ import {
   listPositions,
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
-import { listOrgUnits } from "@/modules/org-units/service";
+import { listOrgUnitOptions } from "@/modules/org-units/service";
 import { getPersonnelDetail } from "@/modules/personnel/personnel-service";
 import { requirePageUser } from "../../access";
 import { requestIp } from "../../request-ip";
@@ -112,15 +112,10 @@ export default async function PersonnelDetailPage({
   ]);
   const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
 
-  const orgUnitData =
-    canEdit && canViewUnits
-      ? await listOrgUnits(user, { pageSize: 100 })
-      : null;
   const orgUnitOptions =
-    orgUnitData?.items.map((unit) => ({
-      id: unit.id,
-      name: unit.name ?? unit.unitCode ?? "بدون نام",
-    })) ?? [];
+    canEdit && canViewUnits
+      ? await listOrgUnitOptions(user, { onlyActive: true })
+      : [];
 
   const fullName = [person.firstName, person.lastName]
     .filter(Boolean)

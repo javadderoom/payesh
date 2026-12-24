@@ -24,7 +24,10 @@ const {
   listTeachingDisciplinesMock: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+vi.mock("next/navigation", () => ({
+  redirect: redirectMock,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 vi.mock("@/core/auth/auth-service", () => ({
   getCurrentUser: getCurrentUserMock,
@@ -177,7 +180,8 @@ describe("PersonnelPage", () => {
       page: 2,
       pageSize: 20,
     });
-    expect(screen.getByText("صفحه ۲ از ۲")).toBeTruthy();
+    expect(screen.getByText(/صفحه ۲ از ۲/)).toBeTruthy();
+    expect(screen.getByText(/نمایش ۲۱–۳۰ از ۳۰/)).toBeTruthy();
     // Page 1 is the bare URL, so the previous link keeps filters but drops page.
     expect(
       screen.getByRole("link", { name: /قبلی/ }).getAttribute("href")

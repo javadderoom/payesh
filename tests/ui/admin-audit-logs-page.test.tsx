@@ -13,7 +13,10 @@ const { redirectMock, getCurrentUserMock, queryAuditLogsMock } = vi.hoisted(
   })
 );
 
-vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+vi.mock("next/navigation", () => ({
+  redirect: redirectMock,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("@/core/auth/auth-service", () => ({
   getCurrentUser: getCurrentUserMock,
 }));

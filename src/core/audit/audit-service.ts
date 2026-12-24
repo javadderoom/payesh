@@ -69,7 +69,7 @@ export async function queryAuditLogs(
   requirePermission(actor, "admin:view_audit_logs");
 
   const page = Math.max(1, filters.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+  const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 25));
   const offset = (page - 1) * pageSize;
 
   const conditions: SQL[] = [];
