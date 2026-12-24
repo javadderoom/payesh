@@ -202,6 +202,17 @@ describe("dashboard statistics", () => {
     );
     expect(after.staffing!.surplusHours - before.staffing!.surplusHours).toBe(0);
     expect(
+      after.staffing!.schools.shortageHours -
+        before.staffing!.schools.shortageHours
+    ).toBe(12);
+    expect(
+      after.staffing!.schools.netHours - before.staffing!.schools.netHours
+    ).toBe(-12);
+    expect(
+      after.staffing!.adminUnits.shortageHours -
+        before.staffing!.adminUnits.shortageHours
+    ).toBe(0);
+    expect(
       after.activeAssignments! - before.activeAssignments!
     ).toBe(1);
   });

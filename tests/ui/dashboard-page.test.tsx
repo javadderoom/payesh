@@ -70,14 +70,29 @@ const fullStats = {
   activeAssignments: 40,
   staffing: {
     requiredHours: 120,
-    assignedHours: 96,
+    assignedHours: 116,
     shortageHours: 24,
-    surplusHours: 0,
+    surplusHours: 20,
+    netHours: -4,
+    schools: {
+      requiredHours: 120,
+      assignedHours: 96,
+      shortageHours: 24,
+      surplusHours: 0,
+      netHours: -24,
+    },
+    adminUnits: {
+      requiredHours: 0,
+      assignedHours: 20,
+      shortageHours: 0,
+      surplusHours: 20,
+      netHours: 20,
+    },
   },
 };
 
 describe("DashboardPage", () => {
-  it("shows KPI cards and the shortage alert", async () => {
+  it("shows KPI cards and separates school balance from administrative units", async () => {
     getDashboardStatsMock.mockResolvedValue(fullStats);
 
     render(await DashboardPage());
@@ -87,8 +102,12 @@ describe("DashboardPage", () => {
     expect(screen.getByText("۵ مدرسه و ۲ واحد اداری")).toBeTruthy();
     expect(screen.getByText("۲۵")).toBeTruthy();
     expect(screen.getByText("۴۰")).toBeTruthy();
-    expect(screen.getByText(/۲۴ ساعت کسری/)).toBeTruthy();
-    expect(screen.queryByText(/مازاد:/)).toBeNull();
+    expect(screen.getByText("کسری ساعتی مدارس")).toBeTruthy();
+    expect(screen.getByText(/۲۴ ساعت کسری در مدارس/)).toBeTruthy();
+    expect(screen.getByText("مدارس")).toBeTruthy();
+    expect(screen.getByText("واحدهای اداری، متعهدین خدمت و مأمورین")).toBeTruthy();
+    expect(screen.getAllByText("۲۰ ساعت").length).toBeGreaterThan(0);
+    expect(screen.getByText("−۴ ساعت")).toBeTruthy();
     expect(screen.getByText("1405-1406")).toBeTruthy();
   });
 

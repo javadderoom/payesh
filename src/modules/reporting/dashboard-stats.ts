@@ -12,6 +12,14 @@ import {
   requireAuthenticated,
 } from "@/core/rbac/permissions";
 
+export interface StaffingBreakdown {
+  requiredHours: number;
+  assignedHours: number;
+  shortageHours: number;
+  surplusHours: number;
+  netHours: number;
+}
+
 export interface DashboardStats {
   academicYearCode: string | null;
   /** Null when the actor lacks `org_units:view`. */
@@ -26,14 +34,13 @@ export interface DashboardStats {
   activeAssignments: number | null;
   /**
    * Current-year balance of required hours against active assigned hours,
-   * per unit/role/discipline. Null without both view permissions or a year.
+   * per unit/role/discipline, split between schools and administrative units.
+   * Null without both view permissions or a year.
    */
-  staffing: {
-    requiredHours: number;
-    assignedHours: number;
-    shortageHours: number;
-    surplusHours: number;
-  } | null;
+  staffing: (StaffingBreakdown & {
+    schools: StaffingBreakdown;
+    adminUnits: StaffingBreakdown;
+  }) | null;
 }
 
 /**
@@ -106,6 +113,7 @@ export async function getDashboardStats(
       WITH need AS (
         SELECT
           usn.org_unit_id,
+          ou.unit_type::text AS unit_type,
           usn.role_type,
           usn.discipline_key,
           SUM(usn.required_hours) AS required_hours
@@ -113,11 +121,12 @@ export async function getDashboardStats(
         JOIN org_units ou ON ou.id = usn.org_unit_id AND ou.deleted_at IS NULL
         WHERE usn.deleted_at IS NULL
           AND usn.academic_year_id = ${currentYear.id}::uuid
-        GROUP BY usn.org_unit_id, usn.role_type, usn.discipline_key
+        GROUP BY usn.org_unit_id, ou.unit_type, usn.role_type, usn.discipline_key
       ),
       assigned AS (
         SELECT
           a.org_unit_id,
+          ou.unit_type::text AS unit_type,
           a.role_type,
           a.discipline_key,
           SUM(a.obligated_hours + a.non_obligated_hours) AS assigned_hours
@@ -127,10 +136,11 @@ export async function getDashboardStats(
         WHERE a.deleted_at IS NULL
           AND a.status = 'active'
           AND a.academic_year_id = ${currentYear.id}::uuid
-        GROUP BY a.org_unit_id, a.role_type, a.discipline_key
+        GROUP BY a.org_unit_id, ou.unit_type, a.role_type, a.discipline_key
       ),
       balanced AS (
         SELECT
+          COALESCE(n.unit_type, s.unit_type) AS unit_type,
           COALESCE(n.required_hours, 0) AS required_hours,
           COALESCE(s.assigned_hours, 0) AS assigned_hours
         FROM need n
@@ -140,26 +150,67 @@ export async function getDashboardStats(
          AND s.discipline_key = n.discipline_key
       )
       SELECT
+        unit_type,
         COALESCE(SUM(required_hours), 0)::float8 AS required_hours,
         COALESCE(SUM(assigned_hours), 0)::float8 AS assigned_hours,
         COALESCE(SUM(GREATEST(required_hours - assigned_hours, 0)), 0)::float8 AS shortage_hours,
         COALESCE(SUM(GREATEST(assigned_hours - required_hours, 0)), 0)::float8 AS surplus_hours
       FROM balanced
+      GROUP BY unit_type
     `);
 
-    const row = rows[0] as
-      | {
-          required_hours: number;
-          assigned_hours: number;
-          shortage_hours: number;
-          surplus_hours: number;
-        }
-      | undefined;
+    const emptyBreakdown = (): StaffingBreakdown => ({
+      requiredHours: 0,
+      assignedHours: 0,
+      shortageHours: 0,
+      surplusHours: 0,
+      netHours: 0,
+    });
+    const schools = emptyBreakdown();
+    const adminUnits = emptyBreakdown();
+
+    for (const raw of rows) {
+      const row = raw as {
+        unit_type: string;
+        required_hours: number;
+        assigned_hours: number;
+        shortage_hours: number;
+        surplus_hours: number;
+      };
+      const req = Number(row.required_hours ?? 0);
+      const asg = Number(row.assigned_hours ?? 0);
+      const bucket: StaffingBreakdown = {
+        requiredHours: req,
+        assignedHours: asg,
+        shortageHours: Number(row.shortage_hours ?? 0),
+        surplusHours: Number(row.surplus_hours ?? 0),
+        netHours: asg - req,
+      };
+      if (row.unit_type === "admin_unit") {
+        adminUnits.requiredHours += bucket.requiredHours;
+        adminUnits.assignedHours += bucket.assignedHours;
+        adminUnits.shortageHours += bucket.shortageHours;
+        adminUnits.surplusHours += bucket.surplusHours;
+        adminUnits.netHours += bucket.netHours;
+      } else {
+        schools.requiredHours += bucket.requiredHours;
+        schools.assignedHours += bucket.assignedHours;
+        schools.shortageHours += bucket.shortageHours;
+        schools.surplusHours += bucket.surplusHours;
+        schools.netHours += bucket.netHours;
+      }
+    }
+
+    const totalRequired = schools.requiredHours + adminUnits.requiredHours;
+    const totalAssigned = schools.assignedHours + adminUnits.assignedHours;
     staffing = {
-      requiredHours: Number(row?.required_hours ?? 0),
-      assignedHours: Number(row?.assigned_hours ?? 0),
-      shortageHours: Number(row?.shortage_hours ?? 0),
-      surplusHours: Number(row?.surplus_hours ?? 0),
+      requiredHours: totalRequired,
+      assignedHours: totalAssigned,
+      shortageHours: schools.shortageHours + adminUnits.shortageHours,
+      surplusHours: schools.surplusHours + adminUnits.surplusHours,
+      netHours: totalAssigned - totalRequired,
+      schools,
+      adminUnits,
     };
   }
 
