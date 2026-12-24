@@ -10,6 +10,10 @@ import {
 } from "@/components/ui/pagination";
 import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
+import {
+  buildCatalogLabelMap,
+  DEFAULT_UNIT_TYPE_LABELS,
+} from "@/modules/catalogs/categories";
 import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
 import {
   listOrgUnitEducationLevels,
@@ -81,6 +85,10 @@ export default async function OrgUnitsPage({
     ]),
   ]);
   const rows = data.items as OrgUnitRow[];
+  const unitTypeLabels = buildCatalogLabelMap(
+    catalogOptions.unit_type,
+    DEFAULT_UNIT_TYPE_LABELS
+  );
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
   const hasActiveFilter = Boolean(
     search || unitType || educationLevel || governanceType || status !== "active"
@@ -116,7 +124,7 @@ export default async function OrgUnitsPage({
     {
       key: "unitType",
       header: "نوع",
-      render: (row) => <UnitTypeBadge type={row.unitType} />,
+      render: (row) => <UnitTypeBadge type={row.unitType} labels={unitTypeLabels} />,
     },
     {
       key: "educationLevel",
@@ -205,7 +213,7 @@ export default async function OrgUnitsPage({
                 <p className="font-semibold text-slate-900">
                   {row.name ?? "بدون نام"}
                 </p>
-                <UnitTypeBadge type={row.unitType} />
+                <UnitTypeBadge type={row.unitType} labels={unitTypeLabels} />
               </div>
               <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
                 {row.unitCode ?? "—"}

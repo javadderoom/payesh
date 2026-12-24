@@ -13,7 +13,12 @@ import {
 } from "@/core/rbac/permissions";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import {
+  buildCatalogLabelMap,
+  DEFAULT_STAFF_CATEGORY_LABELS,
+} from "@/modules/catalogs/categories";
+import {
   listAcademicYears,
+  listCatalogOptionsByCategories,
   listPositions,
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
@@ -27,12 +32,6 @@ import { YearlyProfileForm } from "./yearly-profile-form";
 
 const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
 const hoursFa = (value: number) => `${numberFa.format(value)} ساعت`;
-
-const STAFF_CATEGORY_LABELS: Record<string, string> = {
-  school_staff: "کادر مدرسه",
-  admin_staff: "کادر اداری",
-  both: "هر دو",
-};
 
 function formatServiceDuration(
   years: number | null,
@@ -105,12 +104,18 @@ export default async function PersonnelDetailPage({
   const canEdit = hasPermission(user, "personnel:edit");
   const canViewUnits = hasPermission(user, "org_units:view");
 
-  const [years, positions, disciplines] = await Promise.all([
-    listAcademicYears(user),
-    listPositions(user),
-    listTeachingDisciplines(user),
-  ]);
+  const [years, positions, disciplines, staffCategoryOptions] =
+    await Promise.all([
+      listAcademicYears(user),
+      listPositions(user),
+      listTeachingDisciplines(user),
+      listCatalogOptionsByCategories(user, ["staff_category"]),
+    ]);
   const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
+  const staffCategoryLabels = buildCatalogLabelMap(
+    staffCategoryOptions.staff_category,
+    DEFAULT_STAFF_CATEGORY_LABELS
+  );
 
   const orgUnitOptions =
     canEdit && canViewUnits
@@ -223,7 +228,7 @@ export default async function PersonnelDetailPage({
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600 ring-1 ring-slate-200/70">
-            {STAFF_CATEGORY_LABELS[person.staffCategory] ?? "نامشخص"}
+            {staffCategoryLabels[person.staffCategory] ?? "نامشخص"}
           </span>
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200/70">
             {person.employmentStatus}

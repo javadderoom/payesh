@@ -1,12 +1,22 @@
 /** Shared unit badges, so list and detail pages speak the same visual language. */
 
-export function unitTypeLabel(type: string | null | undefined): string {
-  if (type === "school") return "مدرسه";
-  if (type === "admin_unit") return "واحد اداری";
-  return "نامشخص";
+import { DEFAULT_UNIT_TYPE_LABELS } from "@/modules/catalogs/categories";
+
+export function unitTypeLabel(
+  type: string | null | undefined,
+  labels?: Record<string, string>
+): string {
+  if (!type) return "نامشخص";
+  return labels?.[type] ?? DEFAULT_UNIT_TYPE_LABELS[type] ?? "نامشخص";
 }
 
-export function UnitTypeBadge({ type }: { type: string | null | undefined }) {
+export function UnitTypeBadge({
+  type,
+  labels,
+}: {
+  type: string | null | undefined;
+  labels?: Record<string, string>;
+}) {
   const school = type === "school";
   return (
     <span
@@ -16,7 +26,7 @@ export function UnitTypeBadge({ type }: { type: string | null | undefined }) {
           : "bg-indigo-50 text-indigo-700 ring-indigo-200/70"
       }`}
     >
-      {unitTypeLabel(type)}
+      {unitTypeLabel(type, labels)}
     </span>
   );
 }

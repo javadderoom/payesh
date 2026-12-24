@@ -14,6 +14,12 @@ import {
   ValidationError,
 } from "@/core/rbac/permissions";
 import {
+  buildCatalogLabelMap,
+  DEFAULT_STAFF_CATEGORY_LABELS,
+  DEFAULT_UNIT_TYPE_LABELS,
+} from "@/modules/catalogs/categories";
+import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
+import {
   DATASET_KEYS,
   type DatasetKey,
   REPORT_DATASETS,
@@ -624,6 +630,44 @@ export async function executeReport(
     }
     return cleanRow;
   });
+
+  // Enum-backed columns are filtered/sorted by raw code in SQL, then displayed
+  // (and exported) using the editable catalog labels.
+  const enumColumns = new Map<string, "unit_type" | "staff_category">();
+  for (const col of built.outputColumns) {
+    if (
+      !col.aggregate &&
+      (col.field === "unit_type" || col.field === "staff_category")
+    ) {
+      enumColumns.set(col.key, col.field);
+    }
+  }
+  if (enumColumns.size > 0 && rows.length > 0) {
+    const categories = Array.from(new Set(enumColumns.values()));
+    const optionsByCategory = await listCatalogOptionsByCategories(
+      actor,
+      categories
+    );
+    const labelMaps: Record<"unit_type" | "staff_category", Record<string, string>> = {
+      unit_type: buildCatalogLabelMap(
+        optionsByCategory.unit_type,
+        DEFAULT_UNIT_TYPE_LABELS
+      ),
+      staff_category: buildCatalogLabelMap(
+        optionsByCategory.staff_category,
+        DEFAULT_STAFF_CATEGORY_LABELS
+      ),
+    };
+    for (const row of rows) {
+      for (const [key, field] of enumColumns) {
+        const raw = row[key];
+        if (typeof raw === "string") {
+          const label = labelMaps[field][raw];
+          if (label) row[key] = label;
+        }
+      }
+    }
+  }
 
   if (!options?.skipAudit) {
     await logAuditEvent({

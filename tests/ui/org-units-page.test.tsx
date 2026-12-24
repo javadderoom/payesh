@@ -15,6 +15,7 @@ const {
   getCurrentUserMock,
   listOrgUnitsMock,
   listOrgUnitEducationLevelsMock,
+  catalogOptionsMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -22,7 +23,20 @@ const {
   getCurrentUserMock: vi.fn(),
   listOrgUnitsMock: vi.fn(),
   listOrgUnitEducationLevelsMock: vi.fn(),
+  catalogOptionsMock: vi.fn(),
 }));
+
+const defaultCatalogOptions = {
+  unit_type: [
+    { value: "school", label: "مدرسه" },
+    { value: "admin_unit", label: "واحد اداری" },
+  ],
+  governance_type: [
+    { value: "دولتی", label: "دولتی" },
+    { value: "غیردولتی", label: "غیردولتی" },
+  ],
+  education_level: [{ value: "ابتدایی", label: "ابتدایی" }],
+};
 
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
@@ -34,19 +48,7 @@ vi.mock("@/core/auth/auth-service", () => ({
 }));
 
 vi.mock("@/modules/catalogs/service", () => ({
-  listCatalogOptionsByCategories: async () => ({
-    unit_type: [
-      { value: "school", label: "مدرسه" },
-      { value: "admin_unit", label: "واحد اداری" },
-    ],
-    governance_type: [
-      { value: "دولتی", label: "دولتی" },
-      { value: "غیردولتی", label: "غیردولتی" },
-    ],
-    education_level: [
-      { value: "ابتدایی", label: "ابتدایی" },
-    ],
-  }),
+  listCatalogOptionsByCategories: catalogOptionsMock,
 }));
 
 vi.mock("@/modules/org-units/service", () => ({
@@ -100,6 +102,8 @@ beforeEach(() => {
   getCurrentUserMock.mockReset();
   listOrgUnitsMock.mockReset();
   listOrgUnitEducationLevelsMock.mockReset();
+  catalogOptionsMock.mockReset();
+  catalogOptionsMock.mockResolvedValue(defaultCatalogOptions);
   listOrgUnitEducationLevelsMock.mockResolvedValue([
     "ابتدایی",
     "ابتدایی استثنایی",
@@ -166,6 +170,51 @@ describe("OrgUnitsPage", () => {
     expect(screen.getAllByText("واحد اداری")).toHaveLength(2);
     expect(screen.getByText("مجتمع آموزشی")).toBeTruthy();
     expect(screen.getByText("۱۲۰")).toBeTruthy();
+  });
+
+  it("shows edited catalog labels on unit type badges instead of hardcoded text", async () => {
+    getCurrentUserMock.mockResolvedValue(editorUser);
+    catalogOptionsMock.mockResolvedValue({
+      ...defaultCatalogOptions,
+      unit_type: [
+        { value: "school", label: "مدرسه ویژه" },
+        { value: "admin_unit", label: "ستاد اداری" },
+      ],
+    });
+    listOrgUnitsMock.mockResolvedValue({
+      items: [
+        {
+          id: "ou-1",
+          unitCode: "123456",
+          name: "دبستان شهید بهشتی",
+          unitType: "school",
+          educationLevel: "ابتدایی",
+          governanceType: "دولتی",
+          studentCount: 120,
+          isActive: true,
+        },
+        {
+          id: "ou-2",
+          unitCode: "ADM-01",
+          name: "مجتمع آموزشی نمونه",
+          unitType: "admin_unit",
+          educationLevel: "ابتدایی",
+          governanceType: "دولتی",
+          studentCount: 30,
+          isActive: true,
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+
+    render(await OrgUnitsPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getAllByText("مدرسه ویژه")).toHaveLength(2);
+    expect(screen.getAllByText("ستاد اداری")).toHaveLength(2);
+    expect(screen.queryByText("مدرسه")).toBeNull();
+    expect(screen.queryByText("واحد اداری")).toBeNull();
   });
 
   it("hides the create button for view-only users", async () => {

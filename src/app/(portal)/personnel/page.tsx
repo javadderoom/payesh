@@ -11,6 +11,10 @@ import {
 import { parsePageSize } from "@/components/ui/pagination-utils";
 import { hasPermission } from "@/core/rbac/permissions";
 import {
+  buildCatalogLabelMap,
+  DEFAULT_STAFF_CATEGORY_LABELS,
+} from "@/modules/catalogs/categories";
+import {
   listCatalogOptionsByCategories,
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
@@ -28,16 +32,16 @@ function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
-const STAFF_CATEGORY_LABELS: Record<string, string> = {
-  school_staff: "کادر مدرسه",
-  admin_staff: "کادر اداری",
-  both: "هر دو",
-};
-
-function StaffCategoryBadge({ category }: { category: string | null | undefined }) {
+function StaffCategoryBadge({
+  category,
+  labels,
+}: {
+  category: string | null | undefined;
+  labels: Record<string, string>;
+}) {
   return (
     <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/70">
-      {STAFF_CATEGORY_LABELS[category ?? ""] ?? "نامشخص"}
+      {labels[category ?? ""] ?? "نامشخص"}
     </span>
   );
 }
@@ -86,6 +90,10 @@ export default async function PersonnelPage({
     listCatalogOptionsByCategories(user, ["staff_category"]),
   ]);
   const rows = data.items as PersonnelRow[];
+  const staffCategoryLabels = buildCatalogLabelMap(
+    catalogOptions.staff_category,
+    DEFAULT_STAFF_CATEGORY_LABELS
+  );
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
   const canEdit = hasPermission(user, "personnel:edit");
 
@@ -123,7 +131,12 @@ export default async function PersonnelPage({
     {
       key: "staffCategory",
       header: "نوع کادر",
-      render: (row) => <StaffCategoryBadge category={row.staffCategory} />,
+      render: (row) => (
+        <StaffCategoryBadge
+          category={row.staffCategory}
+          labels={staffCategoryLabels}
+        />
+      ),
     },
     {
       key: "employmentStatus",
@@ -201,7 +214,10 @@ export default async function PersonnelPage({
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="font-semibold text-slate-900">{fullName(row)}</p>
-                <StaffCategoryBadge category={row.staffCategory} />
+                <StaffCategoryBadge
+                  category={row.staffCategory}
+                  labels={staffCategoryLabels}
+                />
               </div>
               <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
                 {row.nationalCode ?? "—"}

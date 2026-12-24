@@ -233,6 +233,35 @@ export function getCatalogCategoryMeta(
   return CATALOG_CATEGORIES.find((item) => item.key === category);
 }
 
+/** Fallback labels for enum-backed catalog categories when a catalog row is missing. */
+export const DEFAULT_UNIT_TYPE_LABELS: Record<string, string> = {
+  school: "مدرسه",
+  admin_unit: "واحد اداری",
+};
+
+export const DEFAULT_STAFF_CATEGORY_LABELS: Record<string, string> = {
+  school_staff: "کادر مدرسه",
+  admin_staff: "کادر اداری",
+  both: "هر دو",
+};
+
+/**
+ * Build a `code -> display label` map from active catalog options, falling back
+ * to built-in defaults so legacy codes never render blank.
+ */
+export function buildCatalogLabelMap(
+  options: readonly { value: string; label: string }[] | undefined,
+  defaults: Record<string, string>
+): Record<string, string> {
+  const map: Record<string, string> = { ...defaults };
+  for (const option of options ?? []) {
+    if (option.value && option.label) {
+      map[option.value] = option.label;
+    }
+  }
+  return map;
+}
+
 /** Merge catalog options with an existing stored value so edits never drop a legacy value. */
 export function buildSelectOptionsWithCurrent(
   options: readonly { value: string; label: string }[],

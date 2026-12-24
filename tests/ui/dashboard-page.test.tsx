@@ -10,15 +10,19 @@ import {
   vi,
 } from "vitest";
 
-const { redirectMock, getCurrentUserMock, getDashboardStatsMock } = vi.hoisted(
-  () => ({
-    redirectMock: vi.fn((url: string) => {
-      throw new Error(`NEXT_REDIRECT:${url}`);
-    }),
-    getCurrentUserMock: vi.fn(),
-    getDashboardStatsMock: vi.fn(),
-  })
-);
+const {
+  redirectMock,
+  getCurrentUserMock,
+  getDashboardStatsMock,
+  catalogOptionsMock,
+} = vi.hoisted(() => ({
+  redirectMock: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  }),
+  getCurrentUserMock: vi.fn(),
+  getDashboardStatsMock: vi.fn(),
+  catalogOptionsMock: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 
@@ -28,6 +32,10 @@ vi.mock("@/core/auth/auth-service", () => ({
 
 vi.mock("@/modules/reporting/dashboard-stats", () => ({
   getDashboardStats: getDashboardStatsMock,
+}));
+
+vi.mock("@/modules/catalogs/service", () => ({
+  listCatalogOptionsByCategories: catalogOptionsMock,
 }));
 
 import DashboardPage from "@/app/(portal)/page";
@@ -58,6 +66,13 @@ beforeEach(() => {
   redirectMock.mockClear();
   getCurrentUserMock.mockReset();
   getDashboardStatsMock.mockReset();
+  catalogOptionsMock.mockReset();
+  catalogOptionsMock.mockResolvedValue({
+    unit_type: [
+      { value: "school", label: "مدرسه" },
+      { value: "admin_unit", label: "واحد اداری" },
+    ],
+  });
   getCurrentUserMock.mockResolvedValue({ id: "u1", permissions: [] });
 });
 
@@ -109,6 +124,20 @@ describe("DashboardPage", () => {
     expect(screen.getAllByText("۲۰ ساعت").length).toBeGreaterThan(0);
     expect(screen.getByText("−۴ ساعت")).toBeTruthy();
     expect(screen.getByText("1405-1406")).toBeTruthy();
+  });
+
+  it("uses edited catalog labels in the org-units KPI hint", async () => {
+    getDashboardStatsMock.mockResolvedValue(fullStats);
+    catalogOptionsMock.mockResolvedValue({
+      unit_type: [
+        { value: "school", label: "مدرسه ویژه" },
+        { value: "admin_unit", label: "ستاد اداری" },
+      ],
+    });
+
+    render(await DashboardPage());
+
+    expect(screen.getByText("۵ مدرسه ویژه و ۲ ستاد اداری")).toBeTruthy();
   });
 
   it("renders only the blocks the user may see", async () => {

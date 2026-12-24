@@ -18,7 +18,12 @@ import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { formatJalaliDate } from "@/core/jalali";
 import { hasPermission, NotFoundError } from "@/core/rbac/permissions";
 import {
+  buildCatalogLabelMap,
+  DEFAULT_UNIT_TYPE_LABELS,
+} from "@/modules/catalogs/categories";
+import {
   listAcademicYears,
+  listCatalogOptionsByCategories,
   listPositions,
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
@@ -56,12 +61,14 @@ export default async function OrgUnitDetailPage({
   let years;
   let positions;
   let disciplines;
+  let unitTypeOptions;
   try {
-    [unit, years, positions, disciplines] = await Promise.all([
+    [unit, years, positions, disciplines, unitTypeOptions] = await Promise.all([
       getOrgUnitDetail(user, id),
       listAcademicYears(user),
       listPositions(user),
       listTeachingDisciplines(user),
+      listCatalogOptionsByCategories(user, ["unit_type"]),
     ]);
   } catch (err) {
     if (err instanceof NotFoundError) {
@@ -70,6 +77,10 @@ export default async function OrgUnitDetailPage({
     throw err;
   }
   const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
+  const unitTypeLabels = buildCatalogLabelMap(
+    unitTypeOptions.unit_type,
+    DEFAULT_UNIT_TYPE_LABELS
+  );
   const [needs, unitAssignments] = currentYear
     ? await Promise.all([
         listUnitStaffingNeeds(user, id, currentYear.id),
@@ -256,7 +267,7 @@ export default async function OrgUnitDetailPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <UnitTypeBadge type={unit.unitType} />
+          <UnitTypeBadge type={unit.unitType} labels={unitTypeLabels} />
           <StatusBadge active={unit.isActive} />
           {canEdit ? (
             <>

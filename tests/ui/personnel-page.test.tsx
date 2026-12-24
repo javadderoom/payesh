@@ -15,6 +15,7 @@ const {
   getCurrentUserMock,
   listPersonnelMock,
   listTeachingDisciplinesMock,
+  catalogOptionsMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -22,7 +23,16 @@ const {
   getCurrentUserMock: vi.fn(),
   listPersonnelMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
+  catalogOptionsMock: vi.fn(),
 }));
+
+const defaultCatalogOptions = {
+  staff_category: [
+    { value: "school_staff", label: "کادر مدرسه" },
+    { value: "admin_staff", label: "کادر اداری" },
+    { value: "both", label: "هر دو" },
+  ],
+};
 
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
@@ -39,13 +49,7 @@ vi.mock("@/modules/personnel/personnel-service", () => ({
 
 vi.mock("@/modules/catalogs/service", () => ({
   listTeachingDisciplines: listTeachingDisciplinesMock,
-  listCatalogOptionsByCategories: async () => ({
-    staff_category: [
-      { value: "school_staff", label: "کادر مدرسه" },
-      { value: "admin_staff", label: "کادر اداری" },
-      { value: "both", label: "هر دو" },
-    ],
-  }),
+  listCatalogOptionsByCategories: catalogOptionsMock,
 }));
 
 import PersonnelPage from "@/app/(portal)/personnel/page";
@@ -89,6 +93,7 @@ beforeEach(() => {
   listTeachingDisciplinesMock.mockResolvedValue([
     { id: "disc-1", name: "عربی" },
   ]);
+  catalogOptionsMock.mockResolvedValue(defaultCatalogOptions);
 });
 
 afterEach(cleanup);
@@ -140,6 +145,39 @@ describe("PersonnelPage", () => {
     expect(
       screen.queryByRole("link", { name: /ثبت پرسنل جدید/ })
     ).toBeNull();
+  });
+
+  it("shows edited staff category labels instead of hardcoded text", async () => {
+    catalogOptionsMock.mockResolvedValue({
+      staff_category: [
+        { value: "school_staff", label: "همکاران آموزشی" },
+        { value: "admin_staff", label: "کادر اداری" },
+        { value: "both", label: "هر دو" },
+      ],
+    });
+    listPersonnelMock.mockResolvedValue({
+      items: [
+        {
+          id: "p-1",
+          nationalCode: "0012345678",
+          personnelCode: "100200",
+          firstName: "جواد",
+          lastName: "شیخ اعظمی",
+          staffCategory: "school_staff",
+          employmentStatus: "شاغل",
+          mobile: "09211351330",
+          defaultObligatedHours: "24.00",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    render(await PersonnelPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getAllByText("همکاران آموزشی")).toHaveLength(2);
+    expect(screen.queryByText("کادر مدرسه")).toBeNull();
   });
 
   it("offers the entry link to a user who can edit personnel", async () => {

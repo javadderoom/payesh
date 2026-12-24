@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { Glass } from "glisse";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import {
+  buildCatalogLabelMap,
+  DEFAULT_UNIT_TYPE_LABELS,
+} from "@/modules/catalogs/categories";
+import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
 import { getDashboardStats } from "@/modules/reporting/dashboard-stats";
 
 const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -97,6 +102,12 @@ export default async function DashboardPage() {
   }
 
   const stats = await getDashboardStats(user);
+  const unitTypeLabels = stats.orgUnits
+    ? buildCatalogLabelMap(
+        (await listCatalogOptionsByCategories(user, ["unit_type"])).unit_type,
+        DEFAULT_UNIT_TYPE_LABELS
+      )
+    : DEFAULT_UNIT_TYPE_LABELS;
   const hasAnyBlock =
     stats.orgUnits !== null ||
     stats.personnelTotal !== null ||
@@ -149,7 +160,7 @@ export default async function DashboardPage() {
                 hint={
                   stats.orgUnits.total === 0
                     ? "هنوز واحدی ثبت نشده است"
-                    : `${numberFa.format(stats.orgUnits.schools)} مدرسه و ${numberFa.format(stats.orgUnits.adminUnits)} واحد اداری`
+                    : `${numberFa.format(stats.orgUnits.schools)} ${unitTypeLabels.school ?? "مدرسه"} و ${numberFa.format(stats.orgUnits.adminUnits)} ${unitTypeLabels.admin_unit ?? "واحد اداری"}`
                 }
                 icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
               />

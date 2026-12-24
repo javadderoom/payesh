@@ -1,5 +1,5 @@
 import { Workbook } from "@cj-tech-master/excelts";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "@/core/auth/password";
 import type { SessionUser } from "@/core/auth/types";
@@ -8,6 +8,7 @@ import {
   academicYears,
   assignments,
   auditLogs,
+  catalogItems,
   orgUnits,
   personnel,
   personnelYearlyProfiles,
@@ -18,6 +19,7 @@ import {
 } from "@/core/db/schema";
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import { ForbiddenError, ValidationError } from "@/core/rbac/permissions";
+import { updateCatalogItem } from "@/modules/catalogs/service";
 import { createOrgUnit, upsertUnitStaffingNeed } from "@/modules/org-units/service";
 import {
   createAssignment,
@@ -728,5 +730,110 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
       .orderBy(desc(auditLogs.createdAt));
     expect(logs.some((l) => l.action === "report.execute")).toBe(true);
     expect(logs.some((l) => l.action === "report.export")).toBe(true);
+  });
+
+  it("shows and exports edited catalog labels for enum columns while filtering on raw codes", async () => {
+    const catalogAdmin: SessionUser = {
+      ...hrEduActor,
+      permissions: [...hrEduActor.permissions, "admin:manage_catalogs"],
+    };
+    const [schoolType] = await db
+      .select()
+      .from(catalogItems)
+      .where(
+        and(
+          eq(catalogItems.category, "unit_type"),
+          eq(catalogItems.code, "school")
+        )
+      );
+    const [schoolStaff] = await db
+      .select()
+      .from(catalogItems)
+      .where(
+        and(
+          eq(catalogItems.category, "staff_category"),
+          eq(catalogItems.code, "school_staff")
+        )
+      );
+    expect(schoolType).toBeDefined();
+    expect(schoolStaff).toBeDefined();
+
+    try {
+      await updateCatalogItem(catalogAdmin, schoolType.id, {
+        label: "مدرسه ویژه گزارش",
+      });
+      await updateCatalogItem(catalogAdmin, schoolStaff.id, {
+        label: "همکاران آموزشی گزارش",
+      });
+      await db
+        .update(personnel)
+        .set({ staffCategory: "school_staff" })
+        .where(eq(personnel.id, pPrincipalTeacherId));
+
+      const units = await executeReport(
+        execActor,
+        {
+          dataset: "org_units",
+          columns: ["unit_code", "unit_type"],
+          filters: [
+            {
+              field: "unit_code",
+              operator: "contains",
+              value: `REP-A-${unique}`,
+            },
+            { field: "unit_type", operator: "eq", value: "school" },
+          ],
+        },
+        "127.0.0.1"
+      );
+      expect(units.rows).toHaveLength(1);
+      expect(units.rows[0].unit_type).toBe("مدرسه ویژه گزارش");
+
+      const staff = await executeReport(
+        execActor,
+        {
+          dataset: "personnel",
+          columns: ["id", "staff_category"],
+          filters: [
+            { field: "id", operator: "eq", value: pPrincipalTeacherId },
+          ],
+        },
+        "127.0.0.1"
+      );
+      expect(staff.rows).toHaveLength(1);
+      expect(staff.rows[0].staff_category).toBe("همکاران آموزشی گزارش");
+
+      const exported = await exportReportToExcelBuffer(
+        execActor,
+        {
+          dataset: "org_units",
+          columns: ["unit_code", "unit_type"],
+          filters: [
+            {
+              field: "unit_code",
+              operator: "contains",
+              value: `REP-A-${unique}`,
+            },
+          ],
+        },
+        "127.0.0.1"
+      );
+      const wb = new Workbook();
+      await wb.xlsx.load(exported.buffer);
+      const sheet = wb.worksheets[0];
+      expect(sheet.getRow(1).getCell(2).value).toBe("نوع واحد");
+      expect(sheet.getRow(2).getCell(2).value).toBe("مدرسه ویژه گزارش");
+    } finally {
+      await updateCatalogItem(catalogAdmin, schoolType.id, {
+        label: schoolType.label,
+      });
+      await updateCatalogItem(catalogAdmin, schoolStaff.id, {
+        label: schoolStaff.label,
+      });
+      await db
+        .update(personnel)
+        .set({ staffCategory: "school_staff" })
+        .where(eq(personnel.id, pPrincipalTeacherId));
+    }
   });
 });

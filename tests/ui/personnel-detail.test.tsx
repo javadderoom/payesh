@@ -21,6 +21,7 @@ const {
   listPositionsMock,
   listTeachingDisciplinesMock,
   listOrgUnitOptionsMock,
+  catalogOptionsMock,
   revalidatePathMock,
   toastSuccess,
   toastError,
@@ -37,6 +38,7 @@ const {
   listPositionsMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
   listOrgUnitOptionsMock: vi.fn(),
+  catalogOptionsMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -80,6 +82,7 @@ vi.mock("@/modules/catalogs/service", () => ({
   listAcademicYears: listAcademicYearsMock,
   listPositions: listPositionsMock,
   listTeachingDisciplines: listTeachingDisciplinesMock,
+  listCatalogOptionsByCategories: catalogOptionsMock,
 }));
 
 vi.mock("@/modules/org-units/service", () => ({
@@ -227,6 +230,13 @@ beforeEach(() => {
   listOrgUnitOptionsMock.mockResolvedValue([
     { id: UNIT_ID, name: "دبستان شهید بهشتی", unitCode: "123456", isActive: true },
   ]);
+  catalogOptionsMock.mockResolvedValue({
+    staff_category: [
+      { value: "school_staff", label: "کادر مدرسه" },
+      { value: "admin_staff", label: "کادر اداری" },
+      { value: "both", label: "هر دو" },
+    ],
+  });
   createAssignmentMock.mockResolvedValue({ id: "as-2" });
   upsertYearlyMock.mockResolvedValue({ id: "yp-2" });
 });
@@ -269,6 +279,21 @@ describe("PersonnelDetailPage", () => {
       PERSON_ID,
       "127.0.0.1"
     );
+  });
+
+  it("shows the edited staff category label on the profile header", async () => {
+    catalogOptionsMock.mockResolvedValue({
+      staff_category: [
+        { value: "school_staff", label: "همکاران آموزشی" },
+        { value: "admin_staff", label: "کادر اداری" },
+        { value: "both", label: "هر دو" },
+      ],
+    });
+
+    render(await renderPage());
+
+    expect(screen.getByText("همکاران آموزشی")).toBeTruthy();
+    expect(screen.queryByText("کادر مدرسه")).toBeNull();
   });
 
   it("hides the edit forms from a read-only viewer", async () => {

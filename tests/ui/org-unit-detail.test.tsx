@@ -22,6 +22,7 @@ const {
   listAcademicYearsMock,
   listPositionsMock,
   listTeachingDisciplinesMock,
+  catalogOptionsMock,
   revalidatePathMock,
   toastSuccess,
   toastError,
@@ -41,6 +42,7 @@ const {
   listAcademicYearsMock: vi.fn(),
   listPositionsMock: vi.fn(),
   listTeachingDisciplinesMock: vi.fn(),
+  catalogOptionsMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -78,6 +80,7 @@ vi.mock("@/modules/catalogs/service", () => ({
   listAcademicYears: listAcademicYearsMock,
   listPositions: listPositionsMock,
   listTeachingDisciplines: listTeachingDisciplinesMock,
+  listCatalogOptionsByCategories: catalogOptionsMock,
 }));
 
 import OrgUnitDetailPage from "@/app/(portal)/org-units/[id]/page";
@@ -211,6 +214,12 @@ beforeEach(() => {
   listAcademicYearsMock.mockResolvedValue(years);
   listPositionsMock.mockResolvedValue(positions);
   listTeachingDisciplinesMock.mockResolvedValue(disciplines);
+  catalogOptionsMock.mockResolvedValue({
+    unit_type: [
+      { value: "school", label: "مدرسه" },
+      { value: "admin_unit", label: "واحد اداری" },
+    ],
+  });
   upsertUnitStaffingNeedMock.mockResolvedValue({ id: "need-2" });
 });
 
@@ -252,6 +261,20 @@ describe("OrgUnitDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /افزودن نیاز ساعتی/ }));
     expect(screen.getByText("سمت (اختیاری)")).toBeTruthy();
     expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(3);
+  });
+
+  it("shows the edited catalog label on the unit type badge", async () => {
+    catalogOptionsMock.mockResolvedValue({
+      unit_type: [
+        { value: "school", label: "مدرسه ویژه" },
+        { value: "admin_unit", label: "واحد اداری" },
+      ],
+    });
+
+    render(await renderPage());
+
+    expect(screen.getByText("مدرسه ویژه")).toBeTruthy();
+    expect(screen.queryByText("مدرسه")).toBeNull();
   });
 
   it("hides edit controls and staffing need form for view-only users", async () => {
