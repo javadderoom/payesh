@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useTransition } from "react";
 import { Button } from "glisse";
 import { toast } from "@/components/ui/toast";
-import { deleteAssignmentAction, type PersonnelActionState } from "./actions";
+import { deleteAssignmentAction } from "./actions";
 
-/** Soft-delete one assignment, with a confirm step. */
+/** Soft-delete one assignment, with a confirm step and unmount-safe toast. */
 export function DeleteAssignmentButton({
   assignmentId,
   personnelId,
@@ -13,39 +13,31 @@ export function DeleteAssignmentButton({
   assignmentId: string;
   personnelId: string;
 }) {
-  const [state, formAction, pending] = useActionState<
-    PersonnelActionState,
-    FormData
-  >(deleteAssignmentAction, { ok: false });
-
-  useEffect(() => {
-    if (state.ok) {
-      toast.success("ابلاغ حذف شد.");
-    } else if (state.error) {
-      toast.error(state.error);
-    }
-  }, [state]);
+  const [pending, startTransition] = useTransition();
 
   return (
-    <form
-      action={formAction}
-      onSubmit={(event) => {
-        if (!window.confirm("این ابلاغ حذف شود؟")) {
-          event.preventDefault();
-        }
+    <Button
+      type="button"
+      variant="glass"
+      size="sm"
+      destructive
+      loading={pending}
+      onClick={() => {
+        if (!window.confirm("این ابلاغ حذف شود؟")) return;
+        const data = new FormData();
+        data.set("assignmentId", assignmentId);
+        data.set("personnelId", personnelId);
+        startTransition(async () => {
+          const result = await deleteAssignmentAction({ ok: false }, data);
+          if (result.ok) {
+            toast.success("ابلاغ حذف شد.");
+          } else if (result.error) {
+            toast.error(result.error);
+          }
+        });
       }}
     >
-      <input type="hidden" name="assignmentId" value={assignmentId} />
-      <input type="hidden" name="personnelId" value={personnelId} />
-      <Button
-        type="submit"
-        variant="glass"
-        size="sm"
-        destructive
-        loading={pending}
-      >
-        حذف
-      </Button>
-    </form>
+      حذف
+    </Button>
   );
 }

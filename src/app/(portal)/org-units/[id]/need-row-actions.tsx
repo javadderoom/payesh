@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useTransition } from "react";
 import { Button } from "glisse";
 import { toast } from "@/components/ui/toast";
-import { deleteNeedAction, type NeedActionState } from "./actions";
+import { deleteNeedAction } from "./actions";
 
-/** Destructive action for one staffing need, with a confirm step. */
+/** Destructive action for one staffing need, with a confirm step and unmount-safe toast. */
 export function DeleteNeedButton({
   needId,
   orgUnitId,
@@ -13,39 +13,31 @@ export function DeleteNeedButton({
   needId: string;
   orgUnitId: string;
 }) {
-  const [state, formAction, pending] = useActionState<NeedActionState, FormData>(
-    deleteNeedAction,
-    { ok: false }
-  );
-
-  useEffect(() => {
-    if (state.ok) {
-      toast.success("نیاز ساعتی حذف شد.");
-    } else if (state.error) {
-      toast.error(state.error);
-    }
-  }, [state]);
+  const [pending, startTransition] = useTransition();
 
   return (
-    <form
-      action={formAction}
-      onSubmit={(event) => {
-        if (!window.confirm("این نیاز ساعتی حذف شود؟")) {
-          event.preventDefault();
-        }
+    <Button
+      type="button"
+      variant="glass"
+      size="sm"
+      destructive
+      loading={pending}
+      onClick={() => {
+        if (!window.confirm("این نیاز ساعتی حذف شود؟")) return;
+        const data = new FormData();
+        data.set("needId", needId);
+        data.set("orgUnitId", orgUnitId);
+        startTransition(async () => {
+          const result = await deleteNeedAction({ ok: false }, data);
+          if (result.ok) {
+            toast.success("نیاز ساعتی حذف شد.");
+          } else if (result.error) {
+            toast.error(result.error);
+          }
+        });
       }}
     >
-      <input type="hidden" name="needId" value={needId} />
-      <input type="hidden" name="orgUnitId" value={orgUnitId} />
-      <Button
-        type="submit"
-        variant="glass"
-        size="sm"
-        destructive
-        loading={pending}
-      >
-        حذف
-      </Button>
-    </form>
+      حذف
+    </Button>
   );
 }

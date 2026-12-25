@@ -18,9 +18,12 @@ import {
 import { seedDefaultRolesAndCatalogs } from "@/core/db/seed-defaults";
 import {
   E2E_ADMIN,
+  E2E_ANNEX_UNIT_CODE,
+  E2E_CRUD_PERSONNEL_NATIONAL_CODE,
   E2E_ENTRY_NATIONAL_CODE,
   E2E_IMPORT_CORRECTED_NATIONAL_CODE,
   E2E_IMPORT_NATIONAL_CODE,
+  E2E_PARENT_UNIT_CODE,
   E2E_PERSONNEL_NATIONAL_CODE,
   E2E_UNIT_CODE,
   E2E_UNIT_NAME,
@@ -31,7 +34,10 @@ const UI_CREATED_NATIONAL_CODES = [
   E2E_ENTRY_NATIONAL_CODE,
   E2E_IMPORT_NATIONAL_CODE,
   E2E_IMPORT_CORRECTED_NATIONAL_CODE,
+  E2E_CRUD_PERSONNEL_NATIONAL_CODE,
 ];
+
+const UI_CREATED_UNIT_CODES = [E2E_ANNEX_UNIT_CODE, E2E_PARENT_UNIT_CODE];
 
 /**
  * Removes the people the browser flows create. Runs before setup and after
@@ -55,6 +61,22 @@ async function removeUiCreatedPeople() {
   await db
     .delete(ingestionRuns)
     .where(eq(ingestionRuns.filename, "staff-e2e.csv"));
+
+  const unitRows = await db
+    .select({ id: orgUnits.id })
+    .from(orgUnits)
+    .where(inArray(orgUnits.unitCode, UI_CREATED_UNIT_CODES));
+  for (const unit of unitRows) {
+    await db.delete(assignments).where(eq(assignments.orgUnitId, unit.id));
+    await db
+      .delete(unitStaffingNeeds)
+      .where(eq(unitStaffingNeeds.orgUnitId, unit.id));
+    await db
+      .update(orgUnits)
+      .set({ parentSchoolId: null })
+      .where(eq(orgUnits.parentSchoolId, unit.id));
+    await db.delete(orgUnits).where(eq(orgUnits.id, unit.id));
+  }
 }
 
 /**

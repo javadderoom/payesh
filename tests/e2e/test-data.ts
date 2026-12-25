@@ -24,3 +24,11 @@ export const E2E_IMPORT_FULL_NAME = "گروهی آزمون E2E";
 /** Rejected import row fixed with an operator correction before importing. */
 export const E2E_IMPORT_CORRECTED_NATIONAL_CODE = "1234567891";
 export const E2E_IMPORT_CORRECTED_FULL_NAME = "اصلاحی آزمون E2E";
+
+/** Entities created by the full CRUD Playwright spec, cleaned up in fixtures. */
+export const E2E_PARENT_UNIT_CODE = "E2E-PARENT-01";
+export const E2E_PARENT_UNIT_NAME = "مدرسه مادر آزمون E2E";
+export const E2E_ANNEX_UNIT_CODE = "E2E-ANNEX-01";
+export const E2E_ANNEX_UNIT_NAME = "مدرسه ضمیمه آزمون E2E";
+export const E2E_CRUD_PERSONNEL_NATIONAL_CODE = "0010350837";
+export const E2E_CRUD_PERSONNEL_FULL_NAME = "چرخه آزمون E2E";
