@@ -64,7 +64,13 @@ export const PERSONNEL_SELECTABLE_COLUMNS = {
   payrollStatus: personnel.payrollStatus,
   mobile: personnel.mobile,
   phone: personnel.phone,
+  email: personnel.email,
+  postalCode: personnel.postalCode,
+  address: personnel.address,
   birthDate: personnel.birthDate,
+  hireDate: personnel.hireDate,
+  retirementDate: personnel.retirementDate,
+  destinationOrgUnit: personnel.destinationOrgUnit,
   serviceYears: personnel.serviceYears,
   serviceMonths: personnel.serviceMonths,
   serviceDays: personnel.serviceDays,
@@ -150,7 +156,7 @@ function sameAsStored(
 ): boolean {
   if (incoming === undefined) return true;
   if (incoming === null) return stored === null || stored === undefined;
-  if (field === "birthDate") {
+  if (field === "birthDate" || field === "hireDate" || field === "retirementDate") {
     return (
       incoming instanceof Date &&
       stored instanceof Date &&
@@ -547,7 +553,13 @@ export async function createPersonnel(
           payrollStatus: data.payrollStatus ?? null,
           mobile: normalizedMobile ?? null,
           phone: data.phone ?? null,
+          email: data.email ?? null,
+          postalCode: data.postalCode ?? null,
+          address: data.address ?? null,
           birthDate: data.birthDate ?? null,
+          hireDate: data.hireDate ?? null,
+          retirementDate: data.retirementDate ?? null,
+          destinationOrgUnit: data.destinationOrgUnit ?? null,
           serviceYears: data.serviceYears ?? null,
           serviceMonths: data.serviceMonths ?? null,
           serviceDays: data.serviceDays ?? null,
@@ -710,7 +722,17 @@ export async function updatePersonnel(
             : {}),
           ...(normalizedMobile !== undefined ? { mobile: normalizedMobile } : {}),
           ...(data.phone !== undefined ? { phone: data.phone } : {}),
+          ...(data.email !== undefined ? { email: data.email } : {}),
+          ...(data.postalCode !== undefined ? { postalCode: data.postalCode } : {}),
+          ...(data.address !== undefined ? { address: data.address } : {}),
           ...(data.birthDate !== undefined ? { birthDate: data.birthDate } : {}),
+          ...(data.hireDate !== undefined ? { hireDate: data.hireDate } : {}),
+          ...(data.retirementDate !== undefined
+            ? { retirementDate: data.retirementDate }
+            : {}),
+          ...(data.destinationOrgUnit !== undefined
+            ? { destinationOrgUnit: data.destinationOrgUnit }
+            : {}),
           ...(data.serviceYears !== undefined
             ? { serviceYears: data.serviceYears }
             : {}),

@@ -140,6 +140,8 @@ export function AssignmentRowsForm({
               <Select
                 name={`row${index}_orgUnitId`}
                 items={unitItems}
+                searchable
+                searchPlaceholder="جستجوی نام مدرسه…"
                 size="lg"
               />
             </label>
@@ -151,6 +153,7 @@ export function AssignmentRowsForm({
                 name={`row${index}_positionId`}
                 items={positionItems}
                 defaultValue=""
+                searchable
                 size="lg"
               />
             </label>
@@ -173,6 +176,7 @@ export function AssignmentRowsForm({
                 name={`row${index}_disciplineId`}
                 items={disciplineItems}
                 defaultValue=""
+                searchable
                 size="lg"
               />
             </label>

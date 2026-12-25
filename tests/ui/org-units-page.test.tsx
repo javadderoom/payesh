@@ -36,6 +36,11 @@ const defaultCatalogOptions = {
     { value: "غیردولتی", label: "غیردولتی" },
   ],
   education_level: [{ value: "ابتدایی", label: "ابتدایی" }],
+  annex_status: [
+    { value: "مستقل", label: "مستقل" },
+    { value: "ضمیمه", label: "ضمیمه" },
+    { value: "ضمیمه دارد", label: "ضمیمه دارد" },
+  ],
 };
 
 vi.mock("next/navigation", () => ({

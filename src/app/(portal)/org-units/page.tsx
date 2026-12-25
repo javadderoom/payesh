@@ -22,20 +22,21 @@ import {
 import { requirePageUser } from "../access";
 import { StatusBadge, UnitTypeBadge } from "./badges";
 import { OrgUnitFilters } from "./filters";
+import { RestoreOrgUnitButton } from "./restore-unit-button";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 const PAGE_SIZE = 20;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 type OrgUnitRow = Awaited<ReturnType<typeof listOrgUnits>>["items"][number];
-type StatusFilter = "active" | "inactive" | "all";
+type StatusFilter = "active" | "inactive" | "all" | "archived";
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
 function parseStatus(raw: string): StatusFilter {
-  if (raw === "inactive" || raw === "all") return raw;
+  if (raw === "inactive" || raw === "all" || raw === "archived") return raw;
   return "active";
 }
 
@@ -57,6 +58,7 @@ export default async function OrgUnitsPage({
   const status = parseStatus(first(params.status));
   const educationLevel = first(params.educationLevel).trim();
   const governanceType = first(params.governanceType).trim();
+  const annexStatus = first(params.annexStatus).trim();
   const page = Math.max(1, Number(first(params.page)) || 1);
   const pageSize = parsePageSize(
     first(params.pageSize),
@@ -66,6 +68,7 @@ export default async function OrgUnitsPage({
 
   const isActive =
     status === "active" ? true : status === "inactive" ? false : undefined;
+  const onlyDeleted = status === "archived";
 
   const [data, educationLevels, catalogOptions] = await Promise.all([
     listOrgUnits(user, {
@@ -73,7 +76,9 @@ export default async function OrgUnitsPage({
       unitType: unitType || undefined,
       educationLevel: educationLevel || undefined,
       governanceType: governanceType || undefined,
+      annexStatus: annexStatus || undefined,
       isActive,
+      onlyDeleted: onlyDeleted || undefined,
       page,
       pageSize,
     }),
@@ -82,6 +87,7 @@ export default async function OrgUnitsPage({
       "unit_type",
       "governance_type",
       "education_level",
+      "annex_status",
     ]),
   ]);
   const rows = data.items as OrgUnitRow[];
@@ -91,7 +97,12 @@ export default async function OrgUnitsPage({
   );
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
   const hasActiveFilter = Boolean(
-    search || unitType || educationLevel || governanceType || status !== "active"
+    search ||
+      unitType ||
+      educationLevel ||
+      governanceType ||
+      annexStatus ||
+      status !== "active"
   );
 
   const columns: DataColumn<OrgUnitRow>[] = [
@@ -147,7 +158,17 @@ export default async function OrgUnitsPage({
     {
       key: "isActive",
       header: "وضعیت",
-      render: (row) => <StatusBadge active={row.isActive !== false} />,
+      render: (row) =>
+        onlyDeleted ? (
+          <span className="inline-flex items-center gap-2">
+            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200/70">
+              بایگانی‌شده
+            </span>
+            {canEdit ? <RestoreOrgUnitButton orgUnitId={row.id} /> : null}
+          </span>
+        ) : (
+          <StatusBadge active={row.isActive !== false} />
+        ),
     },
   ];
 
@@ -169,11 +190,13 @@ export default async function OrgUnitsPage({
             status={status}
             educationLevel={educationLevel}
             governanceType={governanceType}
+            annexStatus={annexStatus}
             educationLevels={educationLevels}
             options={{
               unitTypes: catalogOptions.unit_type,
               governanceTypes: catalogOptions.governance_type,
               educationLevels: catalogOptions.education_level,
+              annexStatuses: catalogOptions.annex_status,
             }}
           />
           {canEdit ? (
@@ -245,6 +268,7 @@ export default async function OrgUnitsPage({
             status: status !== "active" ? status : "",
             educationLevel,
             governanceType,
+            annexStatus,
           }}
         />
       </section>

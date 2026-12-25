@@ -85,6 +85,8 @@ vi.mock("@/modules/catalogs/service", () => ({
     employment_state: [],
     payroll_status: [],
     occupational_category: [],
+    job_family: [],
+    post_title: [],
   }),
 }));
 
@@ -222,6 +224,23 @@ describe("Personnel entry form", () => {
     expect(
       screen.getByLabelText("کد ملی").getAttribute("aria-invalid")
     ).toBe("true");
+    expect(createPersonnelMock).not.toHaveBeenCalled();
+  });
+
+  it("validates email and postal code inline and offers save-and-new", async () => {
+    render(await NewPersonnelPage());
+
+    expect(screen.getByRole("button", { name: "ثبت و افزودن بعدی" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("ایمیل"), {
+      target: { value: "not-an-email" },
+    });
+    fireEvent.change(screen.getByLabelText("کد پستی"), {
+      target: { value: "123" },
+    });
+    fireEvent.submit(document.querySelector("form")!);
+
+    expect(await screen.findByText("نشانی ایمیل معتبر نیست.")).toBeTruthy();
+    expect(screen.getByText("کد پستی باید دقیقاً ۱۰ رقم باشد.")).toBeTruthy();
     expect(createPersonnelMock).not.toHaveBeenCalled();
   });
 

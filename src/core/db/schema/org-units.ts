@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  type AnyPgColumn,
   index,
   integer,
   jsonb,
@@ -22,6 +23,11 @@ export const orgUnits = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     externalKey: uuid("external_key"),
+    dependencyParentKey: uuid("dependency_parent_key"),
+    parentSchoolId: uuid("parent_school_id").references(
+      (): AnyPgColumn => orgUnits.id,
+      { onDelete: "set null" }
+    ),
     unitCode: varchar("unit_code", { length: 32 }).notNull(),
     parentUnitCode: varchar("parent_unit_code", { length: 32 }),
     name: varchar("name", { length: 200 }).notNull(),
@@ -31,6 +37,7 @@ export const orgUnits = pgTable(
     district: varchar("district", { length: 120 }),
     educationLevel: varchar("education_level", { length: 64 }),
     modality: varchar("modality", { length: 64 }),
+    subModality: varchar("sub_modality", { length: 64 }),
     genderType: varchar("gender_type", { length: 32 }),
     shiftType: varchar("shift_type", { length: 32 }),
     subShiftType: varchar("sub_shift_type", { length: 64 }),
@@ -56,6 +63,10 @@ export const orgUnits = pgTable(
     kitchenCount: integer("kitchen_count").notNull().default(0),
     diningHallCount: integer("dining_hall_count").notNull().default(0),
     janitorRoomCount: integer("janitor_room_count").notNull().default(0),
+    classroomCount: integer("classroom_count").notNull().default(0),
+    computerRoomCount: integer("computer_room_count").notNull().default(0),
+    isShahed: boolean("is_shahed").notNull().default(false),
+    isQuranic: boolean("is_quranic").notNull().default(false),
 
     extraData: jsonb("extra_data").$type<Record<string, unknown>>(),
     sourceMeta: jsonb("source_meta").$type<SourceMeta>(),
@@ -93,6 +104,9 @@ export const orgUnits = pgTable(
     index("org_units_name_active_idx")
       .on(table.name)
       .where(sql`${table.deletedAt} IS NULL`),
+    index("org_units_parent_school_active_idx")
+      .on(table.parentSchoolId)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.parentSchoolId} IS NOT NULL`),
   ]
 );
 

@@ -15,6 +15,8 @@ const nonNegativeInt = z.coerce.number().int().min(0).max(100000).optional();
 
 export const createOrgUnitSchema = z.object({
   externalKey: z.string().uuid("شناسه خارجی واحد نامعتبر است.").optional().nullable(),
+  dependencyParentKey: z.string().uuid("شناسه مدرسه مادر نامعتبر است.").optional().nullable(),
+  parentSchoolId: z.string().uuid("مدرسه مادر نامعتبر است.").optional().nullable(),
   unitCode: z
     .string()
     .trim()
@@ -40,6 +42,7 @@ export const createOrgUnitSchema = z.object({
   district: optionalNormalizedText(120),
   educationLevel: optionalNormalizedText(64),
   modality: optionalNormalizedText(64),
+  subModality: optionalNormalizedText(64),
   genderType: optionalNormalizedText(32),
   shiftType: optionalNormalizedText(32),
   subShiftType: optionalNormalizedText(64),
@@ -79,6 +82,10 @@ export const createOrgUnitSchema = z.object({
   kitchenCount: nonNegativeInt,
   diningHallCount: nonNegativeInt,
   janitorRoomCount: nonNegativeInt,
+  classroomCount: nonNegativeInt,
+  computerRoomCount: nonNegativeInt,
+  isShahed: z.boolean().optional(),
+  isQuranic: z.boolean().optional(),
 });
 
 export const updateOrgUnitSchema = createOrgUnitSchema

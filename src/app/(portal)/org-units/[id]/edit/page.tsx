@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { NotFoundError } from "@/core/rbac/permissions";
+import { hasPermission, NotFoundError } from "@/core/rbac/permissions";
 import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
-import { getOrgUnitDetail } from "@/modules/org-units/service";
+import {
+  getOrgUnitDetail,
+  listOrgUnitOptions,
+} from "@/modules/org-units/service";
 import { requirePageUser } from "../../../access";
 import { OrgUnitForm } from "../../org-unit-form";
 
@@ -12,6 +15,7 @@ const ORG_UNIT_CATALOG_CATEGORIES = [
   "unit_subtype",
   "education_level",
   "modality",
+  "sub_modality",
   "governance_type",
   "gender_type",
   "shift_type",
@@ -19,6 +23,7 @@ const ORG_UNIT_CATALOG_CATEGORIES = [
   "location_type",
   "annex_status",
   "complex_type",
+  "activity_status",
 ] as const;
 
 export default async function EditOrgUnitPage({
@@ -31,10 +36,12 @@ export default async function EditOrgUnitPage({
 
   let unit;
   let catalogOptions;
+  let parentSchoolOptions;
   try {
-    [unit, catalogOptions] = await Promise.all([
+    [unit, catalogOptions, parentSchoolOptions] = await Promise.all([
       getOrgUnitDetail(user, id),
       listCatalogOptionsByCategories(user, ORG_UNIT_CATALOG_CATEGORIES),
+      listOrgUnitOptions(user, { onlyActive: false }),
     ]);
   } catch (err) {
     if (err instanceof NotFoundError) {
@@ -60,7 +67,13 @@ export default async function EditOrgUnitPage({
         </p>
       </header>
 
-      <OrgUnitForm mode="edit" unit={unit} catalogOptions={catalogOptions} />
+      <OrgUnitForm
+        mode="edit"
+        unit={unit}
+        catalogOptions={catalogOptions}
+        parentSchoolOptions={parentSchoolOptions}
+        canManageCatalogs={hasPermission(user, "admin:manage_catalogs")}
+      />
     </main>
   );
 }

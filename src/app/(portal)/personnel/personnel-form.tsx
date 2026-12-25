@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Button, Input } from "glisse";
 import { FieldError } from "@/components/ui/field-error";
 import { JalaliDateInput } from "@/components/ui/jalali-date-input";
+import { QuickAddCatalogDialog } from "@/components/ui/quick-add-catalog-dialog";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
@@ -25,7 +26,10 @@ import {
   validateIranianMobile,
   validateIranianNationalCode,
 } from "@/core/normalization";
-import { buildSelectOptionsWithCurrent } from "@/modules/catalogs/categories";
+import {
+  buildSelectOptionsWithCurrent,
+  type CatalogCategoryKey,
+} from "@/modules/catalogs/categories";
 import {
   createPersonnelAction,
   updatePersonnelAction,
@@ -42,8 +46,14 @@ export interface PersonnelFormPerson {
   fatherName: string | null;
   gender: string | null;
   birthDate: Date | null;
+  hireDate?: Date | null;
+  retirementDate?: Date | null;
   mobile: string | null;
   phone: string | null;
+  email?: string | null;
+  postalCode?: string | null;
+  address?: string | null;
+  destinationOrgUnit?: string | null;
   staffCategory: string;
   employmentType: string | null;
   employmentStatus: string;
@@ -79,6 +89,8 @@ export interface PersonnelCatalogOptions {
   employment_state?: readonly { value: string; label: string }[];
   payroll_status?: readonly { value: string; label: string }[];
   occupational_category?: readonly { value: string; label: string }[];
+  job_family?: readonly { value: string; label: string }[];
+  post_title?: readonly { value: string; label: string }[];
 }
 
 export interface PersonnelFormProps {
@@ -87,6 +99,7 @@ export interface PersonnelFormProps {
   positions: readonly { id: string; title: string }[];
   disciplines: readonly { id: string; name: string }[];
   catalogOptions?: PersonnelCatalogOptions;
+  canManageCatalogs?: boolean;
 }
 
 const labelClass = "text-[13px] font-medium text-slate-700";
@@ -113,12 +126,28 @@ function validatePersonnelForm(data: FormData): Record<string, string> {
     errors.mobile = "شماره همراه معتبر نیست؛ نمونه درست: 09121234567";
   }
 
-  const birthDate = str("birthDate");
-  if (birthDate) {
-    try {
-      parseJalaliDate(birthDate);
-    } catch {
-      errors.birthDate = "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01";
+  const email = str("email");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.email = "نشانی ایمیل معتبر نیست.";
+  }
+
+  const rawPostal = str("postalCode");
+  if (rawPostal && !/^\d{10}$/.test(normalizeDigits(rawPostal).replace(/\D/g, ""))) {
+    errors.postalCode = "کد پستی باید دقیقاً ۱۰ رقم باشد.";
+  }
+
+  for (const [key, label] of [
+    ["birthDate", "تاریخ تولد"],
+    ["hireDate", "تاریخ استخدام"],
+    ["retirementDate", "تاریخ بازنشستگی"],
+  ] as const) {
+    const val = str(key);
+    if (val) {
+      try {
+        parseJalaliDate(val);
+      } catch {
+        errors[key] = `${label} شمسی معتبر نیست؛ نمونه درست: 1405/01/01`;
+      }
     }
   }
 
@@ -147,6 +176,10 @@ function validatePersonnelForm(data: FormData): Record<string, string> {
 
 function mapServerPersonnelError(message: string): Record<string, string> {
   if (message.includes("تاریخ تولد")) return { birthDate: message };
+  if (message.includes("تاریخ استخدام")) return { hireDate: message };
+  if (message.includes("تاریخ بازنشستگی")) return { retirementDate: message };
+  if (message.includes("ایمیل")) return { email: message };
+  if (message.includes("کد پستی")) return { postalCode: message };
   if (message.includes("کد ملی")) return { nationalCode: message };
   if (message.includes("شماره پرسنلی")) return { personnelCode: message };
   if (message.includes("همراه")) return { mobile: message };
@@ -189,16 +222,33 @@ function SelectField({
   name,
   items,
   defaultValue,
+  value,
+  onValueChange,
+  searchable,
+  onQuickAdd,
 }: {
   label: string;
   name: string;
   items: readonly { value: string; label: string }[];
   defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  searchable?: boolean;
+  onQuickAdd?: (initialLabel: string) => void;
 }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className={labelClass}>{label}</span>
-      <Select name={name} items={items} defaultValue={defaultValue} size="lg" />
+      <Select
+        name={name}
+        items={items}
+        defaultValue={defaultValue}
+        value={value}
+        onValueChange={onValueChange}
+        searchable={searchable}
+        onQuickAdd={onQuickAdd}
+        size="lg"
+      />
     </label>
   );
 }
@@ -225,6 +275,7 @@ export function PersonnelForm({
   positions,
   disciplines,
   catalogOptions,
+  canManageCatalogs = false,
 }: PersonnelFormProps) {
   const isEdit = mode === "edit" && Boolean(person);
   const [disciplineFilter, setDisciplineFilter] = useState("");
@@ -234,6 +285,17 @@ export function PersonnelForm({
   const [selectedDisciplines, setSelectedDisciplines] = useState<string[]>(
     () => (person?.qualifiedDisciplines ?? []).map((item) => item.id)
   );
+  const [extraOptions, setExtraOptions] = useState<
+    Partial<Record<CatalogCategoryKey, Array<{ value: string; label: string }>>>
+  >({});
+  const [selectedOverrides, setSelectedOverrides] = useState<
+    Partial<Record<string, string>>
+  >({});
+  const [quickAddState, setQuickAddState] = useState<{
+    category: CatalogCategoryKey;
+    fieldName: string;
+    initialLabel: string;
+  } | null>(null);
   const [state, formAction, pending] = useActionState<
     PersonnelFormState,
     FormData
@@ -262,7 +324,12 @@ export function PersonnelForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    const submitter = (event.nativeEvent as SubmitEvent)
+      .submitter as HTMLButtonElement | null;
     const data = new FormData(form);
+    if (submitter?.name && submitter?.value) {
+      data.set(submitter.name, submitter.value);
+    }
     const errors = validatePersonnelForm(data);
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -293,7 +360,27 @@ export function PersonnelForm({
     })),
   ];
 
-  const staffCategoryItems = buildSelectOptionsWithCurrent(
+  function mergeOptions(
+    category: CatalogCategoryKey,
+    base: readonly { value: string; label: string }[] | undefined,
+    currentValue?: string | null,
+    emptyLabel?: string
+  ) {
+    return buildSelectOptionsWithCurrent(
+      [...(base ?? []), ...(extraOptions[category] ?? [])],
+      currentValue,
+      emptyLabel
+    );
+  }
+
+  function quickAddHandler(category: CatalogCategoryKey, fieldName: string) {
+    if (!canManageCatalogs) return undefined;
+    return (initialLabel: string) =>
+      setQuickAddState({ category, fieldName, initialLabel });
+  }
+
+  const staffCategoryItems = mergeOptions(
+    "staff_category",
     catalogOptions?.staff_category?.length
       ? catalogOptions.staff_category
       : [
@@ -303,43 +390,81 @@ export function PersonnelForm({
         ],
     person?.staffCategory ?? "school_staff"
   );
-  const genderItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.person_gender ?? [],
+  const genderItems = mergeOptions(
+    "person_gender",
+    catalogOptions?.person_gender,
     person?.gender,
     "نامشخص"
   );
-  const employmentStatusItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.employment_status ?? [],
+  const employmentStatusItems = mergeOptions(
+    "employment_status",
+    catalogOptions?.employment_status,
     person?.employmentStatus ?? "شاغل"
   );
-  const employmentTypeItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.employment_type ?? [],
+  const employmentTypeItems = mergeOptions(
+    "employment_type",
+    catalogOptions?.employment_type,
     person?.employmentType,
     "نامشخص"
   );
-  const currentStatusItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.current_status ?? [],
+  const currentStatusItems = mergeOptions(
+    "current_status",
+    catalogOptions?.current_status,
     person?.currentStatus,
     "نامشخص"
   );
-  const employmentStateItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.employment_state ?? [],
+  const employmentStateItems = mergeOptions(
+    "employment_state",
+    catalogOptions?.employment_state,
     person?.employmentState,
     "نامشخص"
   );
-  const payrollStatusItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.payroll_status ?? [],
+  const payrollStatusItems = mergeOptions(
+    "payroll_status",
+    catalogOptions?.payroll_status,
     person?.payrollStatus,
     "نامشخص"
   );
-  const degreeItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.degree ?? [],
+  const degreeItems = mergeOptions(
+    "degree",
+    catalogOptions?.degree,
     person?.degree,
     "نامشخص"
   );
-  const occupationalCategoryItems = buildSelectOptionsWithCurrent(
-    catalogOptions?.occupational_category ?? [],
+  const occupationalCategoryItems = mergeOptions(
+    "occupational_category",
+    catalogOptions?.occupational_category,
     person?.occupationalCategory,
+    "نامشخص"
+  );
+  const primaryJobFamilyItems = mergeOptions(
+    "job_family",
+    catalogOptions?.job_family,
+    person?.primaryJobFamily,
+    "نامشخص"
+  );
+  const currentJobFamilyItems = mergeOptions(
+    "job_family",
+    catalogOptions?.job_family,
+    person?.currentJobFamily,
+    "نامشخص"
+  );
+  const teachingJobFamilyItems = mergeOptions(
+    "job_family",
+    catalogOptions?.job_family,
+    person?.teachingJobFamily,
+    "نامشخص"
+  );
+  const primaryPostTitleItems = mergeOptions(
+    "post_title",
+    catalogOptions?.post_title,
+    person?.primaryPostTitle,
+    "نامشخص"
+  );
+  const educationalPostTitleItems = mergeOptions(
+    "post_title",
+    catalogOptions?.post_title,
+    person?.educationalPostTitle,
     "نامشخص"
   );
 
@@ -353,6 +478,7 @@ export function PersonnelForm({
     : disciplines;
 
   return (
+    <>
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {isEdit && person ? (
         <input type="hidden" name="personnelId" value={person.id} />
@@ -430,7 +556,37 @@ export function PersonnelForm({
             inputMode="tel"
             defaultValue={person?.phone ?? ""}
           />
+          <TextField
+            label="ایمیل"
+            name="email"
+            dir="ltr"
+            type="email"
+            placeholder="name@example.com"
+            defaultValue={person?.email ?? ""}
+            error={fieldErrors.email}
+            onClearError={clearError}
+          />
+          <TextField
+            label="کد پستی"
+            name="postalCode"
+            dir="ltr"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="10 رقم"
+            defaultValue={person?.postalCode ?? ""}
+            error={fieldErrors.postalCode}
+            onClearError={clearError}
+          />
         </ResponsiveFormGrid>
+        <label className="flex flex-col gap-1.5">
+          <span className={labelClass}>نشانی</span>
+          <textarea
+            name="address"
+            rows={2}
+            defaultValue={person?.address ?? ""}
+            className="rounded-xl border border-white/60 bg-white/55 px-3 py-2 text-sm text-slate-800 outline-none backdrop-blur transition-colors placeholder:text-slate-400 focus:border-sky-400"
+          />
+        </label>
       </Section>
 
       <Section title="وضعیت استخدامی">
@@ -445,31 +601,82 @@ export function PersonnelForm({
             label="وضعیت اشتغال"
             name="employmentStatus"
             items={employmentStatusItems}
+            value={selectedOverrides.employmentStatus}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, employmentStatus: val }))
+            }
+            onQuickAdd={quickAddHandler("employment_status", "employmentStatus")}
             defaultValue={person?.employmentStatus ?? "شاغل"}
           />
           <SelectField
             label="نوع استخدام"
             name="employmentType"
             items={employmentTypeItems}
+            value={selectedOverrides.employmentType}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, employmentType: val }))
+            }
+            onQuickAdd={quickAddHandler("employment_type", "employmentType")}
             defaultValue={person?.employmentType ?? ""}
           />
           <SelectField
             label="وضعیت جاری"
             name="currentStatus"
             items={currentStatusItems}
+            value={selectedOverrides.currentStatus}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, currentStatus: val }))
+            }
+            onQuickAdd={quickAddHandler("current_status", "currentStatus")}
             defaultValue={person?.currentStatus ?? ""}
           />
           <SelectField
             label="حالت اشتغال"
             name="employmentState"
             items={employmentStateItems}
+            value={selectedOverrides.employmentState}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, employmentState: val }))
+            }
+            onQuickAdd={quickAddHandler("employment_state", "employmentState")}
             defaultValue={person?.employmentState ?? ""}
           />
           <SelectField
             label="وضعیت حقوق‌بگیری"
             name="payrollStatus"
             items={payrollStatusItems}
+            value={selectedOverrides.payrollStatus}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, payrollStatus: val }))
+            }
+            onQuickAdd={quickAddHandler("payroll_status", "payrollStatus")}
             defaultValue={person?.payrollStatus ?? ""}
+          />
+          <div className="flex flex-col gap-1">
+            <JalaliDateInput
+              id="hireDate"
+              name="hireDate"
+              label="تاریخ استخدام (شمسی)"
+              value={person?.hireDate ?? null}
+            />
+            <FieldError id="hireDate-error" message={fieldErrors.hireDate} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <JalaliDateInput
+              id="retirementDate"
+              name="retirementDate"
+              label="تاریخ بازنشستگی (شمسی)"
+              value={person?.retirementDate ?? null}
+            />
+            <FieldError
+              id="retirementDate-error"
+              message={fieldErrors.retirementDate}
+            />
+          </div>
+          <TextField
+            label="واحد مقصد مأموریت / انتقال"
+            name="destinationOrgUnit"
+            defaultValue={person?.destinationOrgUnit ?? ""}
           />
         </ResponsiveFormGrid>
       </Section>
@@ -480,6 +687,11 @@ export function PersonnelForm({
             label="مدرک تحصیلی"
             name="degree"
             items={degreeItems}
+            value={selectedOverrides.degree}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, degree: val }))
+            }
+            onQuickAdd={quickAddHandler("degree", "degree")}
             defaultValue={person?.degree ?? ""}
           />
           <TextField
@@ -491,32 +703,75 @@ export function PersonnelForm({
             label="رسته"
             name="occupationalCategory"
             items={occupationalCategoryItems}
+            value={selectedOverrides.occupationalCategory}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, occupationalCategory: val }))
+            }
+            onQuickAdd={quickAddHandler(
+              "occupational_category",
+              "occupationalCategory"
+            )}
             defaultValue={person?.occupationalCategory ?? ""}
           />
-          <TextField
+          <SelectField
             label="رشته شغلی اصلی"
             name="primaryJobFamily"
+            items={primaryJobFamilyItems}
+            value={selectedOverrides.primaryJobFamily}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, primaryJobFamily: val }))
+            }
+            onQuickAdd={quickAddHandler("job_family", "primaryJobFamily")}
             defaultValue={person?.primaryJobFamily ?? ""}
+            searchable
           />
-          <TextField
+          <SelectField
             label="رشته شغلی فعلی"
             name="currentJobFamily"
+            items={currentJobFamilyItems}
+            value={selectedOverrides.currentJobFamily}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, currentJobFamily: val }))
+            }
+            onQuickAdd={quickAddHandler("job_family", "currentJobFamily")}
             defaultValue={person?.currentJobFamily ?? ""}
+            searchable
           />
-          <TextField
+          <SelectField
             label="رشته شغلی آموزشی"
             name="teachingJobFamily"
+            items={teachingJobFamilyItems}
+            value={selectedOverrides.teachingJobFamily}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, teachingJobFamily: val }))
+            }
+            onQuickAdd={quickAddHandler("job_family", "teachingJobFamily")}
             defaultValue={person?.teachingJobFamily ?? ""}
+            searchable
           />
-          <TextField
+          <SelectField
             label="پست اصلی"
             name="primaryPostTitle"
+            items={primaryPostTitleItems}
+            value={selectedOverrides.primaryPostTitle}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, primaryPostTitle: val }))
+            }
+            onQuickAdd={quickAddHandler("post_title", "primaryPostTitle")}
             defaultValue={person?.primaryPostTitle ?? ""}
+            searchable
           />
-          <TextField
+          <SelectField
             label="پست آموزشی"
             name="educationalPostTitle"
+            items={educationalPostTitleItems}
+            value={selectedOverrides.educationalPostTitle}
+            onValueChange={(val) =>
+              setSelectedOverrides((p) => ({ ...p, educationalPostTitle: val }))
+            }
+            onQuickAdd={quickAddHandler("post_title", "educationalPostTitle")}
             defaultValue={person?.educationalPostTitle ?? ""}
+            searchable
           />
         </ResponsiveFormGrid>
       </Section>
@@ -528,18 +783,21 @@ export function PersonnelForm({
             name="primaryPositionId"
             items={positionItems}
             defaultValue={person?.primaryPositionId ?? ""}
+            searchable
           />
           <SelectField
             label="رشته اصلی"
             name="primaryDisciplineId"
             items={disciplineItems}
             defaultValue={person?.primaryDisciplineId ?? ""}
+            searchable
           />
           <SelectField
             label="رشته فعلی"
             name="currentDisciplineId"
             items={disciplineItems}
             defaultValue={person?.currentDisciplineId ?? ""}
+            searchable
           />
           <TextField
             label="موظفی پیش‌فرض (ساعت)"
@@ -693,9 +951,28 @@ export function PersonnelForm({
       </Section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="filled" size="lg" loading={pending}>
+        <Button
+          type="submit"
+          name="intent"
+          value="save"
+          variant="filled"
+          size="lg"
+          loading={pending}
+        >
           {isEdit ? "ذخیره تغییرات" : "ثبت پرسنل"}
         </Button>
+        {!isEdit ? (
+          <Button
+            type="submit"
+            name="intent"
+            value="save_and_new"
+            variant="glass"
+            size="lg"
+            loading={pending}
+          >
+            ثبت و افزودن بعدی
+          </Button>
+        ) : null}
         <Link
           href={isEdit && person ? `/personnel/${person.id}` : "/personnel"}
           className="rounded-full px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
@@ -704,5 +981,24 @@ export function PersonnelForm({
         </Link>
       </div>
     </form>
+
+    <QuickAddCatalogDialog
+      category={quickAddState?.category ?? null}
+      initialLabel={quickAddState?.initialLabel}
+      onClose={() => setQuickAddState(null)}
+      onCreated={(category, item) => {
+        setExtraOptions((prev) => ({
+          ...prev,
+          [category]: [...(prev[category] ?? []), item],
+        }));
+        if (quickAddState) {
+          setSelectedOverrides((prev) => ({
+            ...prev,
+            [quickAddState.fieldName]: item.value,
+          }));
+        }
+      }}
+    />
+  </>
   );
 }

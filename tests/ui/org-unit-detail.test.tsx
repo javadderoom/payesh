@@ -130,6 +130,16 @@ const unit = {
   kitchenCount: 0,
   diningHallCount: 0,
   janitorRoomCount: 1,
+  classroomCount: 10,
+  computerRoomCount: 2,
+  isShahed: true,
+  isQuranic: true,
+  activityStatus: "فعال",
+  parentSchool: { id: "ou-parent", unitCode: "96000001", name: "دبستان مادر" },
+  annexes: [
+    { id: "ou-annex", unitCode: "28011205", name: "ضمیمه شماره یک", isActive: true, studentCount: 40 },
+  ],
+  sourceMeta: { sourceType: "automated_connector", manualOverrides: ["phone"] },
   isActive: true,
   createdAt: new Date("2026-09-01T00:00:00Z"),
   updatedAt: new Date("2026-09-02T00:00:00Z"),
@@ -247,6 +257,17 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getByText("کامپیوتر سایت: ۱۲")).toBeTruthy();
     expect(screen.getByText("دانش‌آموز خوابگاهی: ۸")).toBeTruthy();
     expect(screen.getByText("دانش‌آموز تلفیقی: ۳")).toBeTruthy();
+    expect(screen.getByText("کلاس درس: ۱۰")).toBeTruthy();
+    expect(screen.getByText("اتاق رایانه: ۲")).toBeTruthy();
+    expect(screen.getByText("شاهد")).toBeTruthy();
+    expect(screen.getByText("قرآنی")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /دبستان مادر/ }).getAttribute("href")).toBe(
+      "/org-units/ou-parent"
+    );
+    expect(screen.getByRole("link", { name: /ضمیمه شماره یک/ }).getAttribute("href")).toBe(
+      "/org-units/ou-annex"
+    );
+    expect(screen.getByText("phone")).toBeTruthy();
     expect(screen.getByRole("link", { name: /ویرایش واحد/ }).getAttribute("href")).toBe(
       "/org-units/ou-1/edit"
     );

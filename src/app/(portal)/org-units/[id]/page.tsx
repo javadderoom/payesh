@@ -103,6 +103,8 @@ export default async function OrgUnitDetailPage({
   const balanceHours = totalAssignedHours - totalNeedHours;
 
   const facilities = [
+    { label: "کلاس درس", count: unit.classroomCount },
+    { label: "اتاق رایانه", count: unit.computerRoomCount },
     { label: "دانش‌آموز خوابگاهی", count: unit.dormStudentCount },
     { label: "دانش‌آموز تلفیقی", count: unit.inclusiveStudentCount },
     { label: "آزمایشگاه", count: unit.labCount },
@@ -112,6 +114,7 @@ export default async function OrgUnitDetailPage({
     { label: "سلف سرویس", count: unit.diningHallCount },
     { label: "اتاق سرایداری", count: unit.janitorRoomCount },
   ].filter((item) => typeof item.count === "number" && item.count > 0);
+  const manualOverrides = unit.sourceMeta?.manualOverrides ?? [];
 
   const shiftLabel = [unit.shiftType, unit.subShiftType]
     .filter(Boolean)
@@ -290,7 +293,13 @@ export default async function OrgUnitDetailPage({
       >
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetaItem label="دوره تحصیلی" value={unit.educationLevel ?? "—"} />
-          <MetaItem label="شیوه / حالت" value={unit.modality ?? "—"} />
+          <MetaItem
+            label="شیوه / زیرشیوه"
+            value={
+              [unit.modality, unit.subModality].filter(Boolean).join(" / ") || "—"
+            }
+          />
+          <MetaItem label="شرح وضعیت فعالیت" value={unit.activityStatus ?? "—"} />
           <MetaItem label="نوع اداره" value={unit.governanceType ?? "—"} />
           <MetaItem label="جنسیت" value={unit.genderType ?? "—"} />
           <MetaItem label="نوبت / زیرنوبت" value={shiftLabel || "—"} />
@@ -306,7 +315,25 @@ export default async function OrgUnitDetailPage({
             }
           />
           <MetaItem
-            label="کد واحد مادر"
+            label="مدرسه مادر"
+            value={
+              unit.parentSchool ? (
+                <Link
+                  href={`/org-units/${unit.parentSchool.id}`}
+                  className="font-medium text-sky-800 hover:underline"
+                >
+                  {unit.parentSchool.name}{" "}
+                  <span dir="ltr" className="inline-block text-[11px] text-slate-500">
+                    ({unit.parentSchool.unitCode})
+                  </span>
+                </Link>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="کد منطقه / واحد مادر"
             value={
               unit.parentUnitCode ? (
                 <span dir="ltr" className="inline-block">
@@ -378,14 +405,61 @@ export default async function OrgUnitDetailPage({
           </div>
         </dl>
 
-        {facilities.length > 0 ? (
+        {facilities.length > 0 || unit.isShahed || unit.isQuranic ? (
           <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+            {unit.isShahed ? (
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200/70">
+                شاهد
+              </span>
+            ) : null}
+            {unit.isQuranic ? (
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/70">
+                قرآنی
+              </span>
+            ) : null}
             {facilities.map((item) => (
               <span
                 key={item.label}
                 className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 ring-1 ring-slate-200/70"
               >
                 {item.label}: {numberFa.format(item.count)}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {unit.annexes && unit.annexes.length > 0 ? (
+          <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+            <p className="text-[11px] font-medium text-slate-500">
+              مدارس / واحدهای ضمیمه ({numberFa.format(unit.annexes.length)})
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {unit.annexes.map((annex) => (
+                <Link
+                  key={annex.id}
+                  href={`/org-units/${annex.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 ring-1 ring-sky-200/70 hover:bg-sky-100"
+                >
+                  <span>{annex.name}</span>
+                  <span dir="ltr" className="text-[10px] text-sky-600">
+                    {annex.unitCode}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {manualOverrides.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            <span>ویرایش دستی‌شده (محافظت‌شده در ایمپورت):</span>
+            {manualOverrides.map((field) => (
+              <span
+                key={field}
+                dir="ltr"
+                className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] text-amber-800 ring-1 ring-amber-200/70"
+              >
+                {field}
               </span>
             ))}
           </div>

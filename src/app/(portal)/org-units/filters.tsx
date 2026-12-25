@@ -11,12 +11,14 @@ const STATUS_ITEMS = [
   { value: "active", label: "فعال" },
   { value: "inactive", label: "غیرفعال" },
   { value: "all", label: "همه" },
+  { value: "archived", label: "بایگانی‌شده" },
 ];
 
 export interface OrgUnitFilterOptions {
   unitTypes?: readonly { value: string; label: string }[];
   governanceTypes?: readonly { value: string; label: string }[];
   educationLevels?: readonly { value: string; label: string }[];
+  annexStatuses?: readonly { value: string; label: string }[];
 }
 
 /** Search and org-unit filters powered by DB-backed catalogs. */
@@ -26,14 +28,16 @@ export function OrgUnitFilters({
   status = "active",
   educationLevel = "",
   governanceType = "",
+  annexStatus = "",
   educationLevels = [],
   options,
 }: {
   search?: string;
   unitType?: string;
-  status?: "active" | "inactive" | "all";
+  status?: "active" | "inactive" | "all" | "archived";
   educationLevel?: string;
   governanceType?: string;
+  annexStatus?: string;
   educationLevels?: readonly string[];
   options?: OrgUnitFilterOptions;
 }) {
@@ -48,6 +52,11 @@ export function OrgUnitFilters({
     options?.governanceTypes ?? [],
     governanceType,
     "همه"
+  );
+  const annexStatusItems = buildSelectOptionsWithCurrent(
+    options?.annexStatuses ?? [],
+    annexStatus,
+    "همه وضعیت‌ها"
   );
 
   const catalogLevels = options?.educationLevels ?? [];
@@ -68,6 +77,7 @@ export function OrgUnitFilters({
     unitType,
     educationLevel,
     governanceType,
+    annexStatus,
     status !== "active" ? status : "",
   ].filter(Boolean).length;
 
@@ -131,6 +141,18 @@ export function OrgUnitFilters({
             name="governanceType"
             items={governanceItems}
             defaultValue={governanceType}
+            size="lg"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-slate-700">
+            وضعیت ضمیمه
+          </span>
+          <Select
+            name="annexStatus"
+            items={annexStatusItems}
+            defaultValue={annexStatus}
             size="lg"
           />
         </label>

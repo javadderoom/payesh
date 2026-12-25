@@ -9,7 +9,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Plus, Search } from "lucide-react";
+import { normalizeDigits, normalizePersianText } from "@/core/normalization";
 
 export interface SelectItem {
   value: string;
@@ -27,6 +28,12 @@ export interface SelectProps {
   /** Initial value when uncontrolled; the first item when omitted. */
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  /** Enable in-dropdown search (defaults to true when there are more than 12 items). */
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  /** Optional quick-add handler shown at the bottom of the dropdown for admins. */
+  onQuickAdd?: (initialLabel: string) => void;
+  quickAddLabel?: string;
   size?: "sm" | "md" | "lg";
   disabled?: boolean;
   id?: string;
@@ -62,6 +69,10 @@ export function Select({
   value: valueProp,
   defaultValue,
   onValueChange,
+  searchable,
+  searchPlaceholder = "جستجو…",
+  onQuickAdd,
+  quickAddLabel = "افزودن مورد جدید",
   size = "md",
   disabled = false,
   id,
@@ -76,6 +87,7 @@ export function Select({
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const initialValue = defaultValue ?? items[0]?.value ?? "";
   const initialRef = useRef(initialValue);
@@ -86,11 +98,25 @@ export function Select({
   const value = isControlled ? valueProp : innerValue;
 
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [placement, setPlacement] = useState<Placement | null>(null);
   // Inside a native dialog (the phone filter sheet) a fixed popover would be
   // painted under the dialog's top layer, so the list opens inline instead.
   const [inline, setInline] = useState(false);
+
+  const showSearch = searchable ?? items.length > 12;
+  const normalizedQuery = showSearch
+    ? normalizeDigits(normalizePersianText(searchQuery)).toLowerCase()
+    : "";
+  const visibleItems = normalizedQuery
+    ? items.filter((item) => {
+        const haystack = normalizeDigits(
+          normalizePersianText(item.label)
+        ).toLowerCase();
+        return haystack.includes(normalizedQuery);
+      })
+    : items;
 
   const selectedIndex = items.findIndex((item) => item.value === value);
   const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : items[0];
@@ -117,9 +143,9 @@ export function Select({
     const side: Placement["side"] =
       spaceBelow >= 220 || spaceBelow >= spaceAbove ? "bottom" : "top";
     const room = side === "bottom" ? spaceBelow : spaceAbove;
-    const maxHeight = Math.max(120, Math.min(320, room));
+    const maxHeight = Math.max(140, Math.min(340, room));
     const width = Math.min(
-      Math.max(rect.width, 200),
+      Math.max(rect.width, 220),
       viewportWidth - margin * 2
     );
     const left = Math.min(
@@ -138,6 +164,7 @@ export function Select({
   }, []);
 
   const openPanel = useCallback(() => {
+    setSearchQuery("");
     const selected = items.findIndex((item) => item.value === value);
     const firstEnabled = items.findIndex((item) => !item.disabled);
     setActiveIndex(
@@ -150,13 +177,14 @@ export function Select({
 
   const choose = useCallback(
     (index: number) => {
-      const item = items[index];
+      const item = visibleItems[index];
       if (!item || item.disabled) return;
       if (item.value !== value) setValue(item.value);
       setOpen(false);
+      setSearchQuery("");
       triggerRef.current?.focus();
     },
-    [items, setValue, value]
+    [setValue, value, visibleItems]
   );
 
   // A form reset (after a successful save, for example) must also reset the
@@ -174,6 +202,9 @@ export function Select({
   // Close on a press outside the trigger and the panel.
   useEffect(() => {
     if (!open) return;
+    if (showSearch) {
+      window.setTimeout(() => searchRef.current?.focus(), 0);
+    }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (
@@ -186,7 +217,7 @@ export function Select({
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+  }, [open, showSearch]);
 
   // Keep the fixed panel glued to the trigger while a page or sheet scrolls.
   useEffect(() => {
@@ -209,12 +240,12 @@ export function Select({
   }, [open, activeIndex, baseId]);
 
   const moveActive = (step: 1 | -1) => {
-    if (!items.length) return;
+    if (!visibleItems.length) return;
     let cursor =
-      activeIndex >= 0 ? activeIndex : step === 1 ? -1 : items.length;
-    for (let count = 0; count < items.length; count += 1) {
-      cursor = (cursor + step + items.length) % items.length;
-      if (!items[cursor].disabled) {
+      activeIndex >= 0 ? activeIndex : step === 1 ? -1 : visibleItems.length;
+    for (let count = 0; count < visibleItems.length; count += 1) {
+      cursor = (cursor + step + visibleItems.length) % visibleItems.length;
+      if (!visibleItems[cursor].disabled) {
         setActiveIndex(cursor);
         return;
       }
@@ -235,22 +266,25 @@ export function Select({
         else openPanel();
         break;
       case "Home":
-        if (open) {
+        if (open && event.target !== searchRef.current) {
           event.preventDefault();
-          setActiveIndex(items.findIndex((item) => !item.disabled));
+          setActiveIndex(visibleItems.findIndex((item) => !item.disabled));
         }
         break;
       case "End":
-        if (open) {
+        if (open && event.target !== searchRef.current) {
           event.preventDefault();
-          const last = [...items]
+          const last = [...visibleItems]
             .reverse()
             .findIndex((item) => !item.disabled);
-          if (last >= 0) setActiveIndex(items.length - 1 - last);
+          if (last >= 0) setActiveIndex(visibleItems.length - 1 - last);
         }
         break;
       case "Enter":
       case " ":
+        if (open && event.target === searchRef.current && event.key === " ") {
+          return;
+        }
         if (open) {
           event.preventDefault();
           choose(activeIndex);
@@ -264,6 +298,7 @@ export function Select({
           event.preventDefault();
           event.stopPropagation();
           setOpen(false);
+          triggerRef.current?.focus();
         }
         break;
       case "Tab":
@@ -273,6 +308,7 @@ export function Select({
         // Jump to the next option that starts with the typed letter.
         if (
           !open ||
+          event.target === searchRef.current ||
           event.key.length !== 1 ||
           event.metaKey ||
           event.ctrlKey ||
@@ -282,9 +318,9 @@ export function Select({
         }
         const char = event.key.toLocaleLowerCase("fa");
         const start = activeIndex >= 0 ? activeIndex + 1 : 0;
-        for (let offset = 0; offset < items.length; offset += 1) {
-          const index = (start + offset) % items.length;
-          const item = items[index];
+        for (let offset = 0; offset < visibleItems.length; offset += 1) {
+          const index = (start + offset) % visibleItems.length;
+          const item = visibleItems[index];
           if (
             !item.disabled &&
             item.label.toLocaleLowerCase("fa").startsWith(char)
@@ -299,69 +335,126 @@ export function Select({
 
   const hasValue = selectedItem !== undefined && selectedItem.value !== "";
 
+  const listMaxHeight = Math.max(
+    96,
+    (inline ? 260 : (placement?.maxHeight ?? 320)) -
+      (showSearch ? 48 : 0) -
+      (onQuickAdd ? 44 : 0) -
+      12
+  );
+
   const optionsList = (
-    <ul
-      id={listboxId}
-      role="listbox"
-      aria-labelledby={triggerId}
-      className="overflow-y-auto p-1.5"
-      style={{
-        maxHeight: inline ? 260 : Math.max(96, (placement?.maxHeight ?? 320) - 12),
-      }}
-    >
-      {items.length === 0 ? (
-        <li className="px-3 py-2 text-sm text-slate-500">
-          گزینه‌ای وجود ندارد
-        </li>
-      ) : (
-        items.map((item, index) => {
-          const isActive = index === activeIndex;
-          const isSelected = item.value === value;
-          return (
-            <li
-              key={item.value}
-              id={optionId(index)}
-              role="option"
-              aria-selected={isSelected}
-              aria-disabled={item.disabled || undefined}
-              data-active={isActive || undefined}
-              data-selected={isSelected || undefined}
-              onPointerEnter={() => {
-                if (!item.disabled) setActiveIndex(index);
+    <div className="flex flex-col">
+      {showSearch ? (
+        <div className="border-b border-slate-200/60 p-1.5">
+          <div className="relative flex items-center">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-slate-400"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setActiveIndex(0);
               }}
-              onClick={(event) => {
-                // The inline panel sits inside a <label>: stop the label from
-                // re-activating the trigger after the option is chosen.
-                event.preventDefault();
-                choose(index);
-              }}
-              className={[
-                "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition-colors max-sm:py-2.5",
-                item.disabled
-                  ? "cursor-not-allowed opacity-40"
-                  : "cursor-pointer",
-                isActive
-                  ? "bg-sky-500/15 text-slate-900"
-                  : isSelected
-                    ? "bg-sky-500/10 text-sky-900"
-                    : "text-slate-700",
-                isSelected ? "font-medium" : "",
-              ].join(" ")}
-            >
-              <span className="min-w-0 flex-1 leading-6 break-words">
-                {item.label}
-              </span>
-              {isSelected ? (
-                <Check
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-sky-600"
-                />
-              ) : null}
-            </li>
-          );
-        })
-      )}
-    </ul>
+              onKeyDown={handleKeyDown}
+              onClick={(event) => event.preventDefault()}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="h-8 w-full rounded-xl border border-slate-200/70 bg-white/80 pe-2.5 ps-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <ul
+        id={listboxId}
+        role="listbox"
+        aria-labelledby={triggerId}
+        className="overflow-y-auto p-1.5"
+        style={{ maxHeight: listMaxHeight }}
+      >
+        {visibleItems.length === 0 ? (
+          <li className="px-3 py-2 text-xs text-slate-500">
+            گزینه‌ای پیدا نشد
+          </li>
+        ) : (
+          visibleItems.map((item, index) => {
+            const isActive = index === activeIndex;
+            const isSelected = item.value === value;
+            return (
+              <li
+                key={item.value}
+                id={optionId(index)}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={item.disabled || undefined}
+                data-active={isActive || undefined}
+                data-selected={isSelected || undefined}
+                onPointerEnter={() => {
+                  if (!item.disabled) setActiveIndex(index);
+                }}
+                onClick={(event) => {
+                  // The inline panel sits inside a <label>: stop the label from
+                  // re-activating the trigger after the option is chosen.
+                  event.preventDefault();
+                  choose(index);
+                }}
+                className={[
+                  "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition-colors max-sm:py-2.5",
+                  item.disabled
+                    ? "cursor-not-allowed opacity-40"
+                    : "cursor-pointer",
+                  isActive
+                    ? "bg-sky-500/15 text-slate-900"
+                    : isSelected
+                      ? "bg-sky-500/10 text-sky-900"
+                      : "text-slate-700",
+                  isSelected ? "font-medium" : "",
+                ].join(" ")}
+              >
+                <span className="min-w-0 flex-1 leading-6 break-words">
+                  {item.label}
+                </span>
+                {isSelected ? (
+                  <Check
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-sky-600"
+                  />
+                ) : null}
+              </li>
+            );
+          })
+        )}
+      </ul>
+
+      {onQuickAdd ? (
+        <div className="border-t border-slate-200/60 p-1.5">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const initial = searchQuery.trim();
+              setOpen(false);
+              setSearchQuery("");
+              onQuickAdd(initial);
+            }}
+            className="flex w-full items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-sky-800 transition-colors hover:bg-sky-50"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="truncate">
+              {searchQuery.trim()
+                ? `افزودن «${searchQuery.trim()}»`
+                : quickAddLabel}
+            </span>
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 
   const panelClasses = [

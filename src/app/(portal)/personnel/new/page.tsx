@@ -1,3 +1,4 @@
+import { hasPermission } from "@/core/rbac/permissions";
 import {
   listCatalogOptionsByCategories,
   listPositions,
@@ -16,6 +17,8 @@ const PERSONNEL_CATALOG_CATEGORIES = [
   "employment_state",
   "payroll_status",
   "occupational_category",
+  "job_family",
+  "post_title",
 ] as const;
 
 export default async function NewPersonnelPage() {
@@ -48,6 +51,7 @@ export default async function NewPersonnelPage() {
           name: discipline.name,
         }))}
         catalogOptions={catalogOptions}
+        canManageCatalogs={hasPermission(user, "admin:manage_catalogs")}
       />
     </main>
   );

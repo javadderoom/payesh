@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
   createOrgUnit,
+  restoreOrgUnit,
   softDeleteOrgUnit,
   updateOrgUnit,
 } from "@/modules/org-units/service";
@@ -45,6 +46,9 @@ function orgUnitPayload(formData: FormData) {
   return {
     unitCode: rawCode.length > 0 ? rawCode : undefined,
     parentUnitCode: optionalText(formData, "parentUnitCode"),
+    parentSchoolId: formData.has("parentSchoolId")
+      ? optionalText(formData, "parentSchoolId")
+      : undefined,
     name: field(formData, "name"),
     unitType,
     unitSubtype: optionalText(formData, "unitSubtype"),
@@ -52,6 +56,9 @@ function orgUnitPayload(formData: FormData) {
     district: optionalText(formData, "district"),
     educationLevel: optionalText(formData, "educationLevel"),
     modality: optionalText(formData, "modality"),
+    subModality: formData.has("subModality")
+      ? optionalText(formData, "subModality")
+      : undefined,
     genderType: optionalText(formData, "genderType"),
     shiftType: optionalText(formData, "shiftType"),
     subShiftType: optionalText(formData, "subShiftType"),
@@ -60,7 +67,11 @@ function orgUnitPayload(formData: FormData) {
     governanceType: optionalText(formData, "governanceType"),
     schoolGrade: optionalNullableInt(formData, "schoolGrade"),
     complexType: optionalText(formData, "complexType"),
-    activityStatus: optionalText(formData, "activityStatus"),
+    // Only touch activityStatus when the form explicitly submitted it,
+    // preventing silent wiping on edits that omit the field.
+    activityStatus: formData.has("activityStatus")
+      ? optionalText(formData, "activityStatus")
+      : undefined,
     isActive,
     postalCode: optionalText(formData, "postalCode"),
     phone: optionalText(formData, "phone"),
@@ -75,6 +86,14 @@ function orgUnitPayload(formData: FormData) {
     kitchenCount: optionalInt(formData, "kitchenCount"),
     diningHallCount: optionalInt(formData, "diningHallCount"),
     janitorRoomCount: optionalInt(formData, "janitorRoomCount"),
+    classroomCount: optionalInt(formData, "classroomCount"),
+    computerRoomCount: optionalInt(formData, "computerRoomCount"),
+    isShahed: formData.has("isShahedMarker")
+      ? formData.get("isShahed") === "on" || formData.get("isShahed") === "true"
+      : undefined,
+    isQuranic: formData.has("isQuranicMarker")
+      ? formData.get("isQuranic") === "on" || formData.get("isQuranic") === "true"
+      : undefined,
   };
 }
 
@@ -102,6 +121,9 @@ export async function createOrgUnitAction(
 
   revalidatePath("/org-units");
   revalidatePath("/");
+  if (field(formData, "intent") === "save_and_new") {
+    redirect("/org-units/new");
+  }
   redirect(`/org-units/${createdId}`);
 }
 
@@ -153,4 +175,28 @@ export async function archiveOrgUnitAction(
   revalidatePath("/org-units");
   revalidatePath("/");
   redirect("/org-units");
+}
+
+/** Restore an archived (soft-deleted) organizational unit. */
+export async function restoreOrgUnitAction(
+  id: string
+): Promise<OrgUnitFormState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, error: "نشست شما منقضی شده است؛ دوباره وارد شوید." };
+  }
+  if (!id) {
+    return { ok: false, error: "شناسه واحد سازمانی نامعتبر است." };
+  }
+
+  try {
+    await restoreOrgUnit(user, id, await requestIp());
+  } catch (err) {
+    return { ok: false, error: actionError(err, "org unit restore action") };
+  }
+
+  revalidatePath("/org-units");
+  revalidatePath(`/org-units/${id}`);
+  revalidatePath("/");
+  return { ok: true };
 }

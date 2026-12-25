@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { NotFoundError } from "@/core/rbac/permissions";
+import { hasPermission, NotFoundError } from "@/core/rbac/permissions";
 import {
   listCatalogOptionsByCategories,
   listPositions,
@@ -22,6 +22,8 @@ const PERSONNEL_CATALOG_CATEGORIES = [
   "employment_state",
   "payroll_status",
   "occupational_category",
+  "job_family",
+  "post_title",
 ] as const;
 
 export default async function EditPersonnelPage({
@@ -77,6 +79,7 @@ export default async function EditPersonnelPage({
           name: discipline.name,
         }))}
         catalogOptions={catalogOptions}
+        canManageCatalogs={hasPermission(user, "admin:manage_catalogs")}
       />
     </main>
   );

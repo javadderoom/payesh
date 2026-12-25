@@ -18,6 +18,8 @@ const {
   createOrgUnitMock,
   updateOrgUnitMock,
   softDeleteOrgUnitMock,
+  restoreOrgUnitMock,
+  listOrgUnitOptionsMock,
   revalidatePathMock,
   toastError,
 } = vi.hoisted(() => ({
@@ -32,6 +34,8 @@ const {
   createOrgUnitMock: vi.fn(),
   updateOrgUnitMock: vi.fn(),
   softDeleteOrgUnitMock: vi.fn(),
+  restoreOrgUnitMock: vi.fn(),
+  listOrgUnitOptionsMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -64,6 +68,7 @@ vi.mock("@/modules/catalogs/service", () => ({
     unit_subtype: [{ value: "مدرسه", label: "مدرسه" }],
     education_level: [{ value: "ابتدایی", label: "ابتدایی" }],
     modality: [{ value: "عادی", label: "عادی" }],
+    sub_modality: [],
     governance_type: [
       { value: "دولتی", label: "دولتی" },
       { value: "غیردولتی", label: "غیردولتی" },
@@ -74,6 +79,10 @@ vi.mock("@/modules/catalogs/service", () => ({
     location_type: [{ value: "داخلی-شهری", label: "داخلی-شهری" }],
     annex_status: [{ value: "مستقل", label: "مستقل" }],
     complex_type: [{ value: "غیر مجتمع", label: "غیر مجتمع" }],
+    activity_status: [
+      { value: "فعال", label: "فعال" },
+      { value: "غیرفعال", label: "غیرفعال" },
+    ],
   }),
 }));
 
@@ -82,6 +91,8 @@ vi.mock("@/modules/org-units/service", () => ({
   createOrgUnit: createOrgUnitMock,
   updateOrgUnit: updateOrgUnitMock,
   softDeleteOrgUnit: softDeleteOrgUnitMock,
+  restoreOrgUnit: restoreOrgUnitMock,
+  listOrgUnitOptions: listOrgUnitOptionsMock,
 }));
 
 import NewOrgUnitPage from "@/app/(portal)/org-units/new/page";
@@ -166,6 +177,9 @@ beforeEach(() => {
   getOrgUnitDetailMock.mockResolvedValue(sampleUnit);
   createOrgUnitMock.mockResolvedValue({ id: "ou-new" });
   updateOrgUnitMock.mockResolvedValue({ id: "ou-1" });
+  listOrgUnitOptionsMock.mockResolvedValue([
+    { id: "ou-parent", name: "دبستان مادر", unitCode: "96000001", isActive: true },
+  ]);
 });
 
 afterEach(cleanup);
@@ -286,9 +300,18 @@ describe("OrgUnit create/edit pages and form", () => {
       expect.objectContaining({
         name: "نام ویرایش‌شده",
         isActive: false,
+        activityStatus: undefined,
       }),
       "127.0.0.1"
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/org-units/ou-1");
+  });
+
+  it("renders activityStatus, parentSchoolId, and save-and-new on create form", async () => {
+    render(await NewOrgUnitPage());
+
+    expect(document.querySelector('input[name="activityStatus"]')).toBeTruthy();
+    expect(document.querySelector('input[name="parentSchoolId"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ثبت و افزودن بعدی" })).toBeTruthy();
   });
 });

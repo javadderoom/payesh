@@ -5,11 +5,13 @@ export const CATALOG_CATEGORY_KEYS = [
   "location_type",
   "education_level",
   "modality",
+  "sub_modality",
   "shift_type",
   "sub_shift_type",
   "annex_status",
   "complex_type",
   "unit_subtype",
+  "activity_status",
   "staff_category",
   "person_gender",
   "employment_status",
@@ -19,6 +21,9 @@ export const CATALOG_CATEGORY_KEYS = [
   "employment_state",
   "payroll_status",
   "occupational_category",
+  "job_family",
+  "post_title",
+  "reduction_reason",
 ] as const;
 
 export type CatalogCategoryKey = (typeof CATALOG_CATEGORY_KEYS)[number];
@@ -68,6 +73,18 @@ export const CATALOG_CATEGORIES: readonly CatalogCategoryMeta[] = [
     key: "modality",
     label: "شیوه / زیرنظام مدرسه",
     description: "عادی، نمونه دولتی، راه دور، حمایتی و ...",
+    entity: "org_unit",
+  },
+  {
+    key: "sub_modality",
+    label: "زیرشیوه مدرسه",
+    description: "زیرمجموعه شیوه اداره مدرسه (مثلاً در مدارس استثنایی و خاص)",
+    entity: "org_unit",
+  },
+  {
+    key: "activity_status",
+    label: "وضعیت فعالیت واحد",
+    description: "فعال، غیرفعال، منحل‌شده، در حال راه‌اندازی و ...",
     entity: "org_unit",
   },
   {
@@ -155,6 +172,24 @@ export const CATALOG_CATEGORIES: readonly CatalogCategoryMeta[] = [
     description: "آموزشی و فرهنگی، اداری و مالی، خدمات و ...",
     entity: "personnel",
   },
+  {
+    key: "job_family",
+    label: "رشته شغلی",
+    description: "رشته‌های شغلی اصلی، فعلی و آموزشی پرسنل",
+    entity: "personnel",
+  },
+  {
+    key: "post_title",
+    label: "عنوان پست سازمانی",
+    description: "عناوین پست اصلی و پست آموزشی پرسنل",
+    entity: "personnel",
+  },
+  {
+    key: "reduction_reason",
+    label: "علت کاهش موظفی",
+    description: "دلایل کاهش ساعات موظفی سالانه پرسنل",
+    entity: "personnel",
+  },
 ];
 
 export interface DefaultCatalogItem {
@@ -225,6 +260,9 @@ export const DEFAULT_CATALOG_ITEMS: readonly DefaultCatalogItem[] = [
   { category: "occupational_category", code: "آموزشی وفرهنگی", label: "آموزشی و فرهنگی", sortOrder: 1 },
   { category: "occupational_category", code: "اداری ومالی", label: "اداری و مالی", sortOrder: 2 },
   { category: "occupational_category", code: "خدمات", label: "خدمات", sortOrder: 3 },
+  // Activity status
+  { category: "activity_status", code: "فعال", label: "فعال", sortOrder: 1 },
+  { category: "activity_status", code: "غیرفعال", label: "غیرفعال", sortOrder: 2 },
 ];
 
 export function getCatalogCategoryMeta(

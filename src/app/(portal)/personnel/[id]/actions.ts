@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ROLE_TYPES } from "@/core/domain-constants";
+import { ASSIGNMENT_STATUSES, ROLE_TYPES } from "@/core/domain-constants";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import {
   createAssignment,
   softDeleteAssignment,
+  updateAssignment,
 } from "@/modules/personnel/assignment-service";
+import { softDeletePersonnel } from "@/modules/personnel/personnel-service";
 import { upsertPersonnelYearlyProfile } from "@/modules/personnel/yearly-profile-service";
 import { actionError, field } from "../../action-utils";
 import { requestIp } from "../../request-ip";
@@ -223,4 +226,107 @@ export async function deleteAssignmentAction(
   } catch (err) {
     return { ok: false, error: actionError(err, "personnel page action") };
   }
+}
+
+const updateAssignmentFormSchema = z.object({
+  assignmentId: z.string().uuid("شناسه ابلاغ نامعتبر است."),
+  personnelId: z.string().uuid("پرونده پرسنلی نامعتبر است."),
+  orgUnitId: z.string().uuid("واحد سازمانی الزامی است."),
+  positionId: z.string().uuid("سمت نامعتبر است.").optional().nullable(),
+  roleType: z.enum(ROLE_TYPES),
+  teachingDisciplineId: z
+    .string()
+    .uuid("رشته تدریس نامعتبر است.")
+    .optional()
+    .nullable(),
+  decreeNumber: z.string().max(64).optional().nullable(),
+  obligatedHours: z.coerce
+    .number()
+    .min(0, "ساعات موظف نمی‌تواند منفی باشد.")
+    .max(80),
+  nonObligatedHours: z.coerce
+    .number()
+    .min(0, "ساعات غیرموظف نمی‌تواند منفی باشد.")
+    .max(80),
+  status: z.enum(ASSIGNMENT_STATUSES),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+/** Edit an existing assignment row (hours, unit, role, discipline, status, decree). */
+export async function updateAssignmentAction(
+  _prev: PersonnelActionState,
+  formData: FormData
+): Promise<PersonnelActionState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, error: "نشست شما منقضی شده است؛ دوباره وارد شوید." };
+  }
+
+  const parsed = updateAssignmentFormSchema.safeParse({
+    assignmentId: field(formData, "assignmentId"),
+    personnelId: field(formData, "personnelId"),
+    orgUnitId: field(formData, "orgUnitId"),
+    positionId: field(formData, "positionId") || null,
+    roleType: field(formData, "roleType") || "teacher",
+    teachingDisciplineId: field(formData, "teachingDisciplineId") || null,
+    decreeNumber: field(formData, "decreeNumber") || null,
+    obligatedHours: field(formData, "obligatedHours") || 0,
+    nonObligatedHours: field(formData, "nonObligatedHours") || 0,
+    status: field(formData, "status") || "active",
+    notes: field(formData, "notes") || null,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "ورودی نامعتبر است.",
+    };
+  }
+
+  try {
+    await updateAssignment(
+      user,
+      parsed.data.assignmentId,
+      {
+        orgUnitId: parsed.data.orgUnitId,
+        positionId: parsed.data.positionId,
+        roleType: parsed.data.roleType,
+        teachingDisciplineId: parsed.data.teachingDisciplineId,
+        decreeNumber: parsed.data.decreeNumber,
+        obligatedHours: parsed.data.obligatedHours,
+        nonObligatedHours: parsed.data.nonObligatedHours,
+        status: parsed.data.status,
+        notes: parsed.data.notes,
+      },
+      await requestIp()
+    );
+    revalidatePath(`/personnel/${parsed.data.personnelId}`);
+    revalidatePath(`/org-units/${parsed.data.orgUnitId}`);
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "update assignment action") };
+  }
+}
+
+/** Archive (soft-delete) a personnel profile if it has no active assignments. */
+export async function archivePersonnelAction(
+  id: string
+): Promise<PersonnelActionState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, error: "نشست شما منقضی شده است؛ دوباره وارد شوید." };
+  }
+  if (!id) {
+    return { ok: false, error: "شناسه پرونده پرسنلی نامعتبر است." };
+  }
+
+  try {
+    await softDeletePersonnel(user, id, await requestIp());
+  } catch (err) {
+    return { ok: false, error: actionError(err, "archive personnel action") };
+  }
+
+  revalidatePath("/personnel");
+  revalidatePath("/");
+  redirect("/personnel");
 }

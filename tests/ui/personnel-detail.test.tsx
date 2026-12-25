@@ -14,7 +14,9 @@ const {
   notFoundMock,
   getCurrentUserMock,
   getPersonnelDetailMock,
+  softDeletePersonnelMock,
   createAssignmentMock,
+  updateAssignmentMock,
   softDeleteAssignmentMock,
   upsertYearlyMock,
   listAcademicYearsMock,
@@ -31,7 +33,9 @@ const {
   }),
   getCurrentUserMock: vi.fn(),
   getPersonnelDetailMock: vi.fn(),
+  softDeletePersonnelMock: vi.fn(),
   createAssignmentMock: vi.fn(),
+  updateAssignmentMock: vi.fn(),
   softDeleteAssignmentMock: vi.fn(),
   upsertYearlyMock: vi.fn(),
   listAcademicYearsMock: vi.fn(),
@@ -67,10 +71,12 @@ vi.mock("@/core/auth/auth-service", () => ({
 
 vi.mock("@/modules/personnel/personnel-service", () => ({
   getPersonnelDetail: getPersonnelDetailMock,
+  softDeletePersonnel: softDeletePersonnelMock,
 }));
 
 vi.mock("@/modules/personnel/assignment-service", () => ({
   createAssignment: createAssignmentMock,
+  updateAssignment: updateAssignmentMock,
   softDeleteAssignment: softDeleteAssignmentMock,
 }));
 
@@ -93,6 +99,7 @@ import PersonnelDetailPage from "@/app/(portal)/personnel/[id]/page";
 import {
   saveAssignmentsAction,
   saveYearlyProfileAction,
+  updateAssignmentAction,
 } from "@/app/(portal)/personnel/[id]/actions";
 import { NotFoundError } from "@/core/rbac/permissions";
 
@@ -236,8 +243,10 @@ beforeEach(() => {
       { value: "admin_staff", label: "کادر اداری" },
       { value: "both", label: "هر دو" },
     ],
+    reduction_reason: [],
   });
   createAssignmentMock.mockResolvedValue({ id: "as-2" });
+  updateAssignmentMock.mockResolvedValue({ id: "as-1" });
   upsertYearlyMock.mockResolvedValue({ id: "yp-2" });
 });
 
@@ -267,6 +276,8 @@ describe("PersonnelDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /ثبت موظفی سالانه/ }));
     expect(document.querySelector('input[name="obligatedHoursTarget"]')).toBeTruthy();
     expect(screen.getByText("افزودن ابلاغ")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /بایگانی پرونده/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /ویرایش/ }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /افزودن ابلاغ/ }));
     expect(screen.getByText("افزودن ابلاغ (چند ردیف هم‌زمان)")).toBeTruthy();
     expect(
@@ -377,6 +388,35 @@ describe("PersonnelDetailPage", () => {
         personnelId: PERSON_ID,
         academicYearId: YEAR_ID,
         obligatedHoursTarget: 18,
+      }),
+      "127.0.0.1"
+    );
+  });
+
+  it("updates an existing assignment through updateAssignmentAction", async () => {
+    const data = new FormData();
+    data.set("assignmentId", "55555555-5555-4555-8555-555555555555");
+    data.set("personnelId", PERSON_ID);
+    data.set("orgUnitId", UNIT_ID);
+    data.set("roleType", "teacher");
+    data.set("teachingDisciplineId", DISCIPLINE_ID);
+    data.set("obligatedHours", "18");
+    data.set("nonObligatedHours", "4");
+    data.set("status", "active");
+
+    const result = await updateAssignmentAction({ ok: false }, data);
+
+    expect(result).toEqual({ ok: true });
+    expect(updateAssignmentMock).toHaveBeenCalledWith(
+      editorUser,
+      "55555555-5555-4555-8555-555555555555",
+      expect.objectContaining({
+        orgUnitId: UNIT_ID,
+        roleType: "teacher",
+        teachingDisciplineId: DISCIPLINE_ID,
+        obligatedHours: 18,
+        nonObligatedHours: 4,
+        status: "active",
       }),
       "127.0.0.1"
     );

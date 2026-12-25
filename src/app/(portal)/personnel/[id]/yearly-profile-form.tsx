@@ -26,10 +26,12 @@ export function YearlyProfileForm({
   personnelId,
   years,
   defaultYearId,
+  reductionReasons = [],
 }: {
   personnelId: string;
   years: readonly { id: string; code: string; title: string }[];
   defaultYearId?: string;
+  reductionReasons?: readonly { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -164,7 +166,20 @@ export function YearlyProfileForm({
             <span className="text-[13px] font-medium text-slate-700">
               دلیل کاهش (اختیاری)
             </span>
-            <Input name="reductionReason" size="lg" />
+            {reductionReasons.length > 0 ? (
+              <Select
+                name="reductionReason"
+                items={[
+                  { value: "", label: "بدون دلیل کاهش" },
+                  ...reductionReasons,
+                ]}
+                defaultValue=""
+                searchable
+                size="lg"
+              />
+            ) : (
+              <Input name="reductionReason" size="lg" />
+            )}
           </label>
 
           <div className="flex items-center justify-end gap-2 pt-2">

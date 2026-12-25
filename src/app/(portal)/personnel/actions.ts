@@ -48,6 +48,10 @@ function personnelPayload(formData: FormData) {
     payrollStatus: optionalText(formData, "payrollStatus"),
     mobile: optionalText(formData, "mobile"),
     phone: optionalText(formData, "phone"),
+    email: optionalText(formData, "email"),
+    postalCode: optionalText(formData, "postalCode"),
+    address: optionalText(formData, "address"),
+    destinationOrgUnit: optionalText(formData, "destinationOrgUnit"),
     serviceYears: optionalNumber(formData, "serviceYears"),
     serviceMonths: optionalNumber(formData, "serviceMonths"),
     serviceDays: optionalNumber(formData, "serviceDays"),
@@ -76,8 +80,8 @@ function personnelPayload(formData: FormData) {
   };
 }
 
-function birthDateFrom(formData: FormData): Date | null | "invalid" {
-  const raw = field(formData, "birthDate");
+function jalaliDateFrom(formData: FormData, key: string): Date | null | "invalid" {
+  const raw = field(formData, key);
   if (!raw) return null;
   try {
     return parseJalaliDate(raw);
@@ -96,16 +100,24 @@ export async function createPersonnelAction(
     return { ok: false, error: "نشست شما منقضی شده است؛ دوباره وارد شوید." };
   }
 
-  const birthDate = birthDateFrom(formData);
+  const birthDate = jalaliDateFrom(formData, "birthDate");
   if (birthDate === "invalid") {
     return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
+  }
+  const hireDate = jalaliDateFrom(formData, "hireDate");
+  if (hireDate === "invalid") {
+    return { ok: false, error: "تاریخ استخدام شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
+  }
+  const retirementDate = jalaliDateFrom(formData, "retirementDate");
+  if (retirementDate === "invalid") {
+    return { ok: false, error: "تاریخ بازنشستگی شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
   }
 
   let created: Awaited<ReturnType<typeof createPersonnel>>;
   try {
     created = await createPersonnel(
       user,
-      { ...personnelPayload(formData), birthDate },
+      { ...personnelPayload(formData), birthDate, hireDate, retirementDate },
       await requestIp()
     );
   } catch (err) {
@@ -114,6 +126,9 @@ export async function createPersonnelAction(
 
   revalidatePath("/personnel");
   revalidatePath("/");
+  if (field(formData, "intent") === "save_and_new") {
+    redirect("/personnel/new");
+  }
   redirect(`/personnel/${created.id}`);
 }
 
@@ -132,16 +147,24 @@ export async function updatePersonnelAction(
     return { ok: false, error: "پرونده پرسنلی نامعتبر است." };
   }
 
-  const birthDate = birthDateFrom(formData);
+  const birthDate = jalaliDateFrom(formData, "birthDate");
   if (birthDate === "invalid") {
     return { ok: false, error: "تاریخ تولد شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
+  }
+  const hireDate = jalaliDateFrom(formData, "hireDate");
+  if (hireDate === "invalid") {
+    return { ok: false, error: "تاریخ استخدام شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
+  }
+  const retirementDate = jalaliDateFrom(formData, "retirementDate");
+  if (retirementDate === "invalid") {
+    return { ok: false, error: "تاریخ بازنشستگی شمسی معتبر نیست؛ نمونه درست: 1405/01/01" };
   }
 
   try {
     await updatePersonnel(
       user,
       id,
-      { ...personnelPayload(formData), birthDate },
+      { ...personnelPayload(formData), birthDate, hireDate, retirementDate },
       await requestIp()
     );
   } catch (err) {

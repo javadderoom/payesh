@@ -26,8 +26,10 @@ import { listOrgUnitOptions } from "@/modules/org-units/service";
 import { getPersonnelDetail } from "@/modules/personnel/personnel-service";
 import { requirePageUser } from "../../access";
 import { requestIp } from "../../request-ip";
+import { ArchivePersonnelButton } from "./archive-personnel-button";
 import { AssignmentRowsForm } from "./assignment-rows-form";
 import { DeleteAssignmentButton } from "./delete-assignment-button";
+import { EditAssignmentDialog } from "./edit-assignment-dialog";
 import { YearlyProfileForm } from "./yearly-profile-form";
 
 const numberFa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -104,18 +106,22 @@ export default async function PersonnelDetailPage({
   const canEdit = hasPermission(user, "personnel:edit");
   const canViewUnits = hasPermission(user, "org_units:view");
 
-  const [years, positions, disciplines, staffCategoryOptions] =
+  const [years, positions, disciplines, catalogOptions] =
     await Promise.all([
       listAcademicYears(user),
       listPositions(user),
       listTeachingDisciplines(user),
-      listCatalogOptionsByCategories(user, ["staff_category"]),
+      listCatalogOptionsByCategories(user, [
+        "staff_category",
+        "reduction_reason",
+      ]),
     ]);
   const currentYear = years.find((year) => year.isCurrent) ?? years[0] ?? null;
   const staffCategoryLabels = buildCatalogLabelMap(
-    staffCategoryOptions.staff_category,
+    catalogOptions.staff_category,
     DEFAULT_STAFF_CATEGORY_LABELS
   );
+  const reductionReasons = catalogOptions.reduction_reason;
 
   const orgUnitOptions =
     canEdit && canViewUnits
@@ -125,6 +131,7 @@ export default async function PersonnelDetailPage({
   const fullName = [person.firstName, person.lastName]
     .filter(Boolean)
     .join(" ");
+  const manualOverrides = person.sourceMeta?.manualOverrides ?? [];
   const activeHours = person.assignments.reduce(
     (total, assignment) => {
       if (assignment.status !== "active") return total;
@@ -199,10 +206,21 @@ export default async function PersonnelDetailPage({
             key: "actions",
             header: "عملیات",
             render: (row: AssignmentRow) => (
-              <DeleteAssignmentButton
-                assignmentId={row.id}
-                personnelId={person.id}
-              />
+              <div className="flex items-center gap-2">
+                {orgUnitOptions.length > 0 ? (
+                  <EditAssignmentDialog
+                    personnelId={person.id}
+                    assignment={row}
+                    orgUnits={orgUnitOptions}
+                    positions={positions}
+                    disciplines={disciplines}
+                  />
+                ) : null}
+                <DeleteAssignmentButton
+                  assignmentId={row.id}
+                  personnelId={person.id}
+                />
+              </div>
             ),
           },
         ]
@@ -234,13 +252,19 @@ export default async function PersonnelDetailPage({
             {person.employmentStatus}
           </span>
           {canEdit ? (
-            <Link
-              href={`/personnel/${person.id}/edit`}
-              className="inline-flex items-center gap-1 rounded-full border border-sky-200/70 bg-sky-50/80 px-2.5 py-0.5 font-medium text-sky-800 transition-colors hover:bg-sky-100"
-            >
-              <Pencil className="h-3 w-3" aria-hidden="true" />
-              ویرایش مشخصات
-            </Link>
+            <>
+              <Link
+                href={`/personnel/${person.id}/edit`}
+                className="inline-flex items-center gap-1 rounded-full border border-sky-200/70 bg-sky-50/80 px-2.5 py-0.5 font-medium text-sky-800 transition-colors hover:bg-sky-100"
+              >
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                ویرایش مشخصات
+              </Link>
+              <ArchivePersonnelButton
+                personnelId={person.id}
+                fullName={fullName}
+              />
+            </>
           ) : null}
         </div>
       </header>
@@ -300,6 +324,58 @@ export default async function PersonnelDetailPage({
               )
             }
           />
+          <MetaItem
+            label="ایمیل"
+            value={
+              person.email ? (
+                <span dir="ltr" className="inline-block">
+                  {person.email}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="کد پستی"
+            value={
+              person.postalCode ? (
+                <span dir="ltr" className="inline-block">
+                  {person.postalCode}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="تاریخ استخدام"
+            value={
+              person.hireDate ? (
+                <span dir="ltr" className="inline-block">
+                  {formatJalaliDate(person.hireDate)}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="تاریخ بازنشستگی"
+            value={
+              person.retirementDate ? (
+                <span dir="ltr" className="inline-block">
+                  {formatJalaliDate(person.retirementDate)}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <MetaItem
+            label="واحد مقصد مأموریت"
+            value={person.destinationOrgUnit ?? "—"}
+          />
           <MetaItem label="نوع استخدام" value={person.employmentType ?? "—"} />
           <MetaItem
             label="سابقه خدمت"
@@ -328,7 +404,28 @@ export default async function PersonnelDetailPage({
             label="رشته فعلی"
             value={person.currentDisciplineName ?? "—"}
           />
+          {person.address ? (
+            <div className="space-y-0.5 sm:col-span-2 lg:col-span-2">
+              <dt className="text-[11px] text-slate-500">نشانی</dt>
+              <dd className="text-sm text-slate-700">{person.address}</dd>
+            </div>
+          ) : null}
         </dl>
+
+        {manualOverrides.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            <span>ویرایش دستی‌شده (محافظت‌شده در ایمپورت):</span>
+            {manualOverrides.map((field) => (
+              <span
+                key={field}
+                dir="ltr"
+                className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] text-amber-800 ring-1 ring-amber-200/70"
+              >
+                {field}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         {person.qualifiedDisciplines.length > 0 ? (
           <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
@@ -365,6 +462,7 @@ export default async function PersonnelDetailPage({
               personnelId={person.id}
               years={years}
               defaultYearId={currentYear.id}
+              reductionReasons={reductionReasons}
             />
           ) : null}
         </div>
@@ -463,7 +561,16 @@ export default async function PersonnelDetailPage({
                 {hoursFa(Number(row.nonObligatedHours))}
               </p>
               {canEdit ? (
-                <div className="border-t border-slate-100 pt-2">
+                <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
+                  {orgUnitOptions.length > 0 ? (
+                    <EditAssignmentDialog
+                      personnelId={person.id}
+                      assignment={row}
+                      orgUnits={orgUnitOptions}
+                      positions={positions}
+                      disciplines={disciplines}
+                    />
+                  ) : null}
                   <DeleteAssignmentButton
                     assignmentId={row.id}
                     personnelId={person.id}

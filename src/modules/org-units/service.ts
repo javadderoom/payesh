@@ -5,6 +5,7 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   ne,
   or,
@@ -48,6 +49,8 @@ import {
 export const ORG_UNIT_SELECTABLE_COLUMNS = {
   id: orgUnits.id,
   externalKey: orgUnits.externalKey,
+  dependencyParentKey: orgUnits.dependencyParentKey,
+  parentSchoolId: orgUnits.parentSchoolId,
   unitCode: orgUnits.unitCode,
   parentUnitCode: orgUnits.parentUnitCode,
   name: orgUnits.name,
@@ -57,6 +60,7 @@ export const ORG_UNIT_SELECTABLE_COLUMNS = {
   district: orgUnits.district,
   educationLevel: orgUnits.educationLevel,
   modality: orgUnits.modality,
+  subModality: orgUnits.subModality,
   genderType: orgUnits.genderType,
   shiftType: orgUnits.shiftType,
   subShiftType: orgUnits.subShiftType,
@@ -80,6 +84,10 @@ export const ORG_UNIT_SELECTABLE_COLUMNS = {
   kitchenCount: orgUnits.kitchenCount,
   diningHallCount: orgUnits.diningHallCount,
   janitorRoomCount: orgUnits.janitorRoomCount,
+  classroomCount: orgUnits.classroomCount,
+  computerRoomCount: orgUnits.computerRoomCount,
+  isShahed: orgUnits.isShahed,
+  isQuranic: orgUnits.isQuranic,
   createdAt: orgUnits.createdAt,
   updatedAt: orgUnits.updatedAt,
 } as const;
@@ -107,8 +115,10 @@ export interface ListOrgUnitsFilters {
   unitSubtype?: string;
   educationLevel?: string;
   governanceType?: string;
+  annexStatus?: string;
   isActive?: boolean;
   includeDeleted?: boolean;
+  onlyDeleted?: boolean;
   fields?: readonly OrgUnitField[];
   page?: number;
   pageSize?: number;
@@ -134,7 +144,9 @@ export async function listOrgUnits(
   const offset = (page - 1) * pageSize;
 
   const conditions: SQL[] = [];
-  if (!filters.includeDeleted) {
+  if (filters.onlyDeleted) {
+    conditions.push(isNotNull(orgUnits.deletedAt));
+  } else if (!filters.includeDeleted) {
     conditions.push(isNull(orgUnits.deletedAt));
   }
   if (filters.unitType) {
@@ -153,6 +165,11 @@ export async function listOrgUnits(
   if (filters.governanceType) {
     conditions.push(
       eq(orgUnits.governanceType, normalizePersianText(filters.governanceType))
+    );
+  }
+  if (filters.annexStatus) {
+    conditions.push(
+      eq(orgUnits.annexStatus, normalizePersianText(filters.annexStatus))
     );
   }
   if (filters.isActive !== undefined) {
@@ -280,10 +297,37 @@ export async function getOrgUnitDetail(
     }
   }
 
+  const [parentRows, annexRows] = await Promise.all([
+    unit.parentSchoolId
+      ? db
+          .select({
+            id: orgUnits.id,
+            unitCode: orgUnits.unitCode,
+            name: orgUnits.name,
+          })
+          .from(orgUnits)
+          .where(and(eq(orgUnits.id, unit.parentSchoolId), isNull(orgUnits.deletedAt)))
+          .limit(1)
+      : Promise.resolve([]),
+    db
+      .select({
+        id: orgUnits.id,
+        unitCode: orgUnits.unitCode,
+        name: orgUnits.name,
+        isActive: orgUnits.isActive,
+        studentCount: orgUnits.studentCount,
+      })
+      .from(orgUnits)
+      .where(and(eq(orgUnits.parentSchoolId, unit.id), isNull(orgUnits.deletedAt)))
+      .orderBy(asc(orgUnits.name)),
+  ]);
+
   return {
     ...unit,
     createdByName: unit.createdBy ? (actorNames.get(unit.createdBy) ?? null) : null,
     updatedByName: unit.updatedBy ? (actorNames.get(unit.updatedBy) ?? null) : null,
+    parentSchool: parentRows[0] ?? null,
+    annexes: annexRows,
   };
 }
 
@@ -339,6 +383,8 @@ export async function createOrgUnit(
         .insert(orgUnits)
         .values({
           externalKey: data.externalKey ?? null,
+          dependencyParentKey: data.dependencyParentKey ?? null,
+          parentSchoolId: data.parentSchoolId ?? null,
           unitCode: finalUnitCode,
           parentUnitCode: data.parentUnitCode ?? null,
           name: data.name,
@@ -348,6 +394,7 @@ export async function createOrgUnit(
           district: data.district ?? null,
           educationLevel: data.educationLevel ?? null,
           modality: data.modality ?? null,
+          subModality: data.subModality ?? null,
           genderType: data.genderType ?? null,
           shiftType: data.shiftType ?? null,
           subShiftType: data.subShiftType ?? null,
@@ -356,7 +403,8 @@ export async function createOrgUnit(
           governanceType: data.governanceType ?? null,
           schoolGrade: data.schoolGrade ?? null,
           complexType: data.complexType ?? null,
-          activityStatus: data.activityStatus ?? null,
+          activityStatus:
+            data.activityStatus ?? (data.isActive ? "فعال" : "غیرفعال"),
           isActive: data.isActive,
           postalCode: data.postalCode || null,
           phone: data.phone || null,
@@ -371,6 +419,10 @@ export async function createOrgUnit(
           kitchenCount: data.kitchenCount ?? 0,
           diningHallCount: data.diningHallCount ?? 0,
           janitorRoomCount: data.janitorRoomCount ?? 0,
+          classroomCount: data.classroomCount ?? 0,
+          computerRoomCount: data.computerRoomCount ?? 0,
+          isShahed: data.isShahed ?? false,
+          isQuranic: data.isQuranic ?? false,
           sourceMeta: markManualOverrides(null, editedFields),
           createdBy: actor.id,
           updatedBy: actor.id,
@@ -436,6 +488,10 @@ export async function updateOrgUnit(
         if (dup.length > 0) {
           throw new ConflictError("واحد سازمانی دیگری با این کد فعال است.");
         }
+      }
+
+      if (data.parentSchoolId && data.parentSchoolId === id) {
+        throw new ValidationError("واحد سازمانی نمی‌تواند مدرسه مادرِ خودش باشد.");
       }
 
       // Only record fields whose normalized values actually changed so

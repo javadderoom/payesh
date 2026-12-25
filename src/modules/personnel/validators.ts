@@ -81,7 +81,32 @@ export const createPersonnelSchema = z.object({
     .optional()
     .nullable(),
   phone: optionalNormalizedPhone,
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .refine(
+      (v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
+      { message: "نشانی ایمیل معتبر نیست." }
+    )
+    .transform((v) => (v.length > 0 ? v.toLowerCase() : null))
+    .optional()
+    .nullable(),
+  postalCode: z
+    .string()
+    .trim()
+    .transform((v) => normalizeDigits(v).replace(/\D/g, ""))
+    .refine((v) => v === "" || /^\d{10}$/.test(v), {
+      message: "کد پستی باید دقیقاً ۱۰ رقم باشد.",
+    })
+    .transform((v) => (v.length > 0 ? v : null))
+    .optional()
+    .nullable(),
+  address: optionalNormalizedText(1000),
   birthDate: z.coerce.date().optional().nullable(),
+  hireDate: z.coerce.date().optional().nullable(),
+  retirementDate: z.coerce.date().optional().nullable(),
+  destinationOrgUnit: optionalNormalizedText(200),
   serviceYears: z.coerce.number().int().min(0).max(60).optional().nullable(),
   serviceMonths: z.coerce.number().int().min(0).max(11).optional().nullable(),
   serviceDays: z.coerce.number().int().min(0).max(31).optional().nullable(),

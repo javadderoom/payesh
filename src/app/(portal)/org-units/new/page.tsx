@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { hasPermission } from "@/core/rbac/permissions";
 import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
+import { listOrgUnitOptions } from "@/modules/org-units/service";
 import { requirePageUser } from "../../access";
 import { OrgUnitForm } from "../org-unit-form";
 
@@ -9,6 +11,7 @@ const ORG_UNIT_CATALOG_CATEGORIES = [
   "unit_subtype",
   "education_level",
   "modality",
+  "sub_modality",
   "governance_type",
   "gender_type",
   "shift_type",
@@ -16,14 +19,15 @@ const ORG_UNIT_CATALOG_CATEGORIES = [
   "location_type",
   "annex_status",
   "complex_type",
+  "activity_status",
 ] as const;
 
 export default async function NewOrgUnitPage() {
   const user = await requirePageUser("org_units:edit");
-  const catalogOptions = await listCatalogOptionsByCategories(
-    user,
-    ORG_UNIT_CATALOG_CATEGORIES
-  );
+  const [catalogOptions, parentSchoolOptions] = await Promise.all([
+    listCatalogOptionsByCategories(user, ORG_UNIT_CATALOG_CATEGORIES),
+    listOrgUnitOptions(user, { onlyActive: false }),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-4">
@@ -43,7 +47,12 @@ export default async function NewOrgUnitPage() {
         </p>
       </header>
 
-      <OrgUnitForm mode="create" catalogOptions={catalogOptions} />
+      <OrgUnitForm
+        mode="create"
+        catalogOptions={catalogOptions}
+        parentSchoolOptions={parentSchoolOptions}
+        canManageCatalogs={hasPermission(user, "admin:manage_catalogs")}
+      />
     </main>
   );
 }

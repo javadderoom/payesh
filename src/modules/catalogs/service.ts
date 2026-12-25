@@ -718,6 +718,22 @@ const SYNC_SOURCES: ReadonlyArray<{
         .where(isNull(orgUnits.deletedAt)),
   },
   {
+    category: "sub_modality",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.subModality })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
+    category: "activity_status",
+    load: () =>
+      db
+        .selectDistinct({ value: orgUnits.activityStatus })
+        .from(orgUnits)
+        .where(isNull(orgUnits.deletedAt)),
+  },
+  {
     category: "shift_type",
     load: () =>
       db
@@ -820,6 +836,42 @@ const SYNC_SOURCES: ReadonlyArray<{
         .selectDistinct({ value: personnel.occupationalCategory })
         .from(personnel)
         .where(isNull(personnel.deletedAt)),
+  },
+  {
+    category: "job_family",
+    load: async () => {
+      const [a, b, c] = await Promise.all([
+        db
+          .selectDistinct({ value: personnel.primaryJobFamily })
+          .from(personnel)
+          .where(isNull(personnel.deletedAt)),
+        db
+          .selectDistinct({ value: personnel.currentJobFamily })
+          .from(personnel)
+          .where(isNull(personnel.deletedAt)),
+        db
+          .selectDistinct({ value: personnel.teachingJobFamily })
+          .from(personnel)
+          .where(isNull(personnel.deletedAt)),
+      ]);
+      return [...a, ...b, ...c];
+    },
+  },
+  {
+    category: "post_title",
+    load: async () => {
+      const [a, b] = await Promise.all([
+        db
+          .selectDistinct({ value: personnel.primaryPostTitle })
+          .from(personnel)
+          .where(isNull(personnel.deletedAt)),
+        db
+          .selectDistinct({ value: personnel.educationalPostTitle })
+          .from(personnel)
+          .where(isNull(personnel.deletedAt)),
+      ]);
+      return [...a, ...b];
+    },
   },
 ];
 

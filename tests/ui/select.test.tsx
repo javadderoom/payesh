@@ -127,4 +127,27 @@ describe("Select", () => {
       expect(screen.getByRole("combobox").textContent).toContain("دبیر")
     );
   });
+
+  it("filters options with Persian search and triggers onQuickAdd", () => {
+    const onQuickAdd = vi.fn();
+    render(
+      <Select
+        items={items}
+        name="roleId"
+        searchable
+        onQuickAdd={onQuickAdd}
+      />
+    );
+
+    openSelect();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "کارش" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("option", { name: "کارشناس" })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: "نقش جدید" } });
+    expect(screen.getByText("گزینه‌ای پیدا نشد")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /افزودن «نقش جدید»/ }));
+    expect(onQuickAdd).toHaveBeenCalledWith("نقش جدید");
+  });
 });

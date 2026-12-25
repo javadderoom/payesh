@@ -132,6 +132,7 @@ function cleanDate(value: unknown): Date | null {
 
 interface ParsedUnitInput {
   externalKey: string | null;
+  dependencyParentKey: string | null;
   unitCode: string;
   parentUnitCode: string | null;
   name: string;
@@ -141,6 +142,7 @@ interface ParsedUnitInput {
   district: string | null;
   educationLevel: string | null;
   modality: string | null;
+  subModality: string | null;
   genderType: string | null;
   shiftType: string | null;
   subShiftType: string | null;
@@ -161,6 +163,10 @@ interface ParsedUnitInput {
   kitchenCount: number | null;
   diningHallCount: number | null;
   janitorRoomCount: number | null;
+  classroomCount: number | null;
+  computerRoomCount: number | null;
+  isShahed: boolean | null;
+  isQuranic: boolean | null;
 }
 
 interface ParsedNeedInput {
@@ -214,6 +220,20 @@ export function detectHrmJsonFormat(payload: unknown): HrmImportFormat {
   );
 }
 
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+
+function cleanNonZeroUuid(value: unknown): string | null {
+  const parsed = cleanUuid(value);
+  return parsed && parsed !== ZERO_UUID ? parsed : null;
+}
+
+function cleanOptionalBool(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (value === 1 || value === "1" || value === "true") return true;
+  if (value === 0 || value === "0" || value === "false") return false;
+  return null;
+}
+
 function parseRawOrgUnit(raw: Record<string, unknown>): ParsedUnitInput | null {
   const unitCode = cleanCode(raw.Code);
   const name = cleanText(raw.Desc, 200);
@@ -230,6 +250,7 @@ function parseRawOrgUnit(raw: Record<string, unknown>): ParsedUnitInput | null {
 
   return {
     externalKey: cleanUuid(raw.Key),
+    dependencyParentKey: cleanNonZeroUuid(raw.DependencyParentKey),
     unitCode,
     parentUnitCode: cleanCode(raw.ParentCode) || null,
     name,
@@ -239,6 +260,7 @@ function parseRawOrgUnit(raw: Record<string, unknown>): ParsedUnitInput | null {
     district: cleanText(raw.RegionDesc, 120),
     educationLevel: cleanText(raw.EducationalPeriodDesc, 64),
     modality: cleanText(raw.EduUnitModalityDesc, 64),
+    subModality: cleanText(raw.EduUnitSubModalityDesc, 64),
     genderType: cleanText(raw.SchoolGenderValue, 32),
     shiftType: cleanText(raw.ShiftTypeValue, 32),
     subShiftType: cleanText(raw.SubShiftTypeValue, 64),
@@ -259,6 +281,10 @@ function parseRawOrgUnit(raw: Record<string, unknown>): ParsedUnitInput | null {
     kitchenCount: cleanNonNegativeInt(raw.Old_Kitchens),
     diningHallCount: cleanNonNegativeInt(raw.Old_Selfservicess),
     janitorRoomCount: cleanNonNegativeInt(raw.Old_janitorrooms),
+    classroomCount: cleanNonNegativeInt(raw.Old_ClassRoomsCount),
+    computerRoomCount: cleanNonNegativeInt(raw.Old_Computerrooms),
+    isShahed: cleanOptionalBool(raw.Old_Shahed),
+    isQuranic: cleanOptionalBool(raw.Old_MadaresGhorani),
   };
 }
 
@@ -270,6 +296,7 @@ function parseMinimalFullUnit(raw: Record<string, unknown>): ParsedUnitInput | n
 
   return {
     externalKey: cleanUuid(raw.key),
+    dependencyParentKey: null,
     unitCode,
     parentUnitCode: null,
     name,
@@ -279,6 +306,7 @@ function parseMinimalFullUnit(raw: Record<string, unknown>): ParsedUnitInput | n
     district: null,
     educationLevel: cleanText(raw.periodDesc, 64),
     modality: null,
+    subModality: null,
     genderType: null,
     shiftType: null,
     subShiftType: null,
@@ -299,6 +327,10 @@ function parseMinimalFullUnit(raw: Record<string, unknown>): ParsedUnitInput | n
     kitchenCount: null,
     diningHallCount: null,
     janitorRoomCount: null,
+    classroomCount: null,
+    computerRoomCount: null,
+    isShahed: null,
+    isQuranic: null,
   };
 }
 
@@ -537,6 +569,8 @@ function unitSourceChanges(
     put("province", incoming.province, existing.province);
     put("district", incoming.district, existing.district);
     put("modality", incoming.modality, existing.modality);
+    put("subModality", incoming.subModality, existing.subModality);
+    put("dependencyParentKey", incoming.dependencyParentKey, existing.dependencyParentKey);
     put("genderType", incoming.genderType, existing.genderType);
     put("shiftType", incoming.shiftType, existing.shiftType);
     put("subShiftType", incoming.subShiftType, existing.subShiftType);
@@ -567,6 +601,10 @@ function unitSourceChanges(
     put("kitchenCount", incoming.kitchenCount, existing.kitchenCount);
     put("diningHallCount", incoming.diningHallCount, existing.diningHallCount);
     put("janitorRoomCount", incoming.janitorRoomCount, existing.janitorRoomCount);
+    put("classroomCount", incoming.classroomCount, existing.classroomCount);
+    put("computerRoomCount", incoming.computerRoomCount, existing.computerRoomCount);
+    put("isShahed", incoming.isShahed, existing.isShahed);
+    put("isQuranic", incoming.isQuranic, existing.isQuranic);
   }
 
   return changes;
@@ -797,6 +835,7 @@ export async function importOrgUnitsFromJson(
             .insert(orgUnits)
             .values({
               externalKey: incoming.externalKey,
+              dependencyParentKey: incoming.dependencyParentKey,
               unitCode: incoming.unitCode,
               parentUnitCode: incoming.parentUnitCode,
               name: incoming.name,
@@ -806,6 +845,7 @@ export async function importOrgUnitsFromJson(
               district: incoming.district,
               educationLevel: incoming.educationLevel,
               modality: incoming.modality,
+              subModality: incoming.subModality,
               genderType: incoming.genderType,
               shiftType: incoming.shiftType,
               subShiftType: incoming.subShiftType,
@@ -826,6 +866,10 @@ export async function importOrgUnitsFromJson(
               kitchenCount: incoming.kitchenCount ?? 0,
               diningHallCount: incoming.diningHallCount ?? 0,
               janitorRoomCount: incoming.janitorRoomCount ?? 0,
+              classroomCount: incoming.classroomCount ?? 0,
+              computerRoomCount: incoming.computerRoomCount ?? 0,
+              isShahed: incoming.isShahed ?? false,
+              isQuranic: incoming.isQuranic ?? false,
               sourceMeta: {
                 sourceType: "automated_connector",
                 manualOverrides: [],
@@ -870,6 +914,22 @@ export async function importOrgUnitsFromJson(
         }
         unitByCode.set(saved.unitCode, saved);
         unitsUpdated += 1;
+      }
+
+      // Second pass: resolve dependencyParentKey -> parentSchoolId for annexes
+      // (skipping rows where parentSchoolId was manually overridden).
+      for (const unitRow of unitByExtKey.values()) {
+        if (!unitRow.dependencyParentKey) continue;
+        const overrides = new Set(unitRow.sourceMeta?.manualOverrides ?? []);
+        if (overrides.has("parentSchoolId")) continue;
+        const parentRow = unitByExtKey.get(unitRow.dependencyParentKey.toLowerCase());
+        if (parentRow && parentRow.id !== unitRow.id && unitRow.parentSchoolId !== parentRow.id) {
+          await tx
+            .update(orgUnits)
+            .set({ parentSchoolId: parentRow.id })
+            .where(eq(orgUnits.id, unitRow.id));
+          unitRow.parentSchoolId = parentRow.id;
+        }
       }
 
       let needsInserted = 0;
