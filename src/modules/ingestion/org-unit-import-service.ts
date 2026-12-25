@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { withAudit } from "@/core/audit/with-audit";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
@@ -1065,6 +1065,7 @@ export async function importOrgUnitsFromJson(
             .where(
               and(
                 eq(assignments.academicYearId, yearId),
+                ne(assignments.status, "draft"),
                 isNull(assignments.deletedAt)
               )
             );

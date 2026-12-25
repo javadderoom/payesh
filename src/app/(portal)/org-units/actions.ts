@@ -73,6 +73,14 @@ function orgUnitPayload(formData: FormData) {
       ? optionalText(formData, "activityStatus")
       : undefined,
     isActive,
+    isPoolUnit: formData.has("isPoolUnit")
+      ? (() => {
+          const val = field(formData, "isPoolUnit");
+          if (val === "true") return true;
+          if (val === "false") return false;
+          return null;
+        })()
+      : undefined,
     postalCode: optionalText(formData, "postalCode"),
     phone: optionalText(formData, "phone"),
     address: optionalText(formData, "address"),

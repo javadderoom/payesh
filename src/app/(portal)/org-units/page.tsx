@@ -18,6 +18,7 @@ import { listCatalogOptionsByCategories } from "@/modules/catalogs/service";
 import {
   listOrgUnitEducationLevels,
   listOrgUnits,
+  type OrgUnitPoolFilter,
 } from "@/modules/org-units/service";
 import { requirePageUser } from "../access";
 import { StatusBadge, UnitTypeBadge } from "./badges";
@@ -40,6 +41,17 @@ function parseStatus(raw: string): StatusFilter {
   return "active";
 }
 
+function parsePoolMode(raw: string): OrgUnitPoolFilter {
+  if (
+    raw === "manual_pool" ||
+    raw === "manual_non_pool" ||
+    raw === "auto"
+  ) {
+    return raw;
+  }
+  return "all";
+}
+
 export default async function OrgUnitsPage({
   searchParams,
 }: {
@@ -59,6 +71,7 @@ export default async function OrgUnitsPage({
   const educationLevel = first(params.educationLevel).trim();
   const governanceType = first(params.governanceType).trim();
   const annexStatus = first(params.annexStatus).trim();
+  const poolMode = parsePoolMode(first(params.poolMode));
   const page = Math.max(1, Number(first(params.page)) || 1);
   const pageSize = parsePageSize(
     first(params.pageSize),
@@ -77,6 +90,7 @@ export default async function OrgUnitsPage({
       educationLevel: educationLevel || undefined,
       governanceType: governanceType || undefined,
       annexStatus: annexStatus || undefined,
+      poolMode: poolMode !== "all" ? poolMode : undefined,
       isActive,
       onlyDeleted: onlyDeleted || undefined,
       page,
@@ -102,6 +116,7 @@ export default async function OrgUnitsPage({
       educationLevel ||
       governanceType ||
       annexStatus ||
+      poolMode !== "all" ||
       status !== "active"
   );
 
@@ -128,6 +143,15 @@ export default async function OrgUnitsPage({
           </Link>
           {row.unitSubtype && row.unitSubtype !== "مدرسه" ? (
             <p className="text-[11px] text-slate-500">{row.unitSubtype}</p>
+          ) : null}
+          {row.isPoolUnit === true ? (
+            <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200/70">
+              استخر دستی
+            </span>
+          ) : row.isPoolUnit === false ? (
+            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200/70">
+              غیراستخر دستی
+            </span>
           ) : null}
         </div>
       ),
@@ -191,6 +215,7 @@ export default async function OrgUnitsPage({
             educationLevel={educationLevel}
             governanceType={governanceType}
             annexStatus={annexStatus}
+            poolMode={poolMode}
             educationLevels={educationLevels}
             options={{
               unitTypes: catalogOptions.unit_type,
@@ -248,6 +273,11 @@ export default async function OrgUnitsPage({
                 {row.governanceType ? <span>{row.governanceType}</span> : null}
                 {typeof row.studentCount === "number" ? (
                   <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
+                ) : null}
+                {row.isPoolUnit === true ? (
+                  <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200/70">
+                    استخر دستی
+                  </span>
                 ) : null}
                 <StatusBadge active={row.isActive !== false} />
               </div>

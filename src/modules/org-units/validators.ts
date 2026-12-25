@@ -53,6 +53,7 @@ export const createOrgUnitSchema = z.object({
   complexType: optionalNormalizedText(64),
   activityStatus: optionalNormalizedText(32),
   isActive: z.boolean().optional().default(true),
+  isPoolUnit: z.boolean().nullable().optional(),
 
   postalCode: z
     .string()

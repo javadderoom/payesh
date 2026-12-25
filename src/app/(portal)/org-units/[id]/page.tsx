@@ -81,12 +81,25 @@ export default async function OrgUnitDetailPage({
     unitTypeOptions.unit_type,
     DEFAULT_UNIT_TYPE_LABELS
   );
-  const [needs, unitAssignments] = currentYear
+  const [needs, allUnitAssignments] = currentYear
     ? await Promise.all([
         listUnitStaffingNeeds(user, id, currentYear.id),
-        listOrgUnitAssignments(user, id, currentYear.id),
+        listOrgUnitAssignments(user, id, currentYear.id, {
+          includeDrafts: true,
+        }),
       ])
     : [[], []];
+  const unitAssignments = allUnitAssignments.filter(
+    (item) => item.status === "active"
+  );
+  const draftAssignments = allUnitAssignments.filter(
+    (item) => item.status === "draft"
+  );
+  const draftHoursTotal = draftAssignments.reduce(
+    (sum, item) =>
+      sum + Number(item.obligatedHours || 0) + Number(item.nonObligatedHours || 0),
+    0
+  );
   const editingNeed = editId
     ? needs.find((need) => need.id === editId)
     : undefined;
@@ -271,6 +284,15 @@ export default async function OrgUnitDetailPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <UnitTypeBadge type={unit.unitType} labels={unitTypeLabels} />
+          {unit.isPoolUnit === true ? (
+            <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-200/70">
+              استخر نیرو (دستی)
+            </span>
+          ) : unit.isPoolUnit === false ? (
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/70">
+              غیراستخر (دستی)
+            </span>
+          ) : null}
           <StatusBadge active={unit.isActive} />
           {canEdit ? (
             <>
@@ -658,6 +680,62 @@ export default async function OrgUnitDetailPage({
                 <p dir="ltr" className="w-fit text-[11px] text-slate-500">
                   {item.nationalCode}
                 </p>
+                <p className="text-xs text-slate-600">
+                  {item.positionTitle ??
+                    ROLE_TYPE_LABELS[item.roleType] ??
+                    item.roleType}
+                  {item.disciplineName ? ` · ${item.disciplineName}` : ""}
+                </p>
+              </article>
+            )}
+          />
+        </section>
+      ) : null}
+
+      {currentYear && draftAssignments.length > 0 ? (
+        <section aria-label="پیش‌نویس‌های ابلاغ واحد" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-indigo-900">
+              <ClipboardList
+                className="h-4 w-4 text-indigo-600"
+                aria-hidden="true"
+              />
+              پیش‌نویس‌های در انتظار نهایی‌سازی
+            </h2>
+            <span className="inline-flex items-center gap-2 text-[11px] text-indigo-700">
+              <span>
+                {numberFa.format(draftAssignments.length)} ردیف ·{" "}
+                {hoursFa(draftHoursTotal)}
+              </span>
+              <Link href="/staffing?tab=drafts" className="font-medium hover:underline">
+                مدیریت در جایابی
+              </Link>
+            </span>
+          </div>
+
+          <ResponsiveDataView
+            columns={assignmentColumns}
+            rows={draftAssignments}
+            cardListLabel="پیش‌نویس‌های ابلاغ واحد"
+            getRowKey={(item) => item.id}
+            emptyState=""
+            renderCard={(item) => (
+              <article className="glass-panel space-y-1.5 rounded-2xl border-indigo-200/70 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    href={`/personnel/${item.personnelId}`}
+                    className="font-semibold text-indigo-800 hover:underline"
+                  >
+                    {item.firstName} {item.lastName}
+                  </Link>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200/70">
+                    پیش‌نویس ·{" "}
+                    {hoursFa(
+                      Number(item.obligatedHours) +
+                        Number(item.nonObligatedHours)
+                    )}
+                  </span>
+                </div>
                 <p className="text-xs text-slate-600">
                   {item.positionTitle ??
                     ROLE_TYPE_LABELS[item.roleType] ??

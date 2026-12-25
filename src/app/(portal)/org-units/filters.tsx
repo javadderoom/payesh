@@ -14,6 +14,13 @@ const STATUS_ITEMS = [
   { value: "archived", label: "بایگانی‌شده" },
 ];
 
+const POOL_MODE_ITEMS = [
+  { value: "all", label: "همه واحدها" },
+  { value: "manual_pool", label: "استخر نیرو (دستی)" },
+  { value: "manual_non_pool", label: "غیراستخر (دستی)" },
+  { value: "auto", label: "تشخیص خودکار" },
+];
+
 export interface OrgUnitFilterOptions {
   unitTypes?: readonly { value: string; label: string }[];
   governanceTypes?: readonly { value: string; label: string }[];
@@ -29,6 +36,7 @@ export function OrgUnitFilters({
   educationLevel = "",
   governanceType = "",
   annexStatus = "",
+  poolMode = "all",
   educationLevels = [],
   options,
 }: {
@@ -38,6 +46,7 @@ export function OrgUnitFilters({
   educationLevel?: string;
   governanceType?: string;
   annexStatus?: string;
+  poolMode?: "all" | "manual_pool" | "manual_non_pool" | "auto";
   educationLevels?: readonly string[];
   options?: OrgUnitFilterOptions;
 }) {
@@ -78,6 +87,7 @@ export function OrgUnitFilters({
     educationLevel,
     governanceType,
     annexStatus,
+    poolMode !== "all" ? poolMode : "",
     status !== "active" ? status : "",
   ].filter(Boolean).length;
 
@@ -153,6 +163,18 @@ export function OrgUnitFilters({
             name="annexStatus"
             items={annexStatusItems}
             defaultValue={annexStatus}
+            size="lg"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-slate-700">
+            نقش استخر نیرو
+          </span>
+          <Select
+            name="poolMode"
+            items={POOL_MODE_ITEMS}
+            defaultValue={poolMode}
             size="lg"
           />
         </label>

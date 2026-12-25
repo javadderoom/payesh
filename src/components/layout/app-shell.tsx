@@ -29,6 +29,8 @@ export interface AppNavItem {
   icon?: ReactNode;
   /** Hidden unless the signed-in user holds this permission. */
   permission?: string;
+  /** Hidden unless the signed-in user holds every listed permission. */
+  permissions?: readonly string[];
   /** Menu section heading; items without one share the "سایر" group. */
   group?: string;
 }
@@ -82,9 +84,18 @@ export function AppShell({
   const router = useRouter();
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  const visibleItems = navItems.filter(
-    (item) => !item.permission || user.permissions?.includes(item.permission)
-  );
+  const visibleItems = navItems.filter((item) => {
+    if (item.permission && !user.permissions?.includes(item.permission)) {
+      return false;
+    }
+    if (
+      item.permissions &&
+      !item.permissions.every((perm) => user.permissions?.includes(perm))
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   async function handleLogout() {
     setConfirmLogout(false);

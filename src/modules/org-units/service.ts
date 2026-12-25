@@ -71,6 +71,7 @@ export const ORG_UNIT_SELECTABLE_COLUMNS = {
   complexType: orgUnits.complexType,
   activityStatus: orgUnits.activityStatus,
   isActive: orgUnits.isActive,
+  isPoolUnit: orgUnits.isPoolUnit,
   postalCode: orgUnits.postalCode,
   phone: orgUnits.phone,
   address: orgUnits.address,
@@ -107,7 +108,14 @@ export const ORG_UNIT_SUMMARY_FIELDS: readonly OrgUnitField[] = [
   "studentCount",
   "phone",
   "isActive",
+  "isPoolUnit",
 ];
+
+export type OrgUnitPoolFilter =
+  | "all"
+  | "manual_pool"
+  | "manual_non_pool"
+  | "auto";
 
 export interface ListOrgUnitsFilters {
   search?: string;
@@ -116,6 +124,7 @@ export interface ListOrgUnitsFilters {
   educationLevel?: string;
   governanceType?: string;
   annexStatus?: string;
+  poolMode?: OrgUnitPoolFilter;
   isActive?: boolean;
   includeDeleted?: boolean;
   onlyDeleted?: boolean;
@@ -174,6 +183,13 @@ export async function listOrgUnits(
   }
   if (filters.isActive !== undefined) {
     conditions.push(eq(orgUnits.isActive, filters.isActive));
+  }
+  if (filters.poolMode === "manual_pool") {
+    conditions.push(eq(orgUnits.isPoolUnit, true));
+  } else if (filters.poolMode === "manual_non_pool") {
+    conditions.push(eq(orgUnits.isPoolUnit, false));
+  } else if (filters.poolMode === "auto") {
+    conditions.push(isNull(orgUnits.isPoolUnit));
   }
   if (filters.search) {
     const cleanSearch = normalizePersianText(filters.search);
@@ -406,6 +422,7 @@ export async function createOrgUnit(
           activityStatus:
             data.activityStatus ?? (data.isActive ? "فعال" : "غیرفعال"),
           isActive: data.isActive,
+          isPoolUnit: data.isPoolUnit ?? null,
           postalCode: data.postalCode || null,
           phone: data.phone || null,
           address: data.address ?? null,
@@ -576,7 +593,7 @@ export async function softDeleteOrgUnit(
       throw new NotFoundError("واحد سازمانی یافت نشد.");
     }
 
-    // Archiving must not silently hide active hours from balance reports.
+    // Archiving must not silently hide active or draft hours from balance reports or staffing plans.
     const [activeAssignmentCount] = await tx
       .select({ value: count() })
       .from(assignments)
@@ -584,6 +601,17 @@ export async function softDeleteOrgUnit(
         and(
           eq(assignments.orgUnitId, id),
           eq(assignments.status, "active"),
+          isNull(assignments.deletedAt)
+        )
+      );
+
+    const [draftAssignmentCount] = await tx
+      .select({ value: count() })
+      .from(assignments)
+      .where(
+        and(
+          eq(assignments.orgUnitId, id),
+          eq(assignments.status, "draft"),
           isNull(assignments.deletedAt)
         )
       );
@@ -607,9 +635,23 @@ export async function softDeleteOrgUnit(
           )
       : [{ value: 0 }];
 
-    if (activeAssignmentCount.value > 0 || currentYearNeedCount.value > 0) {
+    if (
+      activeAssignmentCount.value > 0 ||
+      draftAssignmentCount.value > 0 ||
+      currentYearNeedCount.value > 0
+    ) {
+      const reasons: string[] = [];
+      if (activeAssignmentCount.value > 0) {
+        reasons.push(`${activeAssignmentCount.value} ابلاغ فعال`);
+      }
+      if (draftAssignmentCount.value > 0) {
+        reasons.push(`${draftAssignmentCount.value} ابلاغ پیش‌نویس`);
+      }
+      if (currentYearNeedCount.value > 0) {
+        reasons.push(`${currentYearNeedCount.value} نیاز ساعتی سال تحصیلی جاری`);
+      }
       throw new ConflictError(
-        `امکان بایگانی واحد سازمانی وجود ندارد؛ ${activeAssignmentCount.value} ابلاغ فعال و ${currentYearNeedCount.value} نیاز ساعتی سال تحصیلی جاری دارد. ابتدا آن‌ها را پایان دهید یا حذف کنید.`
+        `امکان بایگانی واحد سازمانی وجود ندارد؛ ${reasons.join("، ")} دارد. ابتدا آن‌ها را نهایی، پایان یا حذف کنید.`
       );
     }
 
@@ -1013,9 +1055,14 @@ export async function softDeleteUnitStaffingNeed(
 export async function listOrgUnitAssignments(
   actor: SessionUser | null | undefined,
   orgUnitId: string,
-  academicYearId: string
+  academicYearId: string,
+  options: { includeDrafts?: boolean } = {}
 ) {
   requirePermission(actor, "org_units:view");
+
+  const statusFilter = options.includeDrafts
+    ? inArray(assignments.status, ["active", "draft"])
+    : eq(assignments.status, "active");
 
   return db
     .select({
@@ -1049,7 +1096,7 @@ export async function listOrgUnitAssignments(
       and(
         eq(assignments.orgUnitId, orgUnitId),
         eq(assignments.academicYearId, academicYearId),
-        eq(assignments.status, "active"),
+        statusFilter,
         isNull(assignments.deletedAt)
       )
     )

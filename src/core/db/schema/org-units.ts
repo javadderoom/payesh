@@ -48,6 +48,8 @@ export const orgUnits = pgTable(
     complexType: varchar("complex_type", { length: 64 }),
     activityStatus: varchar("activity_status", { length: 32 }),
     isActive: boolean("is_active").notNull().default(true),
+    /** Three-state pool flag: true=manual pool, false=never pool, null=auto-detect. */
+    isPoolUnit: boolean("is_pool_unit"),
 
     postalCode: varchar("postal_code", { length: 10 }),
     phone: varchar("phone", { length: 32 }),

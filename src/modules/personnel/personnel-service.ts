@@ -855,20 +855,28 @@ export async function softDeletePersonnel(
       throw new NotFoundError("پرونده پرسنلی یافت نشد.");
     }
 
-    const activeAssigns = await tx
-      .select({ id: assignments.id })
+    const blockingAssigns = await tx
+      .select({ status: assignments.status })
       .from(assignments)
       .where(
         and(
           eq(assignments.personnelId, id),
-          eq(assignments.status, "active"),
+          inArray(assignments.status, ["active", "draft"]),
           isNull(assignments.deletedAt)
         )
-      )
-      .limit(1);
-    if (activeAssigns.length > 0) {
+      );
+    if (blockingAssigns.length > 0) {
+      const activeCount = blockingAssigns.filter(
+        (a) => a.status === "active"
+      ).length;
+      const draftCount = blockingAssigns.filter(
+        (a) => a.status === "draft"
+      ).length;
+      const parts: string[] = [];
+      if (activeCount > 0) parts.push(`${activeCount} ابلاغ فعال`);
+      if (draftCount > 0) parts.push(`${draftCount} ابلاغ پیش‌نویس`);
       throw new ConflictError(
-        "امکان بایگانی پرسنل دارای ابلاغ فعال وجود ندارد؛ ابتدا ابلاغ‌ها را پایان دهید یا حذف کنید."
+        `امکان بایگانی پرسنل وجود ندارد؛ ${parts.join(" و ")} دارد. ابتدا آن‌ها را نهایی، پایان یا حذف کنید.`
       );
     }
 
@@ -971,4 +979,55 @@ export async function restorePersonnel(
   );
 
   return restored;
+}
+
+/** Add a single teaching discipline to a personnel member's qualified list atomically. */
+export async function addQualifiedDiscipline(
+  actor: SessionUser | null | undefined,
+  personnelId: string,
+  disciplineId: string,
+  ipAddress?: string
+): Promise<{ added: boolean }> {
+  requirePermission(actor, "personnel:edit");
+
+  return withAudit(
+    async (tx) => {
+      const [person] = await tx
+        .select({ id: personnel.id })
+        .from(personnel)
+        .where(and(eq(personnel.id, personnelId), isNull(personnel.deletedAt)))
+        .limit(1);
+      if (!person) {
+        throw new NotFoundError("پرونده پرسنلی یافت نشد.");
+      }
+
+      const [disc] = await tx
+        .select({ id: teachingDisciplines.id })
+        .from(teachingDisciplines)
+        .where(eq(teachingDisciplines.id, disciplineId))
+        .limit(1);
+      if (!disc) {
+        throw new NotFoundError("رشته تدریس یافت نشد.");
+      }
+
+      const inserted = await tx
+        .insert(personnelQualifiedDisciplines)
+        .values({
+          personnelId,
+          teachingDisciplineId: disciplineId,
+        })
+        .onConflictDoNothing()
+        .returning({ personnelId: personnelQualifiedDisciplines.personnelId });
+
+      return { added: inserted.length > 0 };
+    },
+    (res) => ({
+      actorId: actor.id,
+      action: "personnel.add_qualified_discipline",
+      module: "personnel",
+      entityId: personnelId,
+      metadata: { disciplineId, added: res.added },
+      ipAddress,
+    })
+  );
 }

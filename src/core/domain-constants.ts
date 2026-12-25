@@ -10,6 +10,8 @@ export const ROLE_TYPES = [
   "other",
 ] as const;
 
+export type RoleType = (typeof ROLE_TYPES)[number];
+
 /** Persian titles of the role types, shared by every selector and table. */
 export const ROLE_TYPE_LABELS: Record<string, string> = {
   principal: "مدیر",
@@ -23,4 +25,22 @@ export const ROLE_TYPE_LABELS: Record<string, string> = {
 
 export const STAFF_CATEGORIES = ["school_staff", "admin_staff", "both"] as const;
 
-export const ASSIGNMENT_STATUSES = ["active", "transferred", "ended"] as const;
+export const ASSIGNMENT_STATUSES = [
+  "active",
+  "draft",
+  "transferred",
+  "ended",
+] as const;
+
+export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
+
+/** Persian titles for assignment statuses, shared by badges, dialogs, and workbenches. */
+export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
+  active: "فعال",
+  draft: "پیش‌نویس",
+  transferred: "منتقل‌شده",
+  ended: "پایان‌یافته",
+};
+
+/** Base weekly obligated hours used when neither yearly profile nor personnel default is set. */
+export const DEFAULT_BASE_OBLIGATED_HOURS = 24;

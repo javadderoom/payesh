@@ -50,6 +50,7 @@ export interface OrgUnitFormData {
   complexType: string | null;
   activityStatus: string | null;
   isActive: boolean;
+  isPoolUnit?: boolean | null;
   postalCode: string | null;
   phone: string | null;
   address: string | null;
@@ -96,6 +97,12 @@ export interface OrgUnitFormProps {
 const ACTIVE_ITEMS = [
   { value: "true", label: "فعال" },
   { value: "false", label: "غیرفعال" },
+];
+
+const POOL_UNIT_ITEMS = [
+  { value: "auto", label: "تشخیص خودکار (بر اساس نیاز و ابلاغ)" },
+  { value: "true", label: "استخر نیرو (دستی)" },
+  { value: "false", label: "واحد عادی (غیراستخر دستی)" },
 ];
 
 const COUNT_FIELDS: ReadonlyArray<readonly [string, string, number]> = [
@@ -509,6 +516,21 @@ export function OrgUnitForm({
                   setSelectedOverrides((p) => ({ ...p, activityStatus: val }))
                 }
                 onQuickAdd={quickAddHandler("activity_status", "activityStatus")}
+                size="lg"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className={labelClass}>نقش استخر نیرو</span>
+              <Select
+                name="isPoolUnit"
+                items={POOL_UNIT_ITEMS}
+                defaultValue={
+                  unit?.isPoolUnit === true
+                    ? "true"
+                    : unit?.isPoolUnit === false
+                      ? "false"
+                      : "auto"
+                }
                 size="lg"
               />
             </label>

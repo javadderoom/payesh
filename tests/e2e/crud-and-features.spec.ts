@@ -159,7 +159,9 @@ test("full CRUD lifecycles for org units, personnel, assignments, catalogs and r
   // Archiving must be blocked while an active assignment exists.
   await page.getByRole("button", { name: "بایگانی پرونده" }).click();
   await page.getByRole("button", { name: "تأیید بایگانی" }).click();
-  await expect(page.getByText(/امکان بایگانی پرسنل دارای ابلاغ فعال/)).toBeVisible();
+  await expect(
+    page.getByText(/امکان بایگانی پرسنل وجود ندارد.*ابلاغ فعال/)
+  ).toBeVisible();
   await expect(page).toHaveURL(personUrl);
 
   // Delete assignment, then archive personnel cleanly.

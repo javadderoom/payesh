@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Dialog } from "glisse";
 
 export interface FormDialogProps {
@@ -8,8 +8,15 @@ export interface FormDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  size?: "md" | "lg" | "xl";
   children: ReactNode;
 }
+
+const DIALOG_WIDTHS: Record<"md" | "lg" | "xl", string> = {
+  md: "36rem",
+  lg: "52rem",
+  xl: "64rem",
+};
 
 /** Shared glass popup for secondary creation/editing forms so tables keep full width. */
 export function FormDialog({
@@ -17,6 +24,7 @@ export function FormDialog({
   onOpenChange,
   title,
   description,
+  size = "md",
   children,
 }: FormDialogProps) {
   return (
@@ -25,7 +33,12 @@ export function FormDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      className="w-[min(calc(100vw-2rem),36rem)]"
+      style={
+        {
+          "--lg-dialog-width": DIALOG_WIDTHS[size],
+          "--lg-dialog-radius": "20px",
+        } as CSSProperties
+      }
     >
       <div className="mt-3">{children}</div>
     </Dialog>

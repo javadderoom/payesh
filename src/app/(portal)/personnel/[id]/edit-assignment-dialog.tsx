@@ -14,7 +14,12 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
+import {
+  ASSIGNMENT_STATUSES,
+  ASSIGNMENT_STATUS_LABELS,
+  ROLE_TYPE_LABELS,
+  ROLE_TYPES,
+} from "@/core/domain-constants";
 import { normalizeDigits } from "@/core/normalization";
 import { updateAssignmentAction, type PersonnelActionState } from "./actions";
 
@@ -23,11 +28,10 @@ const ROLE_ITEMS = ROLE_TYPES.map((role) => ({
   label: ROLE_TYPE_LABELS[role] ?? role,
 }));
 
-const STATUS_ITEMS = [
-  { value: "active", label: "فعال" },
-  { value: "transferred", label: "منتقل‌شده" },
-  { value: "ended", label: "پایان‌یافته" },
-];
+const STATUS_ITEMS = ASSIGNMENT_STATUSES.map((status) => ({
+  value: status,
+  label: ASSIGNMENT_STATUS_LABELS[status],
+}));
 
 export interface EditableAssignment {
   id: string;

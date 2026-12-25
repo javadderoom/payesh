@@ -61,6 +61,10 @@ const ASSIGNMENT_STATUS: Record<
     label: "فعال",
     className: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
   },
+  draft: {
+    label: "پیش‌نویس",
+    className: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
+  },
   transferred: {
     label: "منتقل‌شده",
     className: "bg-amber-50 text-amber-700 ring-amber-200/70",
@@ -135,6 +139,17 @@ export default async function PersonnelDetailPage({
   const activeHours = person.assignments.reduce(
     (total, assignment) => {
       if (assignment.status !== "active") return total;
+      return {
+        obligated: total.obligated + Number(assignment.obligatedHours),
+        nonObligated:
+          total.nonObligated + Number(assignment.nonObligatedHours),
+      };
+    },
+    { obligated: 0, nonObligated: 0 }
+  );
+  const draftHours = person.assignments.reduce(
+    (total, assignment) => {
+      if (assignment.status !== "draft") return total;
       return {
         obligated: total.obligated + Number(assignment.obligatedHours),
         nonObligated:
@@ -517,6 +532,11 @@ export default async function PersonnelDetailPage({
             <p className="text-[11px] text-slate-500">
               جمع فعال: موظف {hoursFa(activeHours.obligated)} · غیرموظف{" "}
               {hoursFa(activeHours.nonObligated)}
+              {draftHours.obligated + draftHours.nonObligated > 0 ? (
+                <span className="ms-2 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 ring-1 ring-indigo-200/70">
+                  پیش‌نویس: {hoursFa(draftHours.obligated + draftHours.nonObligated)}
+                </span>
+              ) : null}
             </p>
             {canEdit && currentYear && orgUnitOptions.length > 0 ? (
               <AssignmentRowsForm

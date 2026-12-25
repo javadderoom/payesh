@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Building2,
   FileSpreadsheet,
   FolderCog,
@@ -34,6 +35,14 @@ export const PORTAL_NAV_ITEMS: readonly AppNavItem[] = [
     group: "سازمان و پرسنل",
     permission: "personnel:view",
     icon: <Users className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    href: "/staffing",
+    label: "جایابی و ابلاغ",
+    shortLabel: "جایابی",
+    group: "سازمان و پرسنل",
+    permissions: ["org_units:view", "personnel:view"],
+    icon: <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />,
   },
   {
     href: "/reports",
@@ -81,7 +90,16 @@ export const PORTAL_NAV_ITEMS: readonly AppNavItem[] = [
 export function visiblePortalNav(
   permissions: readonly string[]
 ): AppNavItem[] {
-  return PORTAL_NAV_ITEMS.filter(
-    (item) => !item.permission || permissions.includes(item.permission)
-  );
+  return PORTAL_NAV_ITEMS.filter((item) => {
+    if (item.permission && !permissions.includes(item.permission)) {
+      return false;
+    }
+    if (
+      item.permissions &&
+      !item.permissions.every((perm) => permissions.includes(perm))
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
