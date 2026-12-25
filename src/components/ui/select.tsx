@@ -344,7 +344,7 @@ export function Select({
   );
 
   const optionsList = (
-    <div className="flex flex-col">
+    <>
       {showSearch ? (
         <div className="border-b border-slate-200/60 p-1.5">
           <div className="relative flex items-center">
@@ -454,11 +454,11 @@ export function Select({
           </button>
         </div>
       ) : null}
-    </div>
+    </>
   );
 
   const panelClasses = [
-    "select-panel overflow-hidden rounded-2xl",
+    "select-panel flex flex-col overflow-hidden rounded-2xl",
     "border border-white/70 bg-white/80",
     "shadow-[0_24px_60px_-24px_rgb(2_32_71/0.5),inset_0_1px_0_rgb(255_255_255/0.9)]",
     "backdrop-blur-2xl",
