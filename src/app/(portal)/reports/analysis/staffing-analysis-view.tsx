@@ -392,19 +392,19 @@ export function StaffingAnalysisView({
               <p className="text-xs text-slate-400">کمبودی ثبت نشده است.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-start text-xs">
+                <table className="w-full min-w-[440px] text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200/70 text-[11px] text-slate-500">
-                      <th className="py-1.5 text-start font-medium">عنوان</th>
-                      <th className="py-1.5 text-start font-medium">نقش</th>
-                      <th className="py-1.5 text-start font-medium">ردیف</th>
-                      <th className="py-1.5 text-start font-medium">کسری</th>
+                      <th className="px-2 py-1.5 text-start font-medium">عنوان</th>
+                      <th className="px-2 py-1.5 text-start font-medium">نقش</th>
+                      <th className="px-2 py-1.5 text-start font-medium">ردیف</th>
+                      <th className="px-2 py-1.5 text-start font-medium">کسری</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {shortage.topDisciplines.map((row) => (
                       <tr key={row.key} className="hover:bg-white/50">
-                        <td className="py-1.5">
+                        <td className="px-2 py-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -419,11 +419,11 @@ export function StaffingAnalysisView({
                             {row.label}
                           </button>
                         </td>
-                        <td className="py-1.5 text-slate-500">{row.sublabel}</td>
-                        <td className="py-1.5 text-slate-600">
+                        <td className="whitespace-nowrap px-2 py-1.5 text-slate-500">{row.sublabel}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-slate-600">
                           {numberFa.format(row.rows)}
                         </td>
-                        <td className="whitespace-nowrap py-1.5 font-semibold text-rose-700">
+                        <td className="whitespace-nowrap px-2 py-1.5 font-semibold text-rose-700">
                           {hoursFa(row.hours)}
                         </td>
                       </tr>
@@ -631,34 +631,34 @@ export function StaffingAnalysisView({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
+            <table className="w-full min-w-[560px] text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200/70 text-[11px] text-slate-500">
-                  <th className="py-2 text-start font-medium">نقش / رشته</th>
-                  <th className="py-2 text-start font-medium">کسری مدارس</th>
-                  <th className="py-2 text-start font-medium">مازاد مدارس</th>
-                  <th className="py-2 text-start font-medium">مازاد اداری</th>
-                  <th className="py-2 text-start font-medium">قابل پوشش</th>
-                  <th className="py-2 text-start font-medium">اقدام</th>
+                  <th className="px-2 py-2 text-start font-medium">نقش / رشته</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">کسری مدارس</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">مازاد مدارس</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">مازاد اداری</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">قابل پوشش</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">اقدام</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {overlaps.map((row) => (
                   <tr key={row.key} className="hover:bg-white/50">
-                    <td className="py-2 font-medium text-slate-900">{row.label}</td>
-                    <td className="whitespace-nowrap py-2 text-rose-700">
+                    <td className="px-2 py-2 font-medium text-slate-900">{row.label}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-rose-700">
                       {hoursFa(row.schoolShortageHours)}
                     </td>
-                    <td className="whitespace-nowrap py-2 text-emerald-700">
+                    <td className="whitespace-nowrap px-2 py-2 text-emerald-700">
                       {hoursFa(row.schoolSurplusHours)}
                     </td>
-                    <td className="whitespace-nowrap py-2 text-violet-700">
+                    <td className="whitespace-nowrap px-2 py-2 text-violet-700">
                       {hoursFa(row.adminSurplusHours)}
                     </td>
-                    <td className="whitespace-nowrap py-2 font-semibold text-sky-800">
+                    <td className="whitespace-nowrap px-2 py-2 font-semibold text-sky-800">
                       {hoursFa(row.matchableHours)}
                     </td>
-                    <td className="py-2">
+                    <td className="whitespace-nowrap px-2 py-2">
                       <button
                         type="button"
                         onClick={() =>

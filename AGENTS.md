@@ -7,6 +7,9 @@
 ## Localization
 - The UI is RTL Persian; English text, identifiers and digits always render LTR (fields, placeholders, inline values).
 
+## Navigation
+- Do not use in-page tabs (`role="tablist"` / `role="tab"`); place subsections as nested routes in the sidebar (and mobile menu sheet).
+
 ## Git
 - Keep `main` current: finish work on a short-lived branch with a descriptive name (no dates or stale review names), then merge it into `main` and delete the merged branch.
 - Push a branch the same day it is created; never leave unpushed commits behind.
