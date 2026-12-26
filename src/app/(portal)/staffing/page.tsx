@@ -1,60 +1,41 @@
-import { hasPermission } from "@/core/rbac/permissions";
+import { redirect } from "next/navigation";
 import {
-  listAcademicYears,
-  listCatalogOptionsByCategories,
-  listTeachingDisciplines,
-} from "@/modules/catalogs/service";
-import { getStaffingWorkbenchData } from "@/modules/staffing/service";
-import { requirePageUser } from "../access";
+  firstParam,
+  loadStaffingPageData,
+  type StaffingSearchParams,
+} from "./load-workbench";
 import { StaffingWorkbench } from "./staffing-workbench";
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-function first(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? "";
-}
 
 export default async function StaffingPage({
   searchParams,
 }: {
-  searchParams: Promise<SearchParams>;
+  searchParams: Promise<StaffingSearchParams>;
 }) {
-  const user = await requirePageUser("org_units:view");
-  await requirePageUser("personnel:view");
-
   const params = await searchParams;
-  const yearParam = first(params.year).trim() || undefined;
-  const rawTab = first(params.tab);
-  const initialTab =
-    rawTab === "candidates" || rawTab === "drafts" || rawTab === "analysis"
-      ? rawTab
-      : "slots";
+  const legacyTab = firstParam(params.tab);
+  if (legacyTab === "candidates") redirect("/staffing/candidates");
+  if (legacyTab === "drafts") redirect("/staffing/drafts");
+  if (legacyTab === "analysis") redirect("/reports/analysis");
 
-  const [data, years, disciplines, catalogOptions] = await Promise.all([
-    getStaffingWorkbenchData(user, { academicYearId: yearParam }),
-    listAcademicYears(user),
-    listTeachingDisciplines(user),
-    listCatalogOptionsByCategories(user, [
-      "education_level",
-      "gender_type",
-      "reduction_reason",
-    ]),
-  ]);
-
-  const canEdit = hasPermission(user, "personnel:edit");
-  const canExport = hasPermission(user, "reports:export");
+  const loaded = await loadStaffingPageData(params);
+  const rawUnitType = firstParam(params.unitType);
 
   return (
     <StaffingWorkbench
-      data={data}
-      years={years}
-      educationLevels={catalogOptions.education_level}
-      genderTypes={catalogOptions.gender_type}
-      disciplines={disciplines.map((d) => ({ id: d.id, name: d.name }))}
-      reductionReasons={catalogOptions.reduction_reason}
-      canEdit={canEdit}
-      canExport={canExport}
-      initialTab={initialTab}
+      {...loaded}
+      section="slots"
+      initialFilters={{
+        slotSearch: firstParam(params.search),
+        slotUnitType:
+          rawUnitType === "admin_unit" || rawUnitType === "all"
+            ? rawUnitType
+            : "school",
+        slotEducationLevel: firstParam(params.educationLevel),
+        slotGender: firstParam(params.gender),
+        slotRole: firstParam(params.role),
+        slotDisciplineId: firstParam(params.disciplineId),
+        onlyUnmatched: firstParam(params.onlyUnmatched) === "1",
+      }}
     />
   );
 }

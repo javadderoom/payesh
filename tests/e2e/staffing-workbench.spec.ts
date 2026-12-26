@@ -65,8 +65,9 @@ test("staffing workbench full lifecycle: pool transfer as draft, official balanc
   await expect(page).toHaveURL(/\/staffing/);
   await page.waitForLoadState("networkidle");
   await expect(
-    page.getByRole("heading", { name: "میز کار جایابی و ابلاغ" })
+    page.getByRole("heading", { name: "جای‌های خالی مدارس" })
   ).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
 
   // Screenshot main desktop workbench.
   await page.screenshot({
@@ -93,15 +94,20 @@ test("staffing workbench full lifecycle: pool transfer as draft, official balanc
   });
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Open the new Analysis tab and capture screenshot.
-  await page.getByRole("tab", { name: "تحلیل و دسته‌بندی" }).click();
+  // Open /reports/analysis via sidebar submenu (zero in-page tabs) and capture screenshot.
+  await page.getByRole("button", { name: "گزارش‌ها" }).click();
+  await expect(page).toHaveURL(/\/reports/);
+  await page.getByRole("button", { name: "تحلیل کمبود و مازاد" }).click();
+  await expect(page).toHaveURL(/\/reports\/analysis/);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(page.getByText("دسته‌بندی کمبود مدارس")).toBeVisible();
   await expect(page.getByText("مازاد واحدهای اداری و استخرها")).toBeVisible();
   await page.screenshot({
     path: path.join(SCREENSHOT_DIR, "staffing-analysis.png"),
     fullPage: true,
   });
-  await page.getByRole("tab", { name: /جای‌های خالی/ }).click();
+  await page.goto("/staffing");
+  await page.waitForLoadState("networkidle");
 
   // Narrow open slots to the E2E target school and open MatchDialog.
   await page
@@ -150,8 +156,8 @@ test("staffing workbench full lifecycle: pool transfer as draft, official balanc
   await page.getByRole("link", { name: E2E_STAFFING_SCHOOL_NAME }).first().click();
   await expect(page.getByText("پیش‌نویس‌های در انتظار نهایی‌سازی")).toBeVisible();
 
-  // Go to drafts tab in /staffing, export Excel plan, and promote draft -> active.
-  await page.goto("/staffing?tab=drafts");
+  // Go to /staffing/drafts, export Excel plan, and promote draft -> active.
+  await page.goto("/staffing/drafts");
   await page.waitForLoadState("networkidle");
   await page.getByPlaceholder("جستجو در پیش‌نویس‌ها…").fill(E2E_STAFFING_TEACHER_FULL_NAME);
   await expect(page.getByRole("link", { name: E2E_STAFFING_TEACHER_FULL_NAME })).toBeVisible();

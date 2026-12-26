@@ -10,10 +10,6 @@ import {
   type FormEvent,
 } from "react";
 import {
-  CalendarDays,
-  FolderCog,
-  GraduationCap,
-  ListChecks,
   Pencil,
   Plus,
   RefreshCw,
@@ -83,6 +79,7 @@ export interface CatalogLookupItem {
 }
 
 export interface CatalogsWorkspaceProps {
+  section: TabKey;
   years: CatalogAcademicYear[];
   positions: CatalogPosition[];
   disciplines: CatalogDiscipline[];
@@ -580,14 +577,15 @@ function LookupItemDialog({
   );
 }
 
-/** Tabbed, searchable, paginated full-CRUD workspace for all system catalogs. */
+/** Searchable, paginated full-CRUD workspace for one catalog section routed via the sidebar. */
 export function CatalogsWorkspace({
+  section,
   years,
   positions,
   disciplines,
   items,
 }: CatalogsWorkspaceProps) {
-  const [tab, setTab] = useState<TabKey>("years");
+  const tab = section;
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -658,13 +656,6 @@ export function CatalogsWorkspace({
 
   const activeCategoryMeta = getCatalogCategoryMeta(category);
 
-  function switchTab(next: TabKey) {
-    setTab(next);
-    setQuery("");
-    setStatusFilter("all");
-    setPage(1);
-  }
-
   function handleSync() {
     setSyncing(true);
     startTransition(async () => {
@@ -688,50 +679,8 @@ export function CatalogsWorkspace({
   );
   const pagedItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
 
-  const tabs: Array<{ key: TabKey; label: string; count: number; icon: typeof CalendarDays }> = [
-    { key: "years", label: "سال‌های تحصیلی", count: years.length, icon: CalendarDays },
-    { key: "positions", label: "سمت‌ها", count: positions.length, icon: FolderCog },
-    { key: "disciplines", label: "رشته‌های تدریس", count: disciplines.length, icon: GraduationCap },
-    { key: "lookups", label: "مقادیر پایه", count: items.length, icon: ListChecks },
-  ];
-
   return (
     <div className="space-y-4">
-      <div
-        role="tablist"
-        aria-label="بخش‌های کاتالوگ"
-        className="flex flex-wrap gap-2"
-      >
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchTab(item.key)}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors ${
-                active
-                  ? "bg-sky-700 text-white shadow-sm"
-                  : "glass-panel text-slate-700 hover:bg-white/80"
-              }`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {item.label}
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                  active ? "bg-white/20 text-white" : "bg-slate-200/70 text-slate-600"
-                }`}
-              >
-                {numberFa.format(item.count)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
       {tab === "years" ? (
         <section className="glass-panel space-y-3 rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

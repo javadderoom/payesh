@@ -27,7 +27,11 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   const tabs = navItems.slice(0, MAX_TABS);
-  const overflowGroups = groupNavItems(navItems.slice(MAX_TABS));
+  const dockedWithChildren = tabs.filter((item) => item.children?.length);
+  const overflowGroups = groupNavItems([
+    ...dockedWithChildren,
+    ...navItems.slice(MAX_TABS),
+  ]);
   const rightSide = tabs.slice(0, Math.ceil(tabs.length / 2));
   const leftSide = tabs.slice(Math.ceil(tabs.length / 2));
 
@@ -114,16 +118,33 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
                 {group.label}
               </p>
               {group.items.map((item) => (
-                <button
-                  key={item.href}
-                  type="button"
-                  onClick={() => navigate(item.href)}
-                  aria-current={isActive(item.href) ? "page" : undefined}
-                  className="glass-inset flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white/70"
-                >
-                  <span className="text-slate-500">{item.icon}</span>
-                  {item.label}
-                </button>
+                <div key={item.href} className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate(item.href)}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    className="glass-inset flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white/70"
+                  >
+                    <span className="text-slate-500">{item.icon}</span>
+                    {item.label}
+                  </button>
+                  {item.children?.length ? (
+                    <div className="ms-5 flex flex-col gap-1 border-s border-slate-300/60 ps-2">
+                      {item.children.map((child) => (
+                        <button
+                          key={child.href}
+                          type="button"
+                          onClick={() => navigate(child.href)}
+                          aria-current={pathname === child.href ? "page" : undefined}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-600 transition-colors hover:bg-white/60"
+                        >
+                          <span className="text-slate-400">{child.icon}</span>
+                          {child.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               ))}
             </div>
           ))}

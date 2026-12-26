@@ -33,6 +33,8 @@ export interface AppNavItem {
   permissions?: readonly string[];
   /** Menu section heading; items without one share the "سایر" group. */
   group?: string;
+  /** Sub-pages rendered indented beneath this entry in the sidebar. */
+  children?: readonly AppNavItem[];
 }
 
 export interface NavGroup {
@@ -73,6 +75,22 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
+function isNavItemPermitted(
+  item: AppNavItem,
+  permissions?: readonly string[]
+): boolean {
+  if (item.permission && !permissions?.includes(item.permission)) {
+    return false;
+  }
+  if (
+    item.permissions &&
+    !item.permissions.every((perm) => permissions?.includes(perm))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** Glass sidebar + content frame shared by every signed-in page. */
 export function AppShell({
   user,
@@ -84,18 +102,31 @@ export function AppShell({
   const router = useRouter();
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  const visibleItems = navItems.filter((item) => {
-    if (item.permission && !user.permissions?.includes(item.permission)) {
-      return false;
-    }
-    if (
-      item.permissions &&
-      !item.permissions.every((perm) => user.permissions?.includes(perm))
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const visibleItems = navItems
+    .filter((item) => isNavItemPermitted(item, user.permissions))
+    .map((item) =>
+      item.children
+        ? {
+            ...item,
+            children: item.children.filter((child) =>
+              isNavItemPermitted(child, user.permissions)
+            ),
+          }
+        : item
+    )
+    .filter((item) => !item.children || item.children.length > 0);
+
+  const isSectionActive = (item: AppNavItem) => {
+    if (pathname === item.href) return true;
+    if (item.href !== "/" && pathname.startsWith(`${item.href}/`)) return true;
+    return (
+      item.children?.some(
+        (child) =>
+          pathname === child.href ||
+          (child.href !== "/" && pathname.startsWith(`${child.href}/`))
+      ) ?? false
+    );
+  };
 
   async function handleLogout() {
     setConfirmLogout(false);
@@ -122,17 +153,52 @@ export function AppShell({
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {group.items.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        onClick={() => router.push(item.href)}
-                        aria-current={pathname === item.href ? "page" : undefined}
-                      >
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                  {group.items.map((item) => {
+                    const hasChildren = Boolean(item.children?.length);
+                    const sectionActive = hasChildren && isSectionActive(item);
+                    const exactActive =
+                      !hasChildren &&
+                      (pathname === item.href ||
+                        (item.href !== "/" && pathname.startsWith(`${item.href}/`)));
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          onClick={() => router.push(item.href)}
+                          aria-current={exactActive ? "page" : undefined}
+                        >
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        {hasChildren && sectionActive ? (
+                          <ul
+                            aria-label={`زیربخش‌های ${item.label}`}
+                            className="ms-5 mt-1 space-y-0.5 border-s border-slate-300/60 ps-2"
+                          >
+                            {item.children!.map((child) => {
+                              const childActive = pathname === child.href;
+                              return (
+                                <li key={child.href}>
+                                  <button
+                                    type="button"
+                                    onClick={() => router.push(child.href)}
+                                    aria-current={childActive ? "page" : undefined}
+                                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12.5px] transition-colors ${
+                                      childActive
+                                        ? "bg-sky-600/12 font-semibold text-sky-800"
+                                        : "text-slate-600 hover:bg-white/50 hover:text-slate-900"
+                                    }`}
+                                  >
+                                    {child.icon}
+                                    <span className="truncate">{child.label}</span>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </SidebarMenuItem>
+                    );
+                  })}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

@@ -40,7 +40,6 @@ import {
   quickYearlyTargetAction,
 } from "./actions";
 import { MatchDialog, PoolBadge } from "./match-dialog";
-import { StaffingAnalysisTab } from "./staffing-analysis-tab";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -48,14 +47,30 @@ function hoursFa(val: number): string {
   return `${numberFa.format(val)} ساعت`;
 }
 
-type WorkbenchTab = "slots" | "candidates" | "drafts" | "analysis";
+export type StaffingSection = "slots" | "candidates" | "drafts";
 type CoverageFilter = "all" | "official_short" | "simulated_short" | "draft_covered";
 type SlotPoolFilter = "all" | "non_pool" | "manual_pool" | "auto_pool";
 type StaffPoolFilter = "all" | "any_pool" | "manual_pool" | "auto_pool" | "non_pool";
 type StaffDisciplineFilter = "any" | "direct" | "qualified" | "historical";
 type StaffCapacityFilter = "available" | "all" | "has_draft";
 
+export interface StaffingInitialFilters {
+  slotSearch?: string;
+  slotUnitType?: "school" | "all" | "admin_unit";
+  slotEducationLevel?: string;
+  slotGender?: string;
+  slotRole?: string;
+  slotDisciplineId?: string;
+  onlyUnmatched?: boolean;
+  candSearch?: string;
+  candPoolFilter?: StaffPoolFilter;
+  candCapacity?: StaffCapacityFilter;
+  includeInactiveCand?: boolean;
+}
+
 export interface StaffingWorkbenchProps {
+  section: StaffingSection;
+  initialFilters?: StaffingInitialFilters;
   data: StaffingWorkbenchData;
   years: readonly { id: string; code: string; title: string; isCurrent: boolean }[];
   educationLevels: readonly { value: string; label: string }[];
@@ -64,7 +79,6 @@ export interface StaffingWorkbenchProps {
   reductionReasons: readonly { value: string; label: string }[];
   canEdit: boolean;
   canExport: boolean;
-  initialTab?: WorkbenchTab;
 }
 
 const COVERAGE_ITEMS = [
@@ -109,6 +123,8 @@ const UNIT_TYPE_FILTER_ITEMS = [
 ];
 
 export function StaffingWorkbench({
+  section,
+  initialFilters,
   data,
   years,
   educationLevels,
@@ -117,36 +133,49 @@ export function StaffingWorkbench({
   reductionReasons,
   canEdit,
   canExport,
-  initialTab = "slots",
 }: StaffingWorkbenchProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const [tab, setTab] = useState<WorkbenchTab>(initialTab);
+  const tab = section;
   const [mode, setMode] = useState<StaffingBalanceMode>("simulated");
 
   // Open slots filters
-  const [slotSearch, setSlotSearch] = useState("");
-  const [slotUnitType, setSlotUnitType] = useState<"school" | "all" | "admin_unit">("school");
-  const [slotEducationLevel, setSlotEducationLevel] = useState("");
-  const [slotGender, setSlotGender] = useState("");
-  const [slotRole, setSlotRole] = useState("");
-  const [slotDisciplineId, setSlotDisciplineId] = useState("");
+  const [slotSearch, setSlotSearch] = useState(initialFilters?.slotSearch ?? "");
+  const [slotUnitType, setSlotUnitType] = useState<"school" | "all" | "admin_unit">(
+    initialFilters?.slotUnitType ?? "school"
+  );
+  const [slotEducationLevel, setSlotEducationLevel] = useState(
+    initialFilters?.slotEducationLevel ?? ""
+  );
+  const [slotGender, setSlotGender] = useState(initialFilters?.slotGender ?? "");
+  const [slotRole, setSlotRole] = useState(initialFilters?.slotRole ?? "");
+  const [slotDisciplineId, setSlotDisciplineId] = useState(
+    initialFilters?.slotDisciplineId ?? ""
+  );
   const [slotPoolFilter, setSlotPoolFilter] = useState<SlotPoolFilter>("all");
   const [slotCoverage, setSlotCoverage] = useState<CoverageFilter>("all");
   const [hideServices, setHideServices] = useState(false);
-  const [onlyUnmatched, setOnlyUnmatched] = useState(false);
+  const [onlyUnmatched, setOnlyUnmatched] = useState(
+    Boolean(initialFilters?.onlyUnmatched)
+  );
   const [slotPage, setSlotPage] = useState(1);
   const [slotPageSize, setSlotPageSize] = useState(20);
 
   // Candidates filters
-  const [candSearch, setCandSearch] = useState("");
+  const [candSearch, setCandSearch] = useState(initialFilters?.candSearch ?? "");
   const [candGender, setCandGender] = useState("");
   const [candDisciplineId, setCandDisciplineId] = useState("");
   const [candDiscScope, setCandDiscScope] = useState<StaffDisciplineFilter>("any");
-  const [candPoolFilter, setCandPoolFilter] = useState<StaffPoolFilter>("all");
-  const [candCapacity, setCandCapacity] = useState<StaffCapacityFilter>("available");
-  const [includeInactiveCand, setIncludeInactiveCand] = useState(false);
+  const [candPoolFilter, setCandPoolFilter] = useState<StaffPoolFilter>(
+    initialFilters?.candPoolFilter ?? "all"
+  );
+  const [candCapacity, setCandCapacity] = useState<StaffCapacityFilter>(
+    initialFilters?.candCapacity ?? "available"
+  );
+  const [includeInactiveCand, setIncludeInactiveCand] = useState(
+    Boolean(initialFilters?.includeInactiveCand)
+  );
   const [candPage, setCandPage] = useState(1);
   const [candPageSize, setCandPageSize] = useState(20);
 
@@ -314,8 +343,27 @@ export function StaffingWorkbench({
     return `/api/staffing/export?${params.toString()}`;
   }
 
+  function sectionPath(target: StaffingSection): string {
+    if (target === "candidates") return "/staffing/candidates";
+    if (target === "drafts") return "/staffing/drafts";
+    return "/staffing";
+  }
+
+  function navigateSection(target: StaffingSection, extra?: Record<string, string>) {
+    const params = new URLSearchParams();
+    if (academicYearId) params.set("year", academicYearId);
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) {
+        if (v) params.set(k, v);
+      }
+    }
+    const qs = params.toString();
+    const path = sectionPath(target);
+    router.push(qs ? `${path}?${qs}` : path);
+  }
+
   function handleYearChange(nextYearId: string) {
-    router.push(`/staffing?year=${encodeURIComponent(nextYearId)}&tab=${tab}`);
+    router.push(`${sectionPath(tab)}?year=${encodeURIComponent(nextYearId)}`);
   }
 
   function openTargetEditor(candidate: StaffCandidateItem) {
@@ -817,7 +865,11 @@ export function StaffingWorkbench({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-0.5">
           <h1 className="text-lg font-bold text-slate-900">
-            میز کار جایابی و ابلاغ
+            {tab === "candidates"
+              ? "نیروهای آزاد و استخر"
+              : tab === "drafts"
+                ? "پیش‌نویس‌های ابلاغ"
+                : "جای‌های خالی مدارس"}
           </h1>
           <p className="text-xs text-slate-500">
             اولویت تطبیق: رشته تدریس ← جنسیت · بدون دخالت فاصله، نوبت و سابقه
@@ -893,15 +945,19 @@ export function StaffingWorkbench({
         </div>
       </header>
 
-      {/* KPI Strip */}
+      {/* KPI Strip (routes cleanly via sidebar subsections) */}
       <section aria-label="خلاصه جایابی" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <button
           type="button"
           onClick={() => {
-            setTab("slots");
-            setSlotUnitType("school");
-            setOnlyUnmatched(false);
-            setSlotCoverage("all");
+            if (tab === "slots") {
+              setSlotUnitType("school");
+              setOnlyUnmatched(false);
+              setSlotCoverage("all");
+              setSlotPage(1);
+            } else {
+              navigateSection("slots");
+            }
           }}
           className={`glass-panel rounded-2xl p-3.5 text-start transition-all hover:shadow-md ${
             tab === "slots" && !onlyUnmatched ? "ring-2 ring-sky-500/40" : ""
@@ -925,9 +981,13 @@ export function StaffingWorkbench({
         <button
           type="button"
           onClick={() => {
-            setTab("candidates");
-            setCandPoolFilter("all");
-            setCandCapacity("available");
+            if (tab === "candidates") {
+              setCandPoolFilter("all");
+              setCandCapacity("available");
+              setCandPage(1);
+            } else {
+              navigateSection("candidates", { capacity: "available" });
+            }
           }}
           className={`glass-panel rounded-2xl p-3.5 text-start transition-all hover:shadow-md ${
             tab === "candidates" && candPoolFilter === "all" ? "ring-2 ring-sky-500/40" : ""
@@ -953,9 +1013,13 @@ export function StaffingWorkbench({
         <button
           type="button"
           onClick={() => {
-            setTab("candidates");
-            setCandPoolFilter("any_pool");
-            setCandCapacity("all");
+            if (tab === "candidates") {
+              setCandPoolFilter("any_pool");
+              setCandCapacity("all");
+              setCandPage(1);
+            } else {
+              navigateSection("candidates", { poolFilter: "any_pool", capacity: "all" });
+            }
           }}
           className={`glass-panel rounded-2xl p-3.5 text-start transition-all hover:shadow-md ${
             tab === "candidates" && candPoolFilter === "any_pool" ? "ring-2 ring-violet-500/40" : ""
@@ -977,10 +1041,13 @@ export function StaffingWorkbench({
         <button
           type="button"
           onClick={() => {
-            setTab("slots");
-            setSlotUnitType("school");
-            setOnlyUnmatched(true);
-            setSlotPage(1);
+            if (tab === "slots") {
+              setSlotUnitType("school");
+              setOnlyUnmatched(true);
+              setSlotPage(1);
+            } else {
+              navigateSection("slots", { onlyUnmatched: "1" });
+            }
           }}
           className={`glass-panel rounded-2xl p-3.5 text-start transition-all hover:shadow-md ${
             tab === "slots" && onlyUnmatched ? "ring-2 ring-amber-500/50" : ""
@@ -998,7 +1065,7 @@ export function StaffingWorkbench({
 
         <button
           type="button"
-          onClick={() => setTab("drafts")}
+          onClick={() => navigateSection("drafts")}
           className={`glass-panel rounded-2xl p-3.5 text-start transition-all hover:shadow-md col-span-2 lg:col-span-1 ${
             tab === "drafts" ? "ring-2 ring-indigo-500/50" : ""
           }`}
@@ -1016,38 +1083,7 @@ export function StaffingWorkbench({
         </button>
       </section>
 
-      {/* Tab Bar */}
-      <div
-        role="tablist"
-        aria-label="بخش‌های جایابی"
-        className="flex flex-wrap items-center gap-2 border-b border-white/60 pb-2"
-      >
-        {(
-          [
-            { id: "slots", label: `جای‌های خالی (${numberFa.format(filteredSlots.length)})` },
-            { id: "candidates", label: `نیروهای آزاد و استخر (${numberFa.format(filteredCandidates.length)})` },
-            { id: "drafts", label: `پیش‌نویس‌ها (${numberFa.format(data.draftAssignments.length)})` },
-            { id: "analysis", label: "تحلیل و دسته‌بندی" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
-              tab === item.id
-                ? "bg-sky-700 text-white shadow-sm"
-                : "bg-white/60 text-slate-700 ring-1 ring-white/70 hover:bg-white"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab 1: Open Slots */}
+      {/* Section 1: Open Slots */}
       {tab === "slots" ? (
         <section aria-label="جای‌های خالی مدارس" className="space-y-3">
           <div className="glass-panel space-y-2.5 rounded-2xl p-3.5">
@@ -1490,36 +1526,6 @@ export function StaffingWorkbench({
             }}
           />
         </section>
-      ) : null}
-
-      {/* Tab 4: Categorized Analytics */}
-      {tab === "analysis" ? (
-        <StaffingAnalysisTab
-          openSlots={data.openSlots}
-          surplusSlots={data.surplusSlots}
-          candidates={data.candidates}
-          mode={mode}
-          onJumpToSlots={(next) => {
-            setSlotUnitType(next.unitType ?? "school");
-            setSlotEducationLevel(next.educationLevel ?? "");
-            setSlotGender(next.gender ?? "");
-            setSlotRole(next.role ?? "");
-            setSlotDisciplineId(next.disciplineId ?? "");
-            setSlotSearch(next.search ?? "");
-            setOnlyUnmatched(Boolean(next.onlyUnmatched));
-            setSlotPoolFilter("all");
-            setSlotCoverage("all");
-            setSlotPage(1);
-            setTab("slots");
-          }}
-          onJumpToCandidates={(next) => {
-            setCandPoolFilter(next.poolFilter ?? "all");
-            setCandCapacity(next.capacity ?? "available");
-            setIncludeInactiveCand(Boolean(next.includeInactive));
-            setCandPage(1);
-            setTab("candidates");
-          }}
-        />
       ) : null}
 
       {/* Match Dialog */}

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 const {
   redirectMock,
+  pushMock,
   getCurrentUserMock,
   getWorkbenchMock,
   listYearsMock,
@@ -15,6 +16,7 @@ const {
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
+  pushMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
   getWorkbenchMock: vi.fn(),
   listYearsMock: vi.fn(),
@@ -26,7 +28,7 @@ const {
 
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: pushMock, refresh: vi.fn() }),
 }));
 
 vi.mock("next/cache", () => ({
@@ -67,6 +69,7 @@ vi.mock("@/app/(portal)/request-ip", () => ({
 }));
 
 import StaffingPage from "@/app/(portal)/staffing/page";
+import { StaffingAnalysisView } from "@/app/(portal)/reports/analysis/staffing-analysis-view";
 import { quickAssignAction } from "@/app/(portal)/staffing/actions";
 import { StaffingWorkbench } from "@/app/(portal)/staffing/staffing-workbench";
 import type { StaffingWorkbenchData } from "@/modules/staffing/service";
@@ -281,6 +284,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   redirectMock.mockClear();
+  pushMock.mockClear();
   getCurrentUserMock.mockReset();
   getWorkbenchMock.mockReset();
   listYearsMock.mockReset();
@@ -318,9 +322,10 @@ describe("StaffingPage & StaffingWorkbench", () => {
     ).rejects.toThrow("NEXT_REDIRECT:/");
   });
 
-  it("renders KPIs, mode switcher, three tabs, and unrelated/gender mismatch tags in MatchDialog", () => {
+  it("renders KPIs, mode switcher, no in-page tabs, and unrelated/gender mismatch tags in MatchDialog", () => {
     render(
       <StaffingWorkbench
+        section="slots"
         data={sampleData}
         years={[sampleData.academicYear!]}
         educationLevels={[{ value: "متوسطه دوره اول", label: "متوسطه دوره اول" }]}
@@ -332,7 +337,8 @@ describe("StaffingPage & StaffingWorkbench", () => {
       />
     );
 
-    expect(screen.getByText("میز کار جایابی و ابلاغ")).toBeTruthy();
+    expect(screen.getByText("جای‌های خالی مدارس")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByText("استخر نیرو")).toBeTruthy();
     expect(screen.getByText("پیش‌نویس‌های آماده")).toBeTruthy();
     expect(screen.getAllByText("۱۲ ساعت").length).toBeGreaterThan(0);
@@ -358,6 +364,7 @@ describe("StaffingPage & StaffingWorkbench", () => {
   it("hides mutation controls for read-only users", () => {
     render(
       <StaffingWorkbench
+        section="drafts"
         data={sampleData}
         years={[sampleData.academicYear!]}
         educationLevels={[]}
@@ -366,7 +373,6 @@ describe("StaffingPage & StaffingWorkbench", () => {
         reductionReasons={[]}
         canEdit={false}
         canExport={false}
-        initialTab="drafts"
       />
     );
 
@@ -396,28 +402,28 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(addQualMock).toHaveBeenCalledWith(editorUser, "p1", "d-math", "127.0.0.1");
   });
 
-  it("renders categorized shortage, surplus, and overlap analytics with interactive drill-down", () => {
+  it("renders categorized shortage, surplus, and overlap analytics on /reports/analysis with sidebar route drill-downs", () => {
     render(
-      <StaffingWorkbench
-        data={sampleData}
+      <StaffingAnalysisView
+        academicYear={sampleData.academicYear}
         years={[sampleData.academicYear!]}
-        educationLevels={[{ value: "متوسطه دوره اول", label: "متوسطه دوره اول" }]}
-        genderTypes={[{ value: "پسرانه", label: "پسرانه" }]}
-        disciplines={[{ id: "d-math", name: "ریاضی" }]}
-        reductionReasons={[]}
-        canEdit={true}
+        openSlots={sampleData.openSlots}
+        surplusSlots={sampleData.surplusSlots}
+        candidates={sampleData.candidates}
         canExport={true}
-        initialTab="analysis"
       />
     );
 
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("تحلیل کمبود و مازاد ابلاغ‌ها")).toBeTruthy();
     expect(screen.getByText("دسته‌بندی کمبود مدارس")).toBeTruthy();
     expect(screen.getByText("مازاد واحدهای اداری و استخرها")).toBeTruthy();
     expect(screen.getByText("استخر متعهدین")).toBeTruthy();
     expect(screen.getByText("هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)")).toBeTruthy();
 
-    // Clicking pool link drills into candidates tab.
     fireEvent.click(screen.getByRole("button", { name: "مشاهده همه نیروهای استخر" }));
-    expect(screen.getByRole("tab", { name: /نیروهای آزاد و استخر/ }).getAttribute("aria-selected")).toBe("true");
+    expect(pushMock).toHaveBeenCalledWith(
+      "/staffing/candidates?year=y1&poolFilter=any_pool&capacity=all"
+    );
   });
 });

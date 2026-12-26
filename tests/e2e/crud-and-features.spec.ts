@@ -178,13 +178,18 @@ test("full CRUD lifecycles for org units, personnel, assignments, catalogs and r
     page.getByText("پرونده‌ای مطابق فیلترها پیدا نشد.")
   ).toBeVisible();
 
-  // 3. Catalogs: switch tabs and verify system badge inline-flex wrapper.
+  // 3. Catalogs: navigate via sidebar sub-routes (no in-page tabs) and verify system badge inline-flex wrapper.
   await page.goto("/admin/catalogs");
-  await page.getByRole("tab", { name: /سمت‌ها/ }).click();
-  await expect(page.getByText("عنوان سمت")).toBeVisible();
-  await page.getByRole("tab", { name: /رشته‌های تدریس/ }).click();
-  await expect(page.getByText("نام رشته")).toBeVisible();
-  await page.getByRole("tab", { name: /مقادیر پایه/ }).click();
+  await expect(page).toHaveURL(/\/admin\/catalogs\/years$/);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await page.getByRole("button", { name: "سمت‌ها" }).click();
+  await expect(page).toHaveURL(/\/admin\/catalogs\/positions$/);
+  await expect(page.getByRole("columnheader", { name: "عنوان سمت" })).toBeVisible();
+  await page.getByRole("button", { name: "رشته‌های تدریس" }).click();
+  await expect(page).toHaveURL(/\/admin\/catalogs\/disciplines$/);
+  await expect(page.getByRole("columnheader", { name: "نام رشته" })).toBeVisible();
+  await page.getByRole("button", { name: "مقادیر پایه" }).click();
+  await expect(page).toHaveURL(/\/admin\/catalogs\/lookups$/);
   await page.getByRole("combobox", { name: "دسته‌بندی مقادیر پایه" }).click();
   await page.getByRole("searchbox").fill("نوع واحد");
   await page.getByRole("option", { name: /نوع واحد سازمانی/ }).click();

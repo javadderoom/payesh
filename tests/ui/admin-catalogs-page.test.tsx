@@ -69,7 +69,8 @@ vi.mock("@/modules/catalogs/service", () => ({
   syncCatalogItemsFromExistingRecords: syncCatalogItemsMock,
 }));
 
-import AdminCatalogsPage from "@/app/(portal)/admin/catalogs/page";
+import AdminCatalogsIndexPage from "@/app/(portal)/admin/catalogs/page";
+import AdminCatalogsSectionPage from "@/app/(portal)/admin/catalogs/[section]/page";
 import {
   saveCatalogItemAction,
   setCurrentYearAction,
@@ -147,32 +148,55 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AdminCatalogsPage", () => {
-  it("renders tabs and lets the admin switch between years, positions, disciplines and lookups", async () => {
-    render(await AdminCatalogsPage());
+  it("redirects /admin/catalogs to /admin/catalogs/years and renders each section without in-page tabs", async () => {
+    await expect(AdminCatalogsIndexPage()).rejects.toThrow(
+      "NEXT_REDIRECT:/admin/catalogs/years"
+    );
 
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "years" }),
+      })
+    );
+    expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByText("1405-1406")).toBeTruthy();
     expect(screen.getByText("جاری")).toBeTruthy();
     expect(screen.getByText("تعیین به‌عنوان جاری")).toBeTruthy();
+    cleanup();
 
-    fireEvent.click(screen.getByRole("tab", { name: /سمت‌ها/ }));
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "positions" }),
+      })
+    );
     expect(screen.getByText("مدیر مدرسه")).toBeTruthy();
     expect(screen.getByText("۳۶ ساعت")).toBeTruthy();
+    cleanup();
 
-    fireEvent.click(screen.getByRole("tab", { name: /رشته‌های تدریس/ }));
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "disciplines" }),
+      })
+    );
     expect(screen.getByText("عربی")).toBeTruthy();
     expect(screen.getByText("عربی متوسطه")).toBeTruthy();
+    cleanup();
 
-    fireEvent.click(screen.getByRole("tab", { name: /مقادیر پایه/ }));
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "lookups" }),
+      })
+    );
     expect(screen.getAllByText("ابتدایی").length).toBeGreaterThan(0);
     const systemBadge = screen.getByText("سیستمی");
-    // Label and system badge must be separated by a real flex gap, not an
-    // inline margin that collapses inside the table cell.
     const badgeGroup = systemBadge.parentElement;
     expect(badgeGroup?.className).toContain("inline-flex");
     expect(badgeGroup?.className).toContain("gap-2");
     expect(badgeGroup?.children[0]?.textContent).toBe("ابتدایی");
     expect(badgeGroup?.children[1]?.textContent).toBe("سیستمی");
-    expect(screen.getByRole("button", { name: /همگام‌سازی از داده‌های موجود/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /همگام‌سازی از داده‌های موجود/ })
+    ).toBeTruthy();
   });
 
   it("promotes another year to current through the action", async () => {
@@ -187,7 +211,7 @@ describe("AdminCatalogsPage", () => {
       "22222222-2222-4222-8222-222222222222",
       "127.0.0.1"
     );
-    expect(revalidatePathMock).toHaveBeenCalledWith("/admin/catalogs");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/admin/catalogs", "layout");
   });
 
   it("creates lookup items and syncs existing values via server actions", async () => {
@@ -215,8 +239,11 @@ describe("AdminCatalogsPage", () => {
   });
 
   it("keeps dialogs usable after a successful save instead of replaying the old result", async () => {
-    render(await AdminCatalogsPage());
-    fireEvent.click(screen.getByRole("tab", { name: /سمت‌ها/ }));
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "positions" }),
+      })
+    );
 
     // First open + successful save closes the dialog and shows one toast.
     fireEvent.click(screen.getByRole("button", { name: "ویرایش" }));
@@ -239,7 +266,12 @@ describe("AdminCatalogsPage", () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1);
 
     // Same for lookup dialogs after editing one item.
-    fireEvent.click(screen.getByRole("tab", { name: /مقادیر پایه/ }));
+    cleanup();
+    render(
+      await AdminCatalogsSectionPage({
+        params: Promise.resolve({ section: "lookups" }),
+      })
+    );
     fireEvent.click(screen.getByRole("button", { name: "ویرایش" }));
     fireEvent.submit(screen.getByText("ذخیره تغییرات").closest("form")!);
     await waitFor(() =>
@@ -258,7 +290,7 @@ describe("AdminCatalogsPage", () => {
   it("redirects users without admin:manage_catalogs", async () => {
     getCurrentUserMock.mockResolvedValue({ ...user, permissions: [] });
 
-    await expect(AdminCatalogsPage()).rejects.toThrow("NEXT_REDIRECT:/");
+    await expect(AdminCatalogsIndexPage()).rejects.toThrow("NEXT_REDIRECT:/");
     expect(listAcademicYearsMock).not.toHaveBeenCalled();
   });
 });

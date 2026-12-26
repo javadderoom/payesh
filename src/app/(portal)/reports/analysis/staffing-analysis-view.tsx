@@ -1,18 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeftRight,
   BarChart3,
   Building2,
+  Download,
   Scale,
   TrendingDown,
   TrendingUp,
   Users,
 } from "lucide-react";
-import type { RoleType } from "@/core/domain-constants";
+import { Select } from "@/components/ui/select";
 import {
   buildStaffingAnalytics,
   type AnalyticsBucket,
@@ -23,7 +25,7 @@ import type {
   StaffCandidateItem,
   StaffingBalanceMode,
 } from "@/modules/staffing/matcher";
-import { PoolBadge } from "./match-dialog";
+import { PoolBadge } from "../../staffing/match-dialog";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -31,10 +33,10 @@ function hoursFa(val: number): string {
   return `${numberFa.format(val)} ساعت`;
 }
 
-function signedHoursFa(val: number): string {
-  if (val > 0) return `+${numberFa.format(val)} ساعت`;
-  if (val < 0) return `−${numberFa.format(Math.abs(val))} ساعت`;
-  return "۰ ساعت";
+function signedNumberFa(val: number): string {
+  if (val > 0) return `+${numberFa.format(val)}`;
+  if (val < 0) return `−${numberFa.format(Math.abs(val))}`;
+  return "۰";
 }
 
 function BucketBars({
@@ -103,38 +105,27 @@ function BucketBars({
   );
 }
 
-export interface StaffingAnalysisTabProps {
+export interface StaffingAnalysisViewProps {
+  academicYear: { id: string; code: string; title: string; isCurrent: boolean } | null;
+  years: readonly { id: string; code: string; title: string; isCurrent: boolean }[];
   openSlots: readonly OpenSlotItem[];
   surplusSlots: readonly SurplusSlotItem[];
   candidates: readonly StaffCandidateItem[];
-  mode: StaffingBalanceMode;
-  onJumpToSlots: (filters: {
-    unitType?: "school" | "admin_unit" | "all";
-    educationLevel?: string;
-    gender?: string;
-    role?: RoleType | "";
-    disciplineId?: string;
-    onlyUnmatched?: boolean;
-    search?: string;
-  }) => void;
-  onJumpToCandidates: (filters: {
-    poolFilter?: "all" | "any_pool" | "manual_pool" | "auto_pool" | "non_pool";
-    capacity?: "available" | "all" | "has_draft";
-    includeInactive?: boolean;
-  }) => void;
+  canExport: boolean;
 }
 
-/** Categorized visual analytics for shortages, surpluses, overlaps, and workforce alerts. */
-export function StaffingAnalysisTab({
+/** Dedicated `/reports/analysis` page showing categorized shortages, surpluses, overlaps, and data quality alerts. */
+export function StaffingAnalysisView({
+  academicYear,
+  years,
   openSlots,
   surplusSlots,
   candidates,
-  mode,
-  onJumpToSlots,
-  onJumpToCandidates,
-}: StaffingAnalysisTabProps) {
-  const effectiveMode: StaffingBalanceMode =
-    mode === "draft_only" ? "simulated" : mode;
+  canExport,
+}: StaffingAnalysisViewProps) {
+  const router = useRouter();
+  const [mode, setMode] = useState<StaffingBalanceMode>("official");
+  const yearId = academicYear?.id ?? "";
 
   const analytics = useMemo(
     () =>
@@ -142,10 +133,32 @@ export function StaffingAnalysisTab({
         openSlots,
         surplusSlots,
         candidates,
-        mode: effectiveMode,
+        mode,
       }),
-    [openSlots, surplusSlots, candidates, effectiveMode]
+    [openSlots, surplusSlots, candidates, mode]
   );
+
+  function jumpToSlots(filters: Record<string, string | boolean | undefined>) {
+    const params = new URLSearchParams();
+    if (yearId) params.set("year", yearId);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value === true) params.set(key, "1");
+      else if (typeof value === "string" && value.length > 0) params.set(key, value);
+    }
+    const qs = params.toString();
+    router.push(qs ? `/staffing?${qs}` : "/staffing");
+  }
+
+  function jumpToCandidates(filters: Record<string, string | boolean | undefined>) {
+    const params = new URLSearchParams();
+    if (yearId) params.set("year", yearId);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value === true) params.set(key, "1");
+      else if (typeof value === "string" && value.length > 0) params.set(key, value);
+    }
+    const qs = params.toString();
+    router.push(qs ? `/staffing/candidates?${qs}` : "/staffing/candidates");
+  }
 
   const { totals, shortage, surplus, overlaps, workforce } = analytics;
   const maxLoadPeople = Math.max(
@@ -154,12 +167,80 @@ export function StaffingAnalysisTab({
   );
 
   return (
-    <section aria-label="تحلیل و دسته‌بندی ابلاغ‌ها" className="space-y-4">
-      {/* Top Executive Comparison */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <main className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <h1 className="text-lg font-bold text-slate-900">
+            تحلیل کمبود و مازاد ابلاغ‌ها
+          </h1>
+          <p className="text-xs text-slate-500">
+            دسته‌بندی کامل کسری، مازاد، هم‌پوشانی هم‌رشته و هشدارهای کیفیت داده
+            {academicYear ? ` · ${academicYear.title}` : ""}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {years.length > 0 ? (
+            <div className="w-56">
+              <Select
+                aria-label="سال تحصیلی"
+                value={yearId}
+                onValueChange={(nextYear) =>
+                  router.push(`/reports/analysis?year=${encodeURIComponent(nextYear)}`)
+                }
+                items={years.map((y) => ({
+                  value: y.id,
+                  label: y.isCurrent ? `${y.title} (جاری)` : y.title,
+                }))}
+                size="md"
+              />
+            </div>
+          ) : null}
+
+          <div
+            role="group"
+            aria-label="حالت محاسبه تحلیل"
+            className="inline-flex rounded-xl border border-white/70 bg-white/60 p-0.5 shadow-sm backdrop-blur"
+          >
+            {(
+              [
+                { value: "official", label: "رسمی" },
+                { value: "simulated", label: "شبیه‌سازی (با پیش‌نویس)" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={mode === item.value}
+                onClick={() => setMode(item.value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  mode === item.value
+                    ? "bg-sky-700 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {canExport ? (
+            <a
+              href={`/api/staffing/export?dataset=open_slots${yearId ? `&academicYearId=${encodeURIComponent(yearId)}` : ""}`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/80 px-3 text-xs font-medium text-slate-700 hover:bg-white"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              خروجی اکسل
+            </a>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Executive Summary */}
+      <section aria-label="خلاصه کمبود و مازاد" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="glass-panel rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>جمع کمبودها ({effectiveMode === "official" ? "رسمی" : "پس از پیش‌نویس"})</span>
+            <span>جمع کمبودها ({mode === "official" ? "رسمی" : "پس از پیش‌نویس"})</span>
             <TrendingDown className="h-4 w-4 text-rose-600" aria-hidden="true" />
           </div>
           <p className="mt-1.5 text-xl font-bold text-rose-700">
@@ -198,19 +279,20 @@ export function StaffingAnalysisTab({
           <p className="mt-1 text-[11px] text-slate-600">
             تراز خالص منطقه:{" "}
             <span dir="ltr" className="inline-block font-semibold text-slate-900">
-              {signedHoursFa(totals.netHours)}
-            </span>
+              {signedNumberFa(totals.netHours)}
+            </span>{" "}
+            ساعت
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Section 1: Shortage Breakdown */}
-      <div className="space-y-3">
+      {/* Shortage Categorization */}
+      <section aria-label="دسته‌بندی کمبود مدارس" className="space-y-3">
         <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
           <TrendingDown className="h-4 w-4 text-rose-600" aria-hidden="true" />
           دسته‌بندی کمبود مدارس
           <span className="text-xs font-normal text-slate-500">
-            (برای مشاهده فهرست هر دسته، روی ردیف آن کلیک کنید)
+            (کلیک روی هر دسته، فهرست جای‌های خالی فیلترشده را باز می‌کند)
           </span>
         </h2>
 
@@ -223,74 +305,81 @@ export function StaffingAnalysisTab({
               items={shortage.byTheme}
               tone="rose"
               onSelect={(key) => {
-                if (key === "principal" || key === "vice_principal" || key === "counselor" || key === "admin_staff") {
-                  onJumpToSlots({ unitType: "school", role: key });
+                if (
+                  key === "principal" ||
+                  key === "vice_principal" ||
+                  key === "counselor" ||
+                  key === "admin_staff"
+                ) {
+                  jumpToSlots({ unitType: "school", role: key });
                 } else if (key === "parvareshi") {
-                  onJumpToSlots({ unitType: "school", role: "parvareshi_trainer" });
+                  jumpToSlots({ unitType: "school", role: "parvareshi_trainer" });
                 } else if (key === "services") {
-                  onJumpToSlots({ unitType: "school", search: "خدمات" });
+                  jumpToSlots({ unitType: "school", search: "خدمات" });
                 } else if (key === "health") {
-                  onJumpToSlots({ unitType: "school", search: "بهداشت" });
+                  jumpToSlots({ unitType: "school", search: "بهداشت" });
                 } else {
-                  onJumpToSlots({ unitType: "school", role: "teacher" });
+                  jumpToSlots({ unitType: "school", role: "teacher" });
                 }
               }}
             />
           </div>
 
-          <div className="glass-panel space-y-4 rounded-2xl p-4">
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-slate-800">
-                بر اساس دوره تحصیلی
-              </h3>
-              <BucketBars
-                items={shortage.byEducationLevel}
-                tone="sky"
-                onSelect={(key) =>
-                  onJumpToSlots({
-                    unitType: "school",
-                    educationLevel: key === "__unknown__" ? "" : key,
-                  })
-                }
-              />
-            </div>
+          <div className="glass-panel space-y-3 rounded-2xl p-4">
+            <h3 className="text-xs font-semibold text-slate-800">
+              بر اساس دوره تحصیلی
+            </h3>
+            <BucketBars
+              items={shortage.byEducationLevel}
+              tone="sky"
+              onSelect={(key) =>
+                jumpToSlots({
+                  unitType: "school",
+                  educationLevel: key === "__unknown__" ? "" : key,
+                })
+              }
+            />
+          </div>
+        </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-800">
-                  بر اساس جنسیت مدرسه
-                </h3>
-                <BucketBars
-                  items={shortage.byGender}
-                  tone="violet"
-                  onSelect={(key) =>
-                    onJumpToSlots({
-                      unitType: "school",
-                      gender: key === "__unknown__" ? "" : key,
-                    })
-                  }
-                />
-              </div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div className="glass-panel space-y-2.5 rounded-2xl p-4">
+            <h3 className="text-xs font-semibold text-slate-800">
+              بر اساس جنسیت مدرسه
+            </h3>
+            <BucketBars
+              items={shortage.byGender}
+              tone="violet"
+              onSelect={(key) =>
+                jumpToSlots({
+                  unitType: "school",
+                  gender: key === "__unknown__" ? "" : key,
+                })
+              }
+            />
+          </div>
 
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-800">
-                  عمق کمبود و وضعیت کاندیدا
-                </h3>
-                <BucketBars items={shortage.byDepth} tone="amber" />
-                <div className="border-t border-slate-100 pt-2">
-                  <BucketBars
-                    items={shortage.byMatchability}
-                    tone="emerald"
-                    onSelect={(key) =>
-                      onJumpToSlots({
-                        unitType: "school",
-                        onlyUnmatched: key === "unmatched",
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+          <div className="glass-panel space-y-2.5 rounded-2xl p-4">
+            <h3 className="text-xs font-semibold text-slate-800">
+              عمق کمبود
+            </h3>
+            <BucketBars items={shortage.byDepth} tone="amber" />
+          </div>
+
+          <div className="glass-panel space-y-2.5 rounded-2xl p-4">
+            <h3 className="text-xs font-semibold text-slate-800">
+              وضعیت کاندیدای هم‌رشته
+            </h3>
+            <BucketBars
+              items={shortage.byMatchability}
+              tone="emerald"
+              onSelect={(key) =>
+                jumpToSlots({
+                  unitType: "school",
+                  onlyUnmatched: key === "unmatched",
+                })
+              }
+            />
           </div>
         </div>
 
@@ -319,7 +408,7 @@ export function StaffingAnalysisTab({
                           <button
                             type="button"
                             onClick={() =>
-                              onJumpToSlots({
+                              jumpToSlots({
                                 unitType: "school",
                                 role: row.roleType,
                                 disciplineId: row.teachingDisciplineId ?? "",
@@ -331,7 +420,9 @@ export function StaffingAnalysisTab({
                           </button>
                         </td>
                         <td className="py-1.5 text-slate-500">{row.sublabel}</td>
-                        <td className="py-1.5 text-slate-600">{numberFa.format(row.rows)}</td>
+                        <td className="py-1.5 text-slate-600">
+                          {numberFa.format(row.rows)}
+                        </td>
                         <td className="whitespace-nowrap py-1.5 font-semibold text-rose-700">
                           {hoursFa(row.hours)}
                         </td>
@@ -352,7 +443,10 @@ export function StaffingAnalysisTab({
             ) : (
               <ul className="divide-y divide-slate-100 text-xs">
                 {shortage.topSchools.map((unit) => (
-                  <li key={unit.orgUnitId} className="flex items-center justify-between gap-2 py-2">
+                  <li
+                    key={unit.orgUnitId}
+                    className="flex items-center justify-between gap-2 py-2"
+                  >
                     <div className="min-w-0">
                       <Link
                         href={`/org-units/${unit.orgUnitId}`}
@@ -361,7 +455,9 @@ export function StaffingAnalysisTab({
                         {unit.unitName}
                       </Link>
                       <p className="text-[11px] text-slate-500">
-                        {[unit.educationLevel, unit.genderType].filter(Boolean).join(" · ") || "—"}
+                        {[unit.educationLevel, unit.genderType]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
                         {" · "}
                         {numberFa.format(unit.rows)} ردیف
                       </p>
@@ -381,7 +477,10 @@ export function StaffingAnalysisTab({
                 </h4>
                 <ul className="space-y-1.5 text-xs">
                   {shortage.adminUnits.map((unit) => (
-                    <li key={unit.orgUnitId} className="flex items-center justify-between gap-2">
+                    <li
+                      key={unit.orgUnitId}
+                      className="flex items-center justify-between gap-2"
+                    >
                       <Link
                         href={`/org-units/${unit.orgUnitId}`}
                         className="truncate text-sky-800 hover:underline"
@@ -398,10 +497,10 @@ export function StaffingAnalysisTab({
             ) : null}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Section 2: Surplus Breakdown */}
-      <div className="space-y-3">
+      {/* Surplus Categorization */}
+      <section aria-label="دسته‌بندی مازادها" className="space-y-3">
         <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
           <TrendingUp className="h-4 w-4 text-emerald-600" aria-hidden="true" />
           دسته‌بندی مازادها (واحدهای اداری، استخرها و مدارس)
@@ -417,7 +516,7 @@ export function StaffingAnalysisTab({
               <button
                 type="button"
                 onClick={() =>
-                  onJumpToCandidates({ poolFilter: "any_pool", capacity: "all" })
+                  jumpToCandidates({ poolFilter: "any_pool", capacity: "all" })
                 }
                 className="text-[11px] font-medium text-sky-800 hover:underline"
               >
@@ -475,19 +574,18 @@ export function StaffingAnalysisTab({
               <BucketBars items={surplus.schoolByOrigin} tone="emerald" />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-slate-800">
-                  بر اساس نقش
-                </h4>
-                <BucketBars items={surplus.schoolByRole} tone="emerald" />
-              </div>
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-slate-800">
-                  بر اساس دوره
-                </h4>
-                <BucketBars items={surplus.schoolByEducationLevel} tone="sky" />
-              </div>
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <h4 className="text-xs font-semibold text-slate-800">
+                بر اساس نقش
+              </h4>
+              <BucketBars items={surplus.schoolByRole} tone="emerald" />
+            </div>
+
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <h4 className="text-xs font-semibold text-slate-800">
+                بر اساس دوره
+              </h4>
+              <BucketBars items={surplus.schoolByEducationLevel} tone="sky" />
             </div>
 
             {surplus.schoolTopDisciplines.length > 0 ? (
@@ -510,17 +608,20 @@ export function StaffingAnalysisTab({
             ) : null}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Section 3: Same-Discipline Overlap */}
-      <div className="glass-panel space-y-3 rounded-2xl p-4">
+      {/* Overlap Table */}
+      <section className="glass-panel space-y-3 rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <Scale className="h-4 w-4 text-sky-700" aria-hidden="true" />
             هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)
           </h2>
           <span className="text-xs text-slate-500">
-            جمع قابل پوشش هم‌رشته: <strong className="text-sky-800">{hoursFa(totals.totalMatchableHours)}</strong>
+            جمع قابل پوشش هم‌رشته:{" "}
+            <strong className="text-sky-800">
+              {hoursFa(totals.totalMatchableHours)}
+            </strong>
           </span>
         </div>
 
@@ -561,7 +662,7 @@ export function StaffingAnalysisTab({
                       <button
                         type="button"
                         onClick={() =>
-                          onJumpToSlots({
+                          jumpToSlots({
                             unitType: "school",
                             role: row.roleType,
                             disciplineId: row.teachingDisciplineId ?? "",
@@ -578,10 +679,10 @@ export function StaffingAnalysisTab({
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Section 4: Workforce Load & Status Quality Alerts */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      {/* Workforce Load & Alerts */}
+      <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="glass-panel space-y-3 rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
@@ -591,10 +692,7 @@ export function StaffingAnalysisTab({
             <button
               type="button"
               onClick={() =>
-                onJumpToCandidates({
-                  poolFilter: "all",
-                  capacity: "available",
-                })
+                jumpToCandidates({ poolFilter: "all", capacity: "available" })
               }
               className="text-[11px] font-medium text-sky-800 hover:underline"
             >
@@ -649,7 +747,7 @@ export function StaffingAnalysisTab({
               <button
                 type="button"
                 onClick={() =>
-                  onJumpToCandidates({
+                  jumpToCandidates({
                     poolFilter: "all",
                     capacity: "all",
                     includeInactive: true,
@@ -669,7 +767,10 @@ export function StaffingAnalysisTab({
           ) : (
             <ul className="divide-y divide-slate-100 text-xs">
               {workforce.statusFlags.map((flag) => (
-                <li key={flag.key} className="flex items-center justify-between gap-2 py-2">
+                <li
+                  key={flag.key}
+                  className="flex items-center justify-between gap-2 py-2"
+                >
                   <span className="font-medium text-slate-800">{flag.label}</span>
                   <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200/70">
                     {numberFa.format(flag.people)} نفر · {hoursFa(flag.hours)}
@@ -706,7 +807,7 @@ export function StaffingAnalysisTab({
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </main>
   );
 }

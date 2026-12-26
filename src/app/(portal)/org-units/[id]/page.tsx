@@ -707,7 +707,7 @@ export default async function OrgUnitDetailPage({
                 {numberFa.format(draftAssignments.length)} ردیف ·{" "}
                 {hoursFa(draftHoursTotal)}
               </span>
-              <Link href="/staffing?tab=drafts" className="font-medium hover:underline">
+              <Link href="/staffing/drafts" className="font-medium hover:underline">
                 مدیریت در جایابی
               </Link>
             </span>
