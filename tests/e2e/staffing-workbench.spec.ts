@@ -93,6 +93,16 @@ test("staffing workbench full lifecycle: pool transfer as draft, official balanc
   });
   await page.setViewportSize({ width: 1280, height: 800 });
 
+  // Open the new Analysis tab and capture screenshot.
+  await page.getByRole("tab", { name: "تحلیل و دسته‌بندی" }).click();
+  await expect(page.getByText("دسته‌بندی کمبود مدارس")).toBeVisible();
+  await expect(page.getByText("مازاد واحدهای اداری و استخرها")).toBeVisible();
+  await page.screenshot({
+    path: path.join(SCREENSHOT_DIR, "staffing-analysis.png"),
+    fullPage: true,
+  });
+  await page.getByRole("tab", { name: /جای‌های خالی/ }).click();
+
   // Narrow open slots to the E2E target school and open MatchDialog.
   await page
     .getByPlaceholder("جستجوی مدرسه، کد یا رشته…")

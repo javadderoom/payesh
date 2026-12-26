@@ -40,6 +40,7 @@ import {
   quickYearlyTargetAction,
 } from "./actions";
 import { MatchDialog, PoolBadge } from "./match-dialog";
+import { StaffingAnalysisTab } from "./staffing-analysis-tab";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -47,7 +48,7 @@ function hoursFa(val: number): string {
   return `${numberFa.format(val)} ساعت`;
 }
 
-type WorkbenchTab = "slots" | "candidates" | "drafts";
+type WorkbenchTab = "slots" | "candidates" | "drafts" | "analysis";
 type CoverageFilter = "all" | "official_short" | "simulated_short" | "draft_covered";
 type SlotPoolFilter = "all" | "non_pool" | "manual_pool" | "auto_pool";
 type StaffPoolFilter = "all" | "any_pool" | "manual_pool" | "auto_pool" | "non_pool";
@@ -1026,6 +1027,7 @@ export function StaffingWorkbench({
             { id: "slots", label: `جای‌های خالی (${numberFa.format(filteredSlots.length)})` },
             { id: "candidates", label: `نیروهای آزاد و استخر (${numberFa.format(filteredCandidates.length)})` },
             { id: "drafts", label: `پیش‌نویس‌ها (${numberFa.format(data.draftAssignments.length)})` },
+            { id: "analysis", label: "تحلیل و دسته‌بندی" },
           ] as const
         ).map((item) => (
           <button
@@ -1488,6 +1490,36 @@ export function StaffingWorkbench({
             }}
           />
         </section>
+      ) : null}
+
+      {/* Tab 4: Categorized Analytics */}
+      {tab === "analysis" ? (
+        <StaffingAnalysisTab
+          openSlots={data.openSlots}
+          surplusSlots={data.surplusSlots}
+          candidates={data.candidates}
+          mode={mode}
+          onJumpToSlots={(next) => {
+            setSlotUnitType(next.unitType ?? "school");
+            setSlotEducationLevel(next.educationLevel ?? "");
+            setSlotGender(next.gender ?? "");
+            setSlotRole(next.role ?? "");
+            setSlotDisciplineId(next.disciplineId ?? "");
+            setSlotSearch(next.search ?? "");
+            setOnlyUnmatched(Boolean(next.onlyUnmatched));
+            setSlotPoolFilter("all");
+            setSlotCoverage("all");
+            setSlotPage(1);
+            setTab("slots");
+          }}
+          onJumpToCandidates={(next) => {
+            setCandPoolFilter(next.poolFilter ?? "all");
+            setCandCapacity(next.capacity ?? "available");
+            setIncludeInactiveCand(Boolean(next.includeInactive));
+            setCandPage(1);
+            setTab("candidates");
+          }}
+        />
       ) : null}
 
       {/* Match Dialog */}

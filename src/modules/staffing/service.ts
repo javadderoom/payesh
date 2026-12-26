@@ -14,6 +14,7 @@ import {
 } from "@/core/db/schema";
 import type { AssignmentStatus, RoleType } from "@/core/domain-constants";
 import { requirePermission } from "@/core/rbac/permissions";
+import type { SurplusSlotItem } from "./analytics";
 import {
   evaluateDisciplineMatch,
   highestPoolSource,
@@ -78,6 +79,7 @@ export interface StaffingWorkbenchSummary {
 export interface StaffingWorkbenchData {
   academicYear: { id: string; code: string; title: string; isCurrent: boolean } | null;
   openSlots: OpenSlotItem[];
+  surplusSlots: SurplusSlotItem[];
   candidates: StaffCandidateItem[];
   draftAssignments: DraftAssignmentRow[];
   summary: StaffingWorkbenchSummary;
@@ -130,6 +132,7 @@ export async function getStaffingWorkbenchData(
     return {
       academicYear: null,
       openSlots: [],
+      surplusSlots: [],
       candidates: [],
       draftAssignments: [],
       summary: {
@@ -364,10 +367,37 @@ export async function getStaffingWorkbenchData(
   }
 
   const activeHoursBySlot = new Map<string, number>();
+  const activeObBySlot = new Map<string, number>();
+  const activeNobBySlot = new Map<string, number>();
   const draftHoursBySlot = new Map<string, number>();
+  const draftTransferOutBySlot = new Map<string, number>();
+  const slotMetaMap = new Map<
+    string,
+    {
+      orgUnitId: string;
+      roleType: RoleType;
+      teachingDisciplineId: string | null;
+      disciplineKey: string;
+    }
+  >();
   const candidateAssignsMap = new Map<string, CandidateAssignmentItem[]>();
   const draftTransferOutBySourceId = new Map<string, number>();
   const draftAssignments: DraftAssignmentRow[] = [];
+
+  for (const [k, need] of needBySlot) {
+    slotMetaMap.set(k, {
+      orgUnitId: need.orgUnitId,
+      roleType: need.roleType,
+      teachingDisciplineId: need.teachingDisciplineId,
+      disciplineKey: need.disciplineKey,
+    });
+  }
+
+  const assignmentKeyById = new Map<string, string>();
+  for (const asg of currentYearAssignments) {
+    const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
+    assignmentKeyById.set(asg.id, slotKey(asg.orgUnitId, asg.roleType, discKey));
+  }
 
   for (const asg of currentYearAssignments) {
     const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
@@ -376,8 +406,19 @@ export async function getStaffingWorkbenchData(
     const nob = Number(asg.nonObligatedHours);
     const total = roundHours(ob + nob);
 
+    if (!slotMetaMap.has(key)) {
+      slotMetaMap.set(key, {
+        orgUnitId: asg.orgUnitId,
+        roleType: asg.roleType,
+        teachingDisciplineId: asg.teachingDisciplineId,
+        disciplineKey: discKey,
+      });
+    }
+
     if (asg.status === "active") {
       activeHoursBySlot.set(key, roundHours((activeHoursBySlot.get(key) ?? 0) + total));
+      activeObBySlot.set(key, roundHours((activeObBySlot.get(key) ?? 0) + ob));
+      activeNobBySlot.set(key, roundHours((activeNobBySlot.get(key) ?? 0) + nob));
     } else if (asg.status === "draft") {
       draftHoursBySlot.set(key, roundHours((draftHoursBySlot.get(key) ?? 0) + total));
       const extra = asg.extraData as Record<string, unknown> | null;
@@ -387,6 +428,13 @@ export async function getStaffingWorkbenchData(
           srcId,
           roundHours((draftTransferOutBySourceId.get(srcId) ?? 0) + ob)
         );
+        const srcSlotKey = assignmentKeyById.get(srcId);
+        if (srcSlotKey) {
+          draftTransferOutBySlot.set(
+            srcSlotKey,
+            roundHours((draftTransferOutBySlot.get(srcSlotKey) ?? 0) + ob)
+          );
+        }
       }
     }
 
@@ -547,6 +595,62 @@ export async function getStaffingWorkbenchData(
   openSlots.sort((a, b) => {
     if (a.officialShortageHours !== b.officialShortageHours) {
       return b.officialShortageHours - a.officialShortageHours;
+    }
+    return a.unitName.localeCompare(b.unitName, "fa");
+  });
+
+  // Collect surplus slots across both over-assigned need rows and no-need assignments.
+  const surplusSlots: SurplusSlotItem[] = [];
+  for (const [key, meta] of slotMetaMap) {
+    const requiredHours = needBySlot.get(key)?.requiredHours ?? 0;
+    const activeHours = activeHoursBySlot.get(key) ?? 0;
+    const draftHours = draftHoursBySlot.get(key) ?? 0;
+    const transferOutDraft = draftTransferOutBySlot.get(key) ?? 0;
+    const officialSurplus = Math.max(0, roundHours(activeHours - requiredHours));
+    const simulatedSurplus = Math.max(
+      0,
+      roundHours(activeHours + draftHours - transferOutDraft - requiredHours)
+    );
+    if (officialSurplus <= 0 && simulatedSurplus <= 0) {
+      continue;
+    }
+
+    const unit = unitById.get(meta.orgUnitId);
+    if (!unit) continue;
+    const poolInfo = unitPoolMap.get(unit.id) ?? {
+      isPoolMember: false,
+      poolSource: "none" as PoolSource,
+    };
+
+    surplusSlots.push({
+      key,
+      orgUnitId: unit.id,
+      unitCode: unit.unitCode,
+      unitName: unit.name,
+      unitType: unit.unitType,
+      unitSubtype: unit.unitSubtype,
+      educationLevel: unit.educationLevel,
+      genderType: unit.genderType,
+      isPoolUnit: unit.isPoolUnit,
+      poolSource: poolInfo.poolSource,
+      roleType: meta.roleType,
+      teachingDisciplineId: meta.teachingDisciplineId,
+      disciplineKey: meta.disciplineKey,
+      disciplineName: meta.teachingDisciplineId
+        ? (disciplineNameById.get(meta.teachingDisciplineId) ?? null)
+        : null,
+      requiredHours,
+      activeObligatedHours: activeObBySlot.get(key) ?? 0,
+      activeNonObligatedHours: activeNobBySlot.get(key) ?? 0,
+      activeAssignedHours: activeHours,
+      draftAssignedHours: draftHours,
+      officialSurplusHours: officialSurplus,
+      simulatedSurplusHours: simulatedSurplus,
+    });
+  }
+  surplusSlots.sort((a, b) => {
+    if (a.officialSurplusHours !== b.officialSurplusHours) {
+      return b.officialSurplusHours - a.officialSurplusHours;
     }
     return a.unitName.localeCompare(b.unitName, "fa");
   });
@@ -777,6 +881,7 @@ export async function getStaffingWorkbenchData(
   return {
     academicYear: selectedYear,
     openSlots,
+    surplusSlots,
     candidates,
     draftAssignments,
     summary: {

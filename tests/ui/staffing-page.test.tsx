@@ -119,6 +119,31 @@ const sampleData: StaffingWorkbenchData = {
       directOrQualifiedCount: 0,
     },
   ],
+  surplusSlots: [
+    {
+      key: "pool-1::teacher::d-art",
+      orgUnitId: "pool-1",
+      unitCode: "P1",
+      unitName: "استخر متعهدین",
+      unitType: "admin_unit",
+      unitSubtype: "متعهدین خدمت",
+      educationLevel: null,
+      genderType: "مختلط",
+      isPoolUnit: true,
+      poolSource: "manual",
+      roleType: "teacher",
+      teachingDisciplineId: "d-art",
+      disciplineKey: "d-art",
+      disciplineName: "هنر",
+      requiredHours: 0,
+      activeObligatedHours: 24,
+      activeNonObligatedHours: 0,
+      activeAssignedHours: 24,
+      draftAssignedHours: 0,
+      officialSurplusHours: 24,
+      simulatedSurplusHours: 24,
+    },
+  ],
   candidates: [
     {
       id: "p1",
@@ -369,5 +394,30 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(res.ok).toBe(true);
     expect(quickAssignMock).toHaveBeenCalledTimes(1);
     expect(addQualMock).toHaveBeenCalledWith(editorUser, "p1", "d-math", "127.0.0.1");
+  });
+
+  it("renders categorized shortage, surplus, and overlap analytics with interactive drill-down", () => {
+    render(
+      <StaffingWorkbench
+        data={sampleData}
+        years={[sampleData.academicYear!]}
+        educationLevels={[{ value: "متوسطه دوره اول", label: "متوسطه دوره اول" }]}
+        genderTypes={[{ value: "پسرانه", label: "پسرانه" }]}
+        disciplines={[{ id: "d-math", name: "ریاضی" }]}
+        reductionReasons={[]}
+        canEdit={true}
+        canExport={true}
+        initialTab="analysis"
+      />
+    );
+
+    expect(screen.getByText("دسته‌بندی کمبود مدارس")).toBeTruthy();
+    expect(screen.getByText("مازاد واحدهای اداری و استخرها")).toBeTruthy();
+    expect(screen.getByText("استخر متعهدین")).toBeTruthy();
+    expect(screen.getByText("هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)")).toBeTruthy();
+
+    // Clicking pool link drills into candidates tab.
+    fireEvent.click(screen.getByRole("button", { name: "مشاهده همه نیروهای استخر" }));
+    expect(screen.getByRole("tab", { name: /نیروهای آزاد و استخر/ }).getAttribute("aria-selected")).toBe("true");
   });
 });

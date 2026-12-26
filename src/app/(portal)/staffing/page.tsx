@@ -26,7 +26,9 @@ export default async function StaffingPage({
   const yearParam = first(params.year).trim() || undefined;
   const rawTab = first(params.tab);
   const initialTab =
-    rawTab === "candidates" || rawTab === "drafts" ? rawTab : "slots";
+    rawTab === "candidates" || rawTab === "drafts" || rawTab === "analysis"
+      ? rawTab
+      : "slots";
 
   const [data, years, disciplines, catalogOptions] = await Promise.all([
     getStaffingWorkbenchData(user, { academicYearId: yearParam }),
