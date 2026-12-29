@@ -478,8 +478,18 @@ describe("StaffingPage & StaffingWorkbench", () => {
     fireEvent.click(within(filterBar).getByRole("button", { name: "بدون خدمات" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("false");
     expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
-    expect(screen.getByText("ذخیره‌شده به‌عنوان پیش‌فرض")).toBeTruthy();
+    expect(screen.queryByText("ذخیره‌شده به‌عنوان پیش‌فرض")).toBeNull();
     expect(within(filterBar).getByRole("button", { name: /بازنشانی/ })).toBeTruthy();
+
+    // Excluding parent category also marks its child discipline chips as excluded inside the granular panel.
+    fireEvent.click(
+      within(filterBar).getByRole("button", { name: /فیلتر دقیق عنوان و سمت/ })
+    );
+    const childServicesChip = within(filterBar).getByRole("button", {
+      name: /^خدمات\s*\(سایر\)/,
+    });
+    expect(childServicesChip.getAttribute("aria-pressed")).toBe("false");
+    expect((childServicesChip as HTMLButtonElement).disabled).toBe(true);
 
     // Persistence check: saved exclusion survives remount via localStorage.
     const stored = JSON.parse(

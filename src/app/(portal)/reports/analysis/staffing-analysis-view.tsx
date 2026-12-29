@@ -235,6 +235,7 @@ export function StaffingAnalysisView({
         key: string;
         label: string;
         roleLabel: string;
+        themeKey: string;
         themeLabel: string;
         shortageHours: number;
         surplusHours: number;
@@ -245,11 +246,13 @@ export function StaffingAnalysisView({
       if (hrs <= 0) continue;
       const key = `${s.roleType}::${s.disciplineKey}`;
       const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
+      const theme = classifyShortageTheme(s);
       const cur = map.get(key) ?? {
         key,
         label: s.disciplineName ?? roleLabel,
         roleLabel,
-        themeLabel: classifyShortageTheme(s).label,
+        themeKey: theme.key,
+        themeLabel: theme.label,
         shortageHours: 0,
         surplusHours: 0,
       };
@@ -261,11 +264,13 @@ export function StaffingAnalysisView({
       if (hrs <= 0) continue;
       const key = `${s.roleType}::${s.disciplineKey}`;
       const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
+      const theme = classifyShortageTheme(s);
       const cur = map.get(key) ?? {
         key,
         label: s.disciplineName ?? roleLabel,
         roleLabel,
-        themeLabel: classifyShortageTheme(s).label,
+        themeKey: theme.key,
+        themeLabel: theme.label,
         shortageHours: 0,
         surplusHours: 0,
       };
@@ -462,11 +467,6 @@ export function StaffingAnalysisView({
                   : ""}
                 )
               </span>
-              {hasAnyExclusion ? (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
-                  ذخیره‌شده به‌عنوان پیش‌فرض
-                </span>
-              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <button
@@ -576,10 +576,7 @@ export function StaffingAnalysisView({
 
           {showGranularFilters ? (
             <div className="space-y-2.5 rounded-xl border border-white/70 bg-white/50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-medium text-slate-700">
-                  برای مخفی‌کردن موارد خاص (مثل «سایرپرسنل اداری»)، روی هر عنوان کلیک کنید. تغییرات خودکار در مرورگر ذخیره می‌شوند.
-                </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <div className="relative w-64 max-w-full">
                   <Search
                     className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
@@ -597,16 +594,24 @@ export function StaffingAnalysisView({
               </div>
               <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
                 {filteredDisciplineOptions.map((opt) => {
-                  const isExcluded = excludedDiscSet.has(opt.key);
+                  const isExcludedByTheme = excludedSet.has(opt.themeKey);
+                  const isExcluded =
+                    isExcludedByTheme || excludedDiscSet.has(opt.key);
                   return (
                     <button
                       key={opt.key}
                       type="button"
                       aria-pressed={!isExcluded}
+                      disabled={isExcludedByTheme}
+                      title={
+                        isExcludedByTheme
+                          ? `دسته «${opt.themeLabel}» مخفی است`
+                          : undefined
+                      }
                       onClick={() => toggleDisciplineKey(opt.key)}
                       className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                         isExcluded
-                          ? "border border-dashed border-rose-300 bg-rose-50/80 text-rose-700 line-through"
+                          ? "border border-dashed border-rose-300 bg-rose-50/80 text-rose-700 line-through disabled:cursor-not-allowed disabled:opacity-75"
                           : "bg-white text-slate-700 ring-1 ring-slate-200/90 hover:bg-sky-50"
                       }`}
                     >
