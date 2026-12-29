@@ -245,5 +245,18 @@ describe("staffing analytics categorization", () => {
     });
     expect(simulated.totals.schoolShortageHours).toBe(92);
     expect(simulated.totals.totalMatchableHours).toBe(20);
+
+    // Excluding `services` removes custodial shortage from totals and recalculates buckets cleanly.
+    const withoutServices = buildStaffingAnalytics({
+      openSlots,
+      surplusSlots,
+      candidates,
+      mode: "official",
+      excludedThemes: ["services"],
+    });
+    expect(withoutServices.totals.schoolShortageHours).toBe(40);
+    expect(withoutServices.totals.adminShortageHours).toBe(0);
+    expect(withoutServices.shortage.byTheme.some((b) => b.key === "services")).toBe(false);
+    expect(withoutServices.totals.totalShortageHours).toBe(40);
   });
 });

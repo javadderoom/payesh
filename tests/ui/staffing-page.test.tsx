@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -404,11 +404,28 @@ describe("StaffingPage & StaffingWorkbench", () => {
   });
 
   it("renders categorized shortage, surplus, and overlap analytics on /reports/analysis with sidebar route drill-downs", () => {
+    const analysisOpenSlots = [
+      ...sampleData.openSlots,
+      {
+        ...sampleData.openSlots[0],
+        key: "s1::other::d-services",
+        roleType: "other" as const,
+        teachingDisciplineId: "d-services",
+        disciplineKey: "d-services",
+        disciplineName: "خدمات",
+        requiredHours: 24,
+        activeAssignedHours: 0,
+        draftAssignedHours: 0,
+        officialShortageHours: 24,
+        simulatedShortageHours: 24,
+      },
+    ];
+
     render(
       <StaffingAnalysisView
         academicYear={sampleData.academicYear}
         years={[sampleData.academicYear!]}
-        openSlots={sampleData.openSlots}
+        openSlots={analysisOpenSlots}
         surplusSlots={sampleData.surplusSlots}
         candidates={sampleData.candidates}
         hrIndexesSummary={{
@@ -444,10 +461,27 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(screen.getByText("تحلیل کمبود و مازاد ابلاغ‌ها")).toBeTruthy();
     expect(screen.getByText("سقف شاخص‌های نیروی انسانی منطقه")).toBeTruthy();
     expect(screen.getByRole("link", { name: /مشاهده و مدیریت شاخص‌ها/ })).toBeTruthy();
+    expect(screen.getByText("فیلتر تجمعی موضوع شغلی")).toBeTruthy();
     expect(screen.getByText("دسته‌بندی کمبود مدارس")).toBeTruthy();
     expect(screen.getByText("مازاد واحدهای اداری و استخرها")).toBeTruthy();
     expect(screen.getByText("استخر متعهدین")).toBeTruthy();
     expect(screen.getByText("هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)")).toBeTruthy();
+
+    // Toggling off services excludes it from cumulative total and shows reset button.
+    const filterBar = screen.getByLabelText("فیلتر تجمعی موضوع شغلی");
+    const servicesChip = within(filterBar).getByRole("button", {
+      name: /خدمات و پشتیبانی/,
+    });
+    const summary = screen.getByLabelText("خلاصه کمبود و مازاد");
+    expect(servicesChip.getAttribute("aria-pressed")).toBe("true");
+    expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
+    fireEvent.click(within(filterBar).getByRole("button", { name: "بدون خدمات" }));
+    expect(servicesChip.getAttribute("aria-pressed")).toBe("false");
+    expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
+    expect(within(filterBar).getByRole("button", { name: /بازنشانی/ })).toBeTruthy();
+    fireEvent.click(within(filterBar).getByRole("button", { name: "همه" }));
+    expect(servicesChip.getAttribute("aria-pressed")).toBe("true");
+    expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "مشاهده همه نیروهای استخر" }));
     expect(pushMock).toHaveBeenCalledWith(

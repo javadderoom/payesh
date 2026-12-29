@@ -148,7 +148,9 @@ function slotSurplusForMode(slot: SurplusSlotItem, mode: StaffingBalanceMode): n
   return mode === "official" ? slot.officialSurplusHours : slot.simulatedSurplusHours;
 }
 
-function classifyShortageTheme(slot: Pick<OpenSlotItem, "roleType" | "disciplineName">): {
+export function classifyShortageTheme(
+  slot: Pick<OpenSlotItem, "roleType" | "disciplineName">
+): {
   key: string;
   label: string;
 } {
@@ -320,20 +322,25 @@ export function buildStaffingAnalytics(input: {
   surplusSlots: readonly SurplusSlotItem[];
   candidates: readonly StaffCandidateItem[];
   mode: StaffingBalanceMode;
+  excludedThemes?: readonly string[];
 }): StaffingAnalytics {
-  const { openSlots, surplusSlots, candidates, mode } = input;
+  const { openSlots, surplusSlots, candidates, mode, excludedThemes } = input;
+  const excludedSet = new Set(excludedThemes ?? []);
+  const isIncluded = (
+    s: Pick<OpenSlotItem, "roleType" | "disciplineName">
+  ) => excludedSet.size === 0 || !excludedSet.has(classifyShortageTheme(s).key);
 
   const schoolShortSlots = openSlots.filter(
-    (s) => s.unitType === "school" && slotShortageForMode(s, mode) > 0
+    (s) => s.unitType === "school" && slotShortageForMode(s, mode) > 0 && isIncluded(s)
   );
   const adminShortSlots = openSlots.filter(
-    (s) => s.unitType === "admin_unit" && slotShortageForMode(s, mode) > 0
+    (s) => s.unitType === "admin_unit" && slotShortageForMode(s, mode) > 0 && isIncluded(s)
   );
   const schoolSurpSlots = surplusSlots.filter(
-    (s) => s.unitType === "school" && slotSurplusForMode(s, mode) > 0
+    (s) => s.unitType === "school" && slotSurplusForMode(s, mode) > 0 && isIncluded(s)
   );
   const adminSurpSlots = surplusSlots.filter(
-    (s) => s.unitType === "admin_unit" && slotSurplusForMode(s, mode) > 0
+    (s) => s.unitType === "admin_unit" && slotSurplusForMode(s, mode) > 0 && isIncluded(s)
   );
 
   const schoolShortageHours = roundHours(

@@ -9,16 +9,20 @@ import {
   BarChart3,
   Building2,
   Download,
+  Filter,
   Gauge,
+  RotateCcw,
   Scale,
   TrendingDown,
   TrendingUp,
   Users,
+  X,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import type { HrIndexSummary } from "@/modules/hr-indexes/shared";
 import {
   buildStaffingAnalytics,
+  classifyShortageTheme,
   type AnalyticsBucket,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
@@ -129,7 +133,44 @@ export function StaffingAnalysisView({
 }: StaffingAnalysisViewProps) {
   const router = useRouter();
   const [mode, setMode] = useState<StaffingBalanceMode>("official");
+  const [excludedThemes, setExcludedThemes] = useState<string[]>([]);
   const yearId = academicYear?.id ?? "";
+
+  const themeOptions = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: string; label: string; shortageHours: number; surplusHours: number }
+    >();
+    for (const s of openSlots) {
+      const hrs = mode === "official" ? s.officialShortageHours : s.simulatedShortageHours;
+      if (hrs <= 0) continue;
+      const t = classifyShortageTheme(s);
+      const cur = map.get(t.key) ?? {
+        key: t.key,
+        label: t.label,
+        shortageHours: 0,
+        surplusHours: 0,
+      };
+      cur.shortageHours += hrs;
+      map.set(t.key, cur);
+    }
+    for (const s of surplusSlots) {
+      const hrs = mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours;
+      if (hrs <= 0) continue;
+      const t = classifyShortageTheme(s);
+      const cur = map.get(t.key) ?? {
+        key: t.key,
+        label: t.label,
+        shortageHours: 0,
+        surplusHours: 0,
+      };
+      cur.surplusHours += hrs;
+      map.set(t.key, cur);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.shortageHours - a.shortageHours || b.surplusHours - a.surplusHours
+    );
+  }, [openSlots, surplusSlots, mode]);
 
   const analytics = useMemo(
     () =>
@@ -138,8 +179,36 @@ export function StaffingAnalysisView({
         surplusSlots,
         candidates,
         mode,
+        excludedThemes,
       }),
-    [openSlots, surplusSlots, candidates, mode]
+    [openSlots, surplusSlots, candidates, mode, excludedThemes]
+  );
+
+  function toggleTheme(themeKey: string) {
+    setExcludedThemes((prev) => {
+      if (prev.includes(themeKey)) {
+        return prev.filter((k) => k !== themeKey);
+      }
+      // Keep at least one theme included so the view never silently turns completely blank.
+      const includedCount = themeOptions.filter((opt) => !prev.includes(opt.key)).length;
+      if (includedCount <= 1) return prev;
+      return [...prev, themeKey];
+    });
+  }
+
+  function excludeAllExcept(keepKeys: readonly string[]) {
+    const keepSet = new Set(keepKeys);
+    const nextExcluded = themeOptions
+      .filter((opt) => !keepSet.has(opt.key))
+      .map((opt) => opt.key);
+    setExcludedThemes(nextExcluded);
+  }
+
+  const excludedSet = new Set(excludedThemes);
+  const includedThemeCount = themeOptions.filter((opt) => !excludedSet.has(opt.key)).length;
+  const hasServicesTheme = themeOptions.some((opt) => opt.key === "services");
+  const hasTeachingTheme = themeOptions.some(
+    (opt) => opt.key === "general_teaching" || opt.key === "vocational"
   );
 
   function jumpToSlots(filters: Record<string, string | boolean | undefined>) {
@@ -239,6 +308,114 @@ export function StaffingAnalysisView({
           ) : null}
         </div>
       </header>
+
+      {/* Cumulative Job-Theme Filter (include/exclude any combination) */}
+      {themeOptions.length > 1 ? (
+        <section
+          aria-label="فیلتر تجمعی موضوع شغلی"
+          className="glass-panel space-y-2.5 rounded-2xl p-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <Filter className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+                فیلتر تجمعی موضوع شغلی
+              </span>
+              <span className="text-[11px] text-slate-500">
+                ({numberFa.format(includedThemeCount)} از {numberFa.format(themeOptions.length)} موضوع انتخاب‌شده
+                {excludedThemes.length > 0
+                  ? ` · ${numberFa.format(excludedThemes.length)} حذف‌شده`
+                  : ""}
+                )
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setExcludedThemes([])}
+                className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                  excludedThemes.length === 0
+                    ? "bg-sky-700 text-white"
+                    : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
+                }`}
+              >
+                همه
+              </button>
+              {hasServicesTheme ? (
+                <button
+                  type="button"
+                  onClick={() => setExcludedThemes(["services"])}
+                  className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                    excludedThemes.length === 1 && excludedThemes[0] === "services"
+                      ? "bg-sky-700 text-white"
+                      : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
+                  }`}
+                >
+                  بدون خدمات
+                </button>
+              ) : null}
+              {hasTeachingTheme ? (
+                <button
+                  type="button"
+                  onClick={() => excludeAllExcept(["general_teaching", "vocational"])}
+                  className="rounded-lg bg-white/70 px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
+                >
+                  فقط آموزشی
+                </button>
+              ) : null}
+              {excludedThemes.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setExcludedThemes([])}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-50"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  بازنشانی
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {themeOptions.map((opt) => {
+              const isExcluded = excludedSet.has(opt.key);
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={!isExcluded}
+                  onClick={() => toggleTheme(opt.key)}
+                  title={
+                    isExcluded
+                      ? `کلیک برای افزودن دوباره «${opt.label}»`
+                      : `کلیک برای حذف «${opt.label}» از جمع`
+                  }
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    isExcluded
+                      ? "border border-dashed border-rose-300 bg-rose-50/70 text-rose-700 line-through hover:bg-rose-100/70"
+                      : "bg-white/85 text-slate-800 ring-1 ring-sky-200/90 hover:bg-sky-50"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {opt.shortageHours > 0 ? (
+                    <span
+                      dir="ltr"
+                      className={`inline-block text-[10px] ${
+                        isExcluded ? "text-rose-500" : "text-slate-500"
+                      }`}
+                    >
+                      ({numberFa.format(opt.shortageHours)})
+                    </span>
+                  ) : null}
+                  {isExcluded ? (
+                    <X className="h-3 w-3 text-rose-500" aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* Executive Summary */}
       <section aria-label="خلاصه کمبود و مازاد" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
