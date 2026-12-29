@@ -278,7 +278,10 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.getAllByText("کمبود").length).toBeGreaterThan(0);
     expect(screen.getAllByText("۲۰ ساعت").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/−\s*۴/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("#266535538")).toBeTruthy();
+    // Details (externalKey, position title, notes) stay neatly collapsed until expanded.
+    expect(screen.queryByText("#266535538")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /جزئیات/ })[0]);
+    expect(screen.getAllByText("#266535538").length).toBeGreaterThan(0);
     expect(screen.getAllByText("علی رضایی")).toHaveLength(2);
     expect(screen.getByText("1405-77")).toBeTruthy();
     // Form is collapsed inside a popup until the trigger button is clicked.
