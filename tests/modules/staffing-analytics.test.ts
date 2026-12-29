@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildStaffingAnalytics,
+  classifyShortageTheme,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
 import type { OpenSlotItem, StaffCandidateItem } from "@/modules/staffing/matcher";
@@ -258,5 +259,36 @@ describe("staffing analytics categorization", () => {
     expect(withoutServices.totals.adminShortageHours).toBe(0);
     expect(withoutServices.shortage.byTheme.some((b) => b.key === "services")).toBe(false);
     expect(withoutServices.totals.totalShortageHours).toBe(40);
+
+    // Granular discipline key exclusion hides only one exact (roleType, disciplineKey) pair.
+    const firstTopKey = official.shortage.topDisciplines[0]!.key;
+    const firstTopHours = official.shortage.topDisciplines[0]!.hours;
+    const withoutOneDiscipline = buildStaffingAnalytics({
+      openSlots,
+      surplusSlots,
+      candidates,
+      mode: "official",
+      excludedDisciplineKeys: [firstTopKey],
+    });
+    expect(withoutOneDiscipline.totals.schoolShortageHours).toBe(
+      official.totals.schoolShortageHours - firstTopHours
+    );
+    expect(
+      withoutOneDiscipline.shortage.topDisciplines.some((d) => d.key === firstTopKey)
+    ).toBe(false);
+
+    // Plumbing/building health (`تاسیسات بهداشتی ساختمان`) must classify as vocational, not health.
+    expect(
+      classifyShortageTheme({
+        roleType: "teacher",
+        disciplineName: "تاسیسات بهداشتی ساختمان",
+      }).key
+    ).toBe("vocational");
+    expect(
+      classifyShortageTheme({
+        roleType: "other",
+        disciplineName: "مربی بهداشت",
+      }).key
+    ).toBe("health");
   });
 });

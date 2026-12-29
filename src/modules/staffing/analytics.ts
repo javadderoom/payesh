@@ -158,7 +158,10 @@ export function classifyShortageTheme(
   if (/خدمات|سرایدار|نگهبان/.test(disc)) {
     return { key: "services", label: "خدمات و پشتیبانی" };
   }
-  if (/بهداشت|سلامت/.test(disc)) {
+  if (
+    /مربی بهداشت|مراقب سلامت|سلامت و بهداشت/.test(disc) ||
+    (/بهداشت|سلامت/.test(disc) && !/تاسیسات|ساختمان/.test(disc))
+  ) {
     return { key: "health", label: "مراقب سلامت / بهداشت" };
   }
   if (slot.roleType === "principal") {
@@ -323,12 +326,32 @@ export function buildStaffingAnalytics(input: {
   candidates: readonly StaffCandidateItem[];
   mode: StaffingBalanceMode;
   excludedThemes?: readonly string[];
+  excludedDisciplineKeys?: readonly string[];
 }): StaffingAnalytics {
-  const { openSlots, surplusSlots, candidates, mode, excludedThemes } = input;
+  const {
+    openSlots,
+    surplusSlots,
+    candidates,
+    mode,
+    excludedThemes,
+    excludedDisciplineKeys,
+  } = input;
   const excludedSet = new Set(excludedThemes ?? []);
+  const excludedDiscSet = new Set(excludedDisciplineKeys ?? []);
   const isIncluded = (
-    s: Pick<OpenSlotItem, "roleType" | "disciplineName">
-  ) => excludedSet.size === 0 || !excludedSet.has(classifyShortageTheme(s).key);
+    s: Pick<OpenSlotItem, "roleType" | "disciplineName" | "disciplineKey">
+  ) => {
+    if (excludedSet.size > 0 && excludedSet.has(classifyShortageTheme(s).key)) {
+      return false;
+    }
+    if (
+      excludedDiscSet.size > 0 &&
+      excludedDiscSet.has(`${s.roleType}::${s.disciplineKey}`)
+    ) {
+      return false;
+    }
+    return true;
+  };
 
   const schoolShortSlots = openSlots.filter(
     (s) => s.unitType === "school" && slotShortageForMode(s, mode) > 0 && isIncluded(s)

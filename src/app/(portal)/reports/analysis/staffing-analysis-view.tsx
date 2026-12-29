@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,17 +8,23 @@ import {
   ArrowLeftRight,
   BarChart3,
   Building2,
+  ChevronDown,
   Download,
+  EyeOff,
   Filter,
   Gauge,
   RotateCcw,
   Scale,
+  Search,
   TrendingDown,
   TrendingUp,
   Users,
   X,
 } from "lucide-react";
+import { Input } from "glisse";
 import { Select } from "@/components/ui/select";
+import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import { normalizePersianText } from "@/core/normalization";
 import type { HrIndexSummary } from "@/modules/hr-indexes/shared";
 import {
   buildStaffingAnalytics,
@@ -121,6 +127,8 @@ export interface StaffingAnalysisViewProps {
   canExport: boolean;
 }
 
+const ANALYSIS_FILTERS_STORAGE_KEY = "payesh:analysis-filters:v1";
+
 /** Dedicated `/reports/analysis` page showing categorized shortages, surpluses, overlaps, and data quality alerts. */
 export function StaffingAnalysisView({
   academicYear,
@@ -134,7 +142,55 @@ export function StaffingAnalysisView({
   const router = useRouter();
   const [mode, setMode] = useState<StaffingBalanceMode>("official");
   const [excludedThemes, setExcludedThemes] = useState<string[]>([]);
+  const [excludedDisciplineKeys, setExcludedDisciplineKeys] = useState<string[]>([]);
+  const [showGranularFilters, setShowGranularFilters] = useState(false);
+  const [disciplineQuery, setDisciplineQuery] = useState("");
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
   const yearId = academicYear?.id ?? "";
+
+  // Restore saved default exclusions from browser storage so unused jobs stay hidden across visits.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(ANALYSIS_FILTERS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          excludedThemes?: unknown;
+          excludedDisciplineKeys?: unknown;
+        };
+        if (Array.isArray(parsed.excludedThemes)) {
+          setExcludedThemes(
+            parsed.excludedThemes.filter((v): v is string => typeof v === "string")
+          );
+        }
+        if (Array.isArray(parsed.excludedDisciplineKeys)) {
+          setExcludedDisciplineKeys(
+            parsed.excludedDisciplineKeys.filter((v): v is string => typeof v === "string")
+          );
+        }
+      }
+    } catch {
+      // Ignore storage access or corrupt JSON errors.
+    } finally {
+      setFiltersLoaded(true);
+    }
+  }, []);
+
+  // Persist every filter change automatically after initial hydration.
+  useEffect(() => {
+    if (!filtersLoaded) return;
+    try {
+      if (excludedThemes.length === 0 && excludedDisciplineKeys.length === 0) {
+        window.localStorage.removeItem(ANALYSIS_FILTERS_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(
+          ANALYSIS_FILTERS_STORAGE_KEY,
+          JSON.stringify({ excludedThemes, excludedDisciplineKeys })
+        );
+      }
+    } catch {
+      // Ignore storage quota / privacy mode errors.
+    }
+  }, [excludedThemes, excludedDisciplineKeys, filtersLoaded]);
 
   const themeOptions = useMemo(() => {
     const map = new Map<
@@ -172,6 +228,65 @@ export function StaffingAnalysisView({
     );
   }, [openSlots, surplusSlots, mode]);
 
+  const disciplineOptions = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        roleLabel: string;
+        themeLabel: string;
+        shortageHours: number;
+        surplusHours: number;
+      }
+    >();
+    for (const s of openSlots) {
+      const hrs = mode === "official" ? s.officialShortageHours : s.simulatedShortageHours;
+      if (hrs <= 0) continue;
+      const key = `${s.roleType}::${s.disciplineKey}`;
+      const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
+      const cur = map.get(key) ?? {
+        key,
+        label: s.disciplineName ?? roleLabel,
+        roleLabel,
+        themeLabel: classifyShortageTheme(s).label,
+        shortageHours: 0,
+        surplusHours: 0,
+      };
+      cur.shortageHours += hrs;
+      map.set(key, cur);
+    }
+    for (const s of surplusSlots) {
+      const hrs = mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours;
+      if (hrs <= 0) continue;
+      const key = `${s.roleType}::${s.disciplineKey}`;
+      const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
+      const cur = map.get(key) ?? {
+        key,
+        label: s.disciplineName ?? roleLabel,
+        roleLabel,
+        themeLabel: classifyShortageTheme(s).label,
+        shortageHours: 0,
+        surplusHours: 0,
+      };
+      cur.surplusHours += hrs;
+      map.set(key, cur);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.shortageHours - a.shortageHours || b.surplusHours - a.surplusHours
+    );
+  }, [openSlots, surplusSlots, mode]);
+
+  const filteredDisciplineOptions = useMemo(() => {
+    const q = normalizePersianText(disciplineQuery).toLowerCase();
+    if (!q) return disciplineOptions;
+    return disciplineOptions.filter((opt) =>
+      normalizePersianText(`${opt.label} ${opt.roleLabel} ${opt.themeLabel}`)
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [disciplineOptions, disciplineQuery]);
+
   const analytics = useMemo(
     () =>
       buildStaffingAnalytics({
@@ -180,8 +295,9 @@ export function StaffingAnalysisView({
         candidates,
         mode,
         excludedThemes,
+        excludedDisciplineKeys,
       }),
-    [openSlots, surplusSlots, candidates, mode, excludedThemes]
+    [openSlots, surplusSlots, candidates, mode, excludedThemes, excludedDisciplineKeys]
   );
 
   function toggleTheme(themeKey: string) {
@@ -196,15 +312,30 @@ export function StaffingAnalysisView({
     });
   }
 
+  function toggleDisciplineKey(key: string) {
+    setExcludedDisciplineKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  }
+
+  function resetAllFilters() {
+    setExcludedThemes([]);
+    setExcludedDisciplineKeys([]);
+  }
+
   function excludeAllExcept(keepKeys: readonly string[]) {
     const keepSet = new Set(keepKeys);
     const nextExcluded = themeOptions
       .filter((opt) => !keepSet.has(opt.key))
       .map((opt) => opt.key);
     setExcludedThemes(nextExcluded);
+    setExcludedDisciplineKeys([]);
   }
 
   const excludedSet = new Set(excludedThemes);
+  const excludedDiscSet = new Set(excludedDisciplineKeys);
+  const hasAnyExclusion =
+    excludedThemes.length > 0 || excludedDisciplineKeys.length > 0;
   const includedThemeCount = themeOptions.filter((opt) => !excludedSet.has(opt.key)).length;
   const hasServicesTheme = themeOptions.some((opt) => opt.key === "services");
   const hasTeachingTheme = themeOptions.some(
@@ -322,19 +453,27 @@ export function StaffingAnalysisView({
                 فیلتر تجمعی موضوع شغلی
               </span>
               <span className="text-[11px] text-slate-500">
-                ({numberFa.format(includedThemeCount)} از {numberFa.format(themeOptions.length)} موضوع انتخاب‌شده
+                ({numberFa.format(includedThemeCount)} از {numberFa.format(themeOptions.length)} موضوع
                 {excludedThemes.length > 0
-                  ? ` · ${numberFa.format(excludedThemes.length)} حذف‌شده`
+                  ? ` · ${numberFa.format(excludedThemes.length)} موضوع حذف‌شده`
+                  : ""}
+                {excludedDisciplineKeys.length > 0
+                  ? ` · ${numberFa.format(excludedDisciplineKeys.length)} عنوان دقیق حذف‌شده`
                   : ""}
                 )
               </span>
+              {hasAnyExclusion ? (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                  ذخیره‌شده به‌عنوان پیش‌فرض
+                </span>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <button
                 type="button"
-                onClick={() => setExcludedThemes([])}
+                onClick={resetAllFilters}
                 className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
-                  excludedThemes.length === 0
+                  !hasAnyExclusion
                     ? "bg-sky-700 text-white"
                     : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
                 }`}
@@ -344,9 +483,14 @@ export function StaffingAnalysisView({
               {hasServicesTheme ? (
                 <button
                   type="button"
-                  onClick={() => setExcludedThemes(["services"])}
+                  onClick={() => {
+                    setExcludedThemes(["services"]);
+                    setExcludedDisciplineKeys([]);
+                  }}
                   className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
-                    excludedThemes.length === 1 && excludedThemes[0] === "services"
+                    excludedThemes.length === 1 &&
+                    excludedThemes[0] === "services" &&
+                    excludedDisciplineKeys.length === 0
                       ? "bg-sky-700 text-white"
                       : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
                   }`}
@@ -363,10 +507,25 @@ export function StaffingAnalysisView({
                   فقط آموزشی
                 </button>
               ) : null}
-              {excludedThemes.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={showGranularFilters}
+                onClick={() => setShowGranularFilters((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-lg bg-white/70 px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
+              >
+                فیلتر دقیق عنوان و سمت
+                {excludedDisciplineKeys.length > 0
+                  ? ` (${numberFa.format(excludedDisciplineKeys.length)})`
+                  : ""}
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${showGranularFilters ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {hasAnyExclusion ? (
                 <button
                   type="button"
-                  onClick={() => setExcludedThemes([])}
+                  onClick={resetAllFilters}
                   className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-50"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -414,6 +573,61 @@ export function StaffingAnalysisView({
               );
             })}
           </div>
+
+          {showGranularFilters ? (
+            <div className="space-y-2.5 rounded-xl border border-white/70 bg-white/50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-slate-700">
+                  برای مخفی‌کردن موارد خاص (مثل «سایرپرسنل اداری»)، روی هر عنوان کلیک کنید. تغییرات خودکار در مرورگر ذخیره می‌شوند.
+                </p>
+                <div className="relative w-64 max-w-full">
+                  <Search
+                    className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    aria-label="جست‌وجوی عنوان یا سمت"
+                    value={disciplineQuery}
+                    onValueChange={setDisciplineQuery}
+                    placeholder="جست‌وجوی عنوان یا سمت…"
+                    size="sm"
+                    className="ps-8"
+                  />
+                </div>
+              </div>
+              <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+                {filteredDisciplineOptions.map((opt) => {
+                  const isExcluded = excludedDiscSet.has(opt.key);
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={!isExcluded}
+                      onClick={() => toggleDisciplineKey(opt.key)}
+                      className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                        isExcluded
+                          ? "border border-dashed border-rose-300 bg-rose-50/80 text-rose-700 line-through"
+                          : "bg-white text-slate-700 ring-1 ring-slate-200/90 hover:bg-sky-50"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span className="text-[10px] text-slate-400">
+                        ({opt.roleLabel})
+                      </span>
+                      {opt.shortageHours > 0 ? (
+                        <span dir="ltr" className="inline-block text-[10px] text-rose-600">
+                          {numberFa.format(opt.shortageHours)}س
+                        </span>
+                      ) : null}
+                      {isExcluded ? (
+                        <X className="h-3 w-3 text-rose-500" aria-hidden="true" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -623,6 +837,7 @@ export function StaffingAnalysisView({
                       <th className="px-2 py-1.5 text-start font-medium">نقش</th>
                       <th className="px-2 py-1.5 text-start font-medium">ردیف</th>
                       <th className="px-2 py-1.5 text-start font-medium">کسری</th>
+                      <th className="w-8 px-1 py-1.5 text-center font-medium">مخفی</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -649,6 +864,17 @@ export function StaffingAnalysisView({
                         </td>
                         <td className="whitespace-nowrap px-2 py-1.5 font-semibold text-rose-700">
                           {hoursFa(row.hours)}
+                        </td>
+                        <td className="px-1 py-1.5 text-center">
+                          <button
+                            type="button"
+                            aria-label={`مخفی‌کردن ${row.label} (${row.sublabel})`}
+                            title="مخفی‌کردن از تحلیل (ذخیره خودکار در مرورگر)"
+                            onClick={() => toggleDisciplineKey(row.key)}
+                            className="inline-flex rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
                         </td>
                       </tr>
                     ))}

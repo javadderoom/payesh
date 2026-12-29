@@ -478,9 +478,23 @@ describe("StaffingPage & StaffingWorkbench", () => {
     fireEvent.click(within(filterBar).getByRole("button", { name: "بدون خدمات" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("false");
     expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
+    expect(screen.getByText("ذخیره‌شده به‌عنوان پیش‌فرض")).toBeTruthy();
     expect(within(filterBar).getByRole("button", { name: /بازنشانی/ })).toBeTruthy();
+
+    // Persistence check: saved exclusion survives remount via localStorage.
+    const stored = JSON.parse(
+      window.localStorage.getItem("payesh:analysis-filters:v1") ?? "{}"
+    );
+    expect(stored.excludedThemes).toEqual(["services"]);
+
     fireEvent.click(within(filterBar).getByRole("button", { name: "همه" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("true");
+    expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
+
+    // Granular row quick-hide excludes just one discipline and updates totals.
+    fireEvent.click(screen.getByRole("button", { name: /مخفی‌کردن خدمات/ }));
+    expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
+    fireEvent.click(within(filterBar).getByRole("button", { name: "بازنشانی" }));
     expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "مشاهده همه نیروهای استخر" }));
