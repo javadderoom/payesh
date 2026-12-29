@@ -24,6 +24,7 @@ import type {
   ReportAggregate,
   ReportHavingOperator,
   ReportOperator,
+  ReportQuerySpec,
   ReportResult,
 } from "@/modules/reporting/query-engine";
 import {
@@ -143,6 +144,7 @@ export function ReportsWorkspace({
   const [showColumns, setShowColumns] = useState(false);
 
   const [result, setResult] = useState<ReportResult | null>(null);
+  const [lastExecutedSpec, setLastExecutedSpec] = useState<ReportQuerySpec | null>(null);
   const [isPending, startTransition] = useTransition();
   const [exporting, setExporting] = useState(false);
 
@@ -219,18 +221,32 @@ export function ReportsWorkspace({
     };
   }
 
-  function runQuery(targetPage = 1, targetPageSize = pageSize) {
+  function executeSpec(spec: ReportQuerySpec, targetPage: number, targetPageSize: number) {
     setPage(targetPage);
     setPageSize(targetPageSize);
-    const spec = buildSpec(targetPage, targetPageSize);
     startTransition(async () => {
       const response = await runReportAction(spec);
       if (response.ok && response.result) {
         setResult(response.result);
+        setLastExecutedSpec(spec);
       } else {
         toast.error(response.error ?? "اجرای گزارش ناموفق بود.");
       }
     });
+  }
+
+  function runQuery(targetPage = 1, targetPageSize = pageSize) {
+    const spec = buildSpec(targetPage, targetPageSize);
+    executeSpec(spec, targetPage, targetPageSize);
+  }
+
+  function paginateDisplayedResult(targetPage: number, targetPageSize: number) {
+    const baseSpec = lastExecutedSpec ?? buildSpec(targetPage, targetPageSize);
+    executeSpec(
+      { ...baseSpec, page: targetPage, pageSize: targetPageSize },
+      targetPage,
+      targetPageSize
+    );
   }
 
   function handleDatasetChange(nextKey: string) {
@@ -242,7 +258,6 @@ export function ReportsWorkspace({
     setSavedExtras(null);
     setSortField("");
     setSortDirection("asc");
-    setResult(null);
     setPage(1);
   }
 
@@ -443,7 +458,6 @@ export function ReportsWorkspace({
       : undefined;
     setSortField(rawOrder?.field ?? "");
     setSortDirection(rawOrder?.direction === "desc" ? "desc" : "asc");
-    setResult(null);
     setPage(1);
     toast.success(`قالب «${saved.title}» بارگذاری شد؛ برای مشاهده نتایج «اجرای گزارش» را بزنید.`);
   }
@@ -757,6 +771,11 @@ export function ReportsWorkspace({
           </p>
         ) : (
           <>
+            {result.dataset !== activeDataset.key ? (
+              <p className="rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200/80">
+                نتایج نمایش‌داده‌شده مربوط به «{result.title}» است؛ برای به‌روزرسانی جدول با مجموعه داده انتخابی جدید، روی «اجرای گزارش» بزنید.
+              </p>
+            ) : null}
             <div className="glass-panel glass-panel-strong overflow-x-auto rounded-2xl">
               <table className="w-full text-right text-sm">
                 <thead>
@@ -814,8 +833,8 @@ export function ReportsWorkspace({
               totalItems={result.total}
               pageSize={result.pageSize}
               pageSizeOptions={[20, 50, 100, 200]}
-              onPageChange={(nextPage) => runQuery(nextPage, pageSize)}
-              onPageSizeChange={(nextSize) => runQuery(1, nextSize)}
+              onPageChange={(nextPage) => paginateDisplayedResult(nextPage, result.pageSize)}
+              onPageSizeChange={(nextSize) => paginateDisplayedResult(1, nextSize)}
             />
           </>
         )}

@@ -263,6 +263,44 @@ describe("ReportsPage", () => {
     }
   });
 
+  it("keeps previous report results visible when switching dataset until re-running", async () => {
+    render(await ReportsPage());
+
+    // Run initial org_units report
+    fireEvent.click(screen.getByRole("button", { name: /اجرای گزارش/ }));
+    await waitFor(() => {
+      expect(screen.getByText("دبستان نمونه")).toBeTruthy();
+    });
+
+    // Switch dataset dropdown to personnel without clicking اجرا
+    fireEvent.click(screen.getByRole("combobox", { name: "انتخاب مجموعه داده" }));
+    fireEvent.click(screen.getByRole("option", { name: "پرسنل مدارس و اداری" }));
+
+    // Previous results stay intact with a subtle notice
+    expect(screen.getByText("دبستان نمونه")).toBeTruthy();
+    expect(
+      screen.getByText(/نتایج نمایش‌داده‌شده مربوط به «واحدهای سازمانی و مدارس» است/)
+    ).toBeTruthy();
+
+    // Only updates after clicking اجرای گزارش again
+    executeReportMock.mockResolvedValueOnce({
+      dataset: "personnel",
+      title: "پرسنل مدارس و اداری",
+      columns: [
+        { key: "full_name", field: "full_name", label: "نام و نام خانوادگی", type: "string" },
+      ],
+      rows: [{ full_name: "همکار آزمایشی" }],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /اجرای گزارش/ }));
+    await waitFor(() => {
+      expect(screen.getByText("همکار آزمایشی")).toBeTruthy();
+      expect(screen.queryByText("دبستان نمونه")).toBeNull();
+    });
+  });
+
   it("redirects users without reports:view", async () => {
     getCurrentUserMock.mockResolvedValue({ ...user, permissions: [] });
 
