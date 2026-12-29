@@ -119,7 +119,9 @@ export default async function OrgUnitDetailPage({
     key: string;
     roleType: string;
     disciplineName: string | null;
+    needsList: NeedRow[];
     requiredHours: number;
+    requiredHeadcount: number | null;
     activeObligatedHours: number;
     activeNonObligatedHours: number;
     activeTotalHours: number;
@@ -142,7 +144,9 @@ export default async function OrgUnitDetailPage({
         key,
         roleType,
         disciplineName,
+        needsList: [],
         requiredHours: 0,
+        requiredHeadcount: null,
         activeObligatedHours: 0,
         activeNonObligatedHours: 0,
         activeTotalHours: 0,
@@ -163,7 +167,11 @@ export default async function OrgUnitDetailPage({
       need.teachingDisciplineId,
       need.disciplineName
     );
+    row.needsList.push(need);
     row.requiredHours += Number(need.requiredHours || 0);
+    if (need.requiredHeadcount !== null) {
+      row.requiredHeadcount = (row.requiredHeadcount ?? 0) + need.requiredHeadcount;
+    }
   }
   for (const item of unitAssignments) {
     const row = ensureBalanceRow(
@@ -258,13 +266,41 @@ export default async function OrgUnitDetailPage({
           {row.disciplineName ? (
             <p className="text-[11px] text-slate-500">{row.disciplineName}</p>
           ) : null}
+          {row.needsList.length === 0 ? (
+            <p className="text-[11px] text-amber-700">بدون نیاز اعلام‌شده</p>
+          ) : (
+            row.needsList.map((need) => (
+              <div key={need.id} className="space-y-0.5">
+                {need.positionTitle ? (
+                  <p className="text-[11px] text-slate-500">{need.positionTitle}</p>
+                ) : null}
+                {need.externalKey ? (
+                  <p dir="ltr" className="w-fit text-[10px] text-slate-400">
+                    #{need.externalKey}
+                  </p>
+                ) : null}
+                {need.notes ? (
+                  <p className="text-[11px] text-slate-500">{need.notes}</p>
+                ) : null}
+              </div>
+            ))
+          )}
         </div>
       ),
     },
     {
       key: "required",
       header: "نیاز",
-      render: (row) => hoursFa(row.requiredHours),
+      render: (row) => (
+        <div className="space-y-0.5">
+          <p className="text-slate-800">{hoursFa(row.requiredHours)}</p>
+          {row.requiredHeadcount !== null ? (
+            <p className="text-[11px] text-slate-500">
+              {numberFa.format(row.requiredHeadcount)} نفر
+            </p>
+          ) : null}
+        </div>
+      ),
     },
     {
       key: "assigned",
@@ -301,6 +337,32 @@ export default async function OrgUnitDetailPage({
       header: "وضعیت",
       render: (row) => balanceStatusBadge(row.status),
     },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            header: "عملیات",
+            render: (row: RoleBalanceRow) =>
+              row.needsList.length === 0 ? (
+                <span className="text-xs text-slate-400">—</span>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  {row.needsList.map((need) => (
+                    <div key={need.id} className="flex items-center gap-2">
+                      <Link
+                        href={`/org-units/${unit.id}?edit=${need.id}`}
+                        className="text-xs font-medium text-sky-800 hover:underline"
+                      >
+                        ویرایش
+                      </Link>
+                      <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+                    </div>
+                  ))}
+                </div>
+              ),
+          },
+        ]
+      : []),
   ];
 
   const facilities = [
@@ -320,70 +382,6 @@ export default async function OrgUnitDetailPage({
   const shiftLabel = [unit.shiftType, unit.subShiftType]
     .filter(Boolean)
     .join(" / ");
-
-  const needColumns: DataColumn<NeedRow>[] = [
-    {
-      key: "role",
-      header: "نقش / سمت",
-      render: (need) => (
-        <div className="space-y-0.5">
-          <p className="font-medium text-slate-800">
-            {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
-          </p>
-          {need.positionTitle ? (
-            <p className="text-[11px] text-slate-500">{need.positionTitle}</p>
-          ) : null}
-          {need.externalKey ? (
-            <p dir="ltr" className="w-fit text-[10px] text-slate-400">
-              #{need.externalKey}
-            </p>
-          ) : null}
-        </div>
-      ),
-    },
-    {
-      key: "discipline",
-      header: "رشته تدریس",
-      render: (need) => need.disciplineName ?? "—",
-    },
-    {
-      key: "hours",
-      header: "ساعت",
-      render: (need) => hoursFa(Number(need.requiredHours)),
-    },
-    {
-      key: "headcount",
-      header: "نفر",
-      render: (need) =>
-        need.requiredHeadcount !== null
-          ? numberFa.format(need.requiredHeadcount)
-          : "—",
-    },
-    {
-      key: "notes",
-      header: "یادداشت",
-      render: (need) => need.notes ?? "—",
-    },
-    ...(canEdit
-      ? [
-          {
-            key: "actions",
-            header: "عملیات",
-            render: (need: NeedRow) => (
-              <div className="flex items-center gap-2">
-                <Link
-                  href={`/org-units/${unit.id}?edit=${need.id}`}
-                  className="text-xs font-medium text-sky-800 hover:underline"
-                >
-                  ویرایش
-                </Link>
-                <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
-              </div>
-            ),
-          },
-        ]
-      : []),
-  ];
 
   const assignmentColumns: DataColumn<AssignmentRow>[] = [
     {
@@ -720,66 +718,11 @@ export default async function OrgUnitDetailPage({
         </section>
       ) : null}
 
-      {currentYear && roleBalanceRows.length > 0 ? (
-        <section aria-label="تراز به تفکیک نقش و رشته" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-              <ClipboardList className="h-4 w-4 text-sky-700" aria-hidden="true" />
-              تراز به تفکیک نقش و رشته
-            </h2>
-            <span className="text-[11px] text-slate-500">
-              {numberFa.format(roleBalanceRows.filter((r) => r.status === "shortage").length)}{" "}
-              کمبود ·{" "}
-              {numberFa.format(roleBalanceRows.filter((r) => r.status === "surplus").length)}{" "}
-              مازاد ·{" "}
-              {numberFa.format(roleBalanceRows.filter((r) => r.status === "balanced").length)}{" "}
-              تراز
-            </span>
-          </div>
-
-          <ResponsiveDataView
-            columns={roleBalanceColumns}
-            rows={roleBalanceRows}
-            cardListLabel="تراز به تفکیک نقش و رشته"
-            getRowKey={(row) => row.key}
-            renderCard={(row) => (
-              <article className="glass-panel space-y-2 rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-slate-900">
-                      {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
-                    </p>
-                    {row.disciplineName ? (
-                      <p className="text-xs text-slate-500">{row.disciplineName}</p>
-                    ) : null}
-                  </div>
-                  {balanceStatusBadge(row.status)}
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
-                  <div>
-                    <span className="block text-[10px] text-slate-400">نیاز</span>
-                    {hoursFa(row.requiredHours)}
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-400">ابلاغ فعال</span>
-                    {hoursFa(row.activeTotalHours)}
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-400">تراز</span>
-                    {formatSignedHours(row.balanceHours)}
-                  </div>
-                </div>
-              </article>
-            )}
-          />
-        </section>
-      ) : null}
-
-      <section aria-label="نیازسنجی ساعتی" className="space-y-3">
+      <section aria-label="نیاز و تراز ساعتی" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
             <Building2 className="h-4 w-4 text-sky-700" aria-hidden="true" />
-            نیازسنجی ساعتی
+            تراز به تفکیک نقش و رشته و نیازسنجی ساعتی
             {currentYear ? (
               <span className="text-[11px] font-normal text-slate-500">
                 سال تحصیلی{" "}
@@ -791,7 +734,12 @@ export default async function OrgUnitDetailPage({
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] text-slate-500">
-              {numberFa.format(needs.length)} نیاز ثبت‌شده
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "shortage").length)}{" "}
+              کمبود ·{" "}
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "surplus").length)}{" "}
+              مازاد ·{" "}
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "balanced").length)}{" "}
+              تراز
             </span>
             {currentYear && canEdit ? (
               <StaffingNeedForm
@@ -832,48 +780,54 @@ export default async function OrgUnitDetailPage({
         ) : (
           <div className="min-w-0">
             <ResponsiveDataView
-              columns={needColumns}
-              rows={needs}
-              cardListLabel="نیازهای ساعتی واحد"
-              getRowKey={(need) => need.id}
+              columns={roleBalanceColumns}
+              rows={roleBalanceRows}
+              cardListLabel="نیاز و تراز ساعتی واحد"
+              getRowKey={(row) => row.key}
               emptyState="برای این واحد هنوز نیاز ساعتی ثبت نشده است."
-              renderCard={(need) => (
+              renderCard={(row) => (
                 <article className="glass-panel space-y-2 rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-slate-900">
-                        {ROLE_TYPE_LABELS[need.roleType] ?? need.roleType}
+                        {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
                       </p>
-                      {need.positionTitle ? (
-                        <p className="text-[11px] text-slate-500">
-                          {need.positionTitle}
-                        </p>
+                      {row.disciplineName ? (
+                        <p className="text-xs text-slate-500">{row.disciplineName}</p>
+                      ) : null}
+                      {row.needsList.length === 0 ? (
+                        <p className="text-[11px] text-amber-700">بدون نیاز اعلام‌شده</p>
                       ) : null}
                     </div>
-                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200/70">
-                      {hoursFa(Number(need.requiredHours))}
-                    </span>
+                    {balanceStatusBadge(row.status)}
                   </div>
-                  <p className="text-xs text-slate-600">
-                    رشته: {need.disciplineName ?? "بدون رشته"}
-                    {need.requiredHeadcount !== null
-                      ? ` · نفر: ${numberFa.format(need.requiredHeadcount)}`
-                      : ""}
-                  </p>
-                  {need.notes ? (
-                    <p className="text-[11px] leading-5 text-slate-500">
-                      {need.notes}
-                    </p>
-                  ) : null}
-                  {canEdit ? (
-                    <div className="flex items-center gap-3 border-t border-slate-100 pt-2">
-                      <Link
-                        href={`/org-units/${unit.id}?edit=${need.id}`}
-                        className="text-xs font-medium text-sky-800 hover:underline"
-                      >
-                        ویرایش
-                      </Link>
-                      <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+                  <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
+                    <div>
+                      <span className="block text-[10px] text-slate-400">نیاز</span>
+                      {hoursFa(row.requiredHours)}
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-400">ابلاغ فعال</span>
+                      {hoursFa(row.activeTotalHours)}
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-400">تراز</span>
+                      {formatSignedHours(row.balanceHours)}
+                    </div>
+                  </div>
+                  {canEdit && row.needsList.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-2">
+                      {row.needsList.map((need) => (
+                        <div key={need.id} className="flex items-center gap-2">
+                          <Link
+                            href={`/org-units/${unit.id}?edit=${need.id}`}
+                            className="text-xs font-medium text-sky-800 hover:underline"
+                          >
+                            ویرایش
+                          </Link>
+                          <DeleteNeedButton needId={need.id} orgUnitId={unit.id} />
+                        </div>
+                      ))}
                     </div>
                   ) : null}
                 </article>

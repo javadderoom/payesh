@@ -273,7 +273,7 @@ describe("OrgUnitDetailPage", () => {
     );
     expect(screen.getByRole("button", { name: /بایگانی واحد/ })).toBeTruthy();
     expect(
-      screen.getByRole("region", { name: "تراز به تفکیک نقش و رشته" })
+      screen.getByRole("region", { name: "نیاز و تراز ساعتی" })
     ).toBeTruthy();
     expect(screen.getAllByText("کمبود").length).toBeGreaterThan(0);
     expect(screen.getAllByText("۲۰ ساعت").length).toBeGreaterThanOrEqual(2);
