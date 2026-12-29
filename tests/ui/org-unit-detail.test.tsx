@@ -272,8 +272,12 @@ describe("OrgUnitDetailPage", () => {
       "/org-units/ou-1/edit"
     );
     expect(screen.getByRole("button", { name: /بایگانی واحد/ })).toBeTruthy();
-    expect(screen.getAllByText("۲۰ ساعت")).toHaveLength(2);
-    expect(screen.getByText(/−\s*۴/)).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "تراز به تفکیک نقش و رشته" })
+    ).toBeTruthy();
+    expect(screen.getAllByText("کمبود").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("۲۰ ساعت").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/−\s*۴/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("#266535538")).toBeTruthy();
     expect(screen.getAllByText("علی رضایی")).toHaveLength(2);
     expect(screen.getByText("1405-77")).toBeTruthy();
@@ -281,7 +285,7 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.queryByText("سمت (اختیاری)")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /افزودن نیاز ساعتی/ }));
     expect(screen.getByText("سمت (اختیاری)")).toBeTruthy();
-    expect(screen.getAllByText("۲۴ ساعت")).toHaveLength(3);
+    expect(screen.getAllByText("۲۴ ساعت").length).toBeGreaterThanOrEqual(3);
   });
 
   it("shows the edited catalog label on the unit type badge", async () => {

@@ -115,6 +115,194 @@ export default async function OrgUnitDetailPage({
   );
   const balanceHours = totalAssignedHours - totalNeedHours;
 
+  interface RoleBalanceRow {
+    key: string;
+    roleType: string;
+    disciplineName: string | null;
+    requiredHours: number;
+    activeObligatedHours: number;
+    activeNonObligatedHours: number;
+    activeTotalHours: number;
+    draftHours: number;
+    balanceHours: number;
+    status: "shortage" | "surplus" | "balanced";
+  }
+
+  const roleBalanceMap = new Map<string, RoleBalanceRow>();
+  const ensureBalanceRow = (
+    roleType: string,
+    teachingDisciplineId: string | null,
+    disciplineName: string | null
+  ) => {
+    const discKey = teachingDisciplineId ?? "__none__";
+    const key = `${roleType}::${discKey}`;
+    let row = roleBalanceMap.get(key);
+    if (!row) {
+      row = {
+        key,
+        roleType,
+        disciplineName,
+        requiredHours: 0,
+        activeObligatedHours: 0,
+        activeNonObligatedHours: 0,
+        activeTotalHours: 0,
+        draftHours: 0,
+        balanceHours: 0,
+        status: "balanced",
+      };
+      roleBalanceMap.set(key, row);
+    } else if (!row.disciplineName && disciplineName) {
+      row.disciplineName = disciplineName;
+    }
+    return row;
+  };
+
+  for (const need of needs) {
+    const row = ensureBalanceRow(
+      need.roleType,
+      need.teachingDisciplineId,
+      need.disciplineName
+    );
+    row.requiredHours += Number(need.requiredHours || 0);
+  }
+  for (const item of unitAssignments) {
+    const row = ensureBalanceRow(
+      item.roleType,
+      item.teachingDisciplineId,
+      item.disciplineName
+    );
+    const ob = Number(item.obligatedHours || 0);
+    const nonOb = Number(item.nonObligatedHours || 0);
+    row.activeObligatedHours += ob;
+    row.activeNonObligatedHours += nonOb;
+    row.activeTotalHours += ob + nonOb;
+  }
+  for (const item of draftAssignments) {
+    const row = ensureBalanceRow(
+      item.roleType,
+      item.teachingDisciplineId,
+      item.disciplineName
+    );
+    row.draftHours +=
+      Number(item.obligatedHours || 0) + Number(item.nonObligatedHours || 0);
+  }
+
+  const roleBalanceRows: RoleBalanceRow[] = Array.from(roleBalanceMap.values())
+    .map((row) => {
+      const bal = Math.round((row.activeTotalHours - row.requiredHours) * 100) / 100;
+      const status: RoleBalanceRow["status"] =
+        bal < 0 ? "shortage" : bal > 0 ? "surplus" : "balanced";
+      return { ...row, balanceHours: bal, status };
+    })
+    .sort((a, b) => {
+      const aMismatch = a.balanceHours === 0 ? 1 : 0;
+      const bMismatch = b.balanceHours === 0 ? 1 : 0;
+      if (aMismatch !== bMismatch) return aMismatch - bMismatch;
+      if (Math.abs(b.balanceHours) !== Math.abs(a.balanceHours)) {
+        return Math.abs(b.balanceHours) - Math.abs(a.balanceHours);
+      }
+      return (a.disciplineName ?? a.roleType).localeCompare(
+        b.disciplineName ?? b.roleType,
+        "fa"
+      );
+    });
+
+  const balanceStatusBadge = (status: RoleBalanceRow["status"]) => {
+    if (status === "shortage") {
+      return (
+        <span className="inline-flex whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200/80">
+          کمبود
+        </span>
+      );
+    }
+    if (status === "surplus") {
+      return (
+        <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+          مازاد
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80">
+        تراز
+      </span>
+    );
+  };
+
+  const formatSignedHours = (val: number) => (
+    <span
+      className={`font-semibold ${
+        val < 0 ? "text-rose-700" : val > 0 ? "text-emerald-700" : "text-slate-600"
+      }`}
+    >
+      <span dir="ltr" className="inline-block">
+        {val > 0
+          ? `+${numberFa.format(val)}`
+          : val < 0
+            ? `−${numberFa.format(Math.abs(val))}`
+            : "۰"}
+      </span>{" "}
+      ساعت
+    </span>
+  );
+
+  const roleBalanceColumns: DataColumn<RoleBalanceRow>[] = [
+    {
+      key: "role",
+      header: "نقش / رشته",
+      render: (row) => (
+        <div className="space-y-0.5">
+          <p className="font-medium text-slate-800">
+            {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+          </p>
+          {row.disciplineName ? (
+            <p className="text-[11px] text-slate-500">{row.disciplineName}</p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "required",
+      header: "نیاز",
+      render: (row) => hoursFa(row.requiredHours),
+    },
+    {
+      key: "assigned",
+      header: "ابلاغ فعال",
+      render: (row) => (
+        <div className="space-y-0.5">
+          <p className="text-slate-800">{hoursFa(row.activeTotalHours)}</p>
+          {row.activeTotalHours > 0 ? (
+            <p className="text-[11px] text-slate-500">
+              موظف: {numberFa.format(row.activeObligatedHours)} · غیرموظف:{" "}
+              {numberFa.format(row.activeNonObligatedHours)}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    ...(draftAssignments.length > 0
+      ? [
+          {
+            key: "draft",
+            header: "پیش‌نویس",
+            render: (row: RoleBalanceRow) =>
+              row.draftHours > 0 ? hoursFa(row.draftHours) : "—",
+          },
+        ]
+      : []),
+    {
+      key: "balance",
+      header: "تراز",
+      render: (row) => formatSignedHours(row.balanceHours),
+    },
+    {
+      key: "status",
+      header: "وضعیت",
+      render: (row) => balanceStatusBadge(row.status),
+    },
+  ];
+
   const facilities = [
     { label: "کلاس درس", count: unit.classroomCount },
     { label: "اتاق رایانه", count: unit.computerRoomCount },
@@ -529,6 +717,61 @@ export default async function OrgUnitDetailPage({
               ساعت
             </p>
           </div>
+        </section>
+      ) : null}
+
+      {currentYear && roleBalanceRows.length > 0 ? (
+        <section aria-label="تراز به تفکیک نقش و رشته" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+              <ClipboardList className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              تراز به تفکیک نقش و رشته
+            </h2>
+            <span className="text-[11px] text-slate-500">
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "shortage").length)}{" "}
+              کمبود ·{" "}
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "surplus").length)}{" "}
+              مازاد ·{" "}
+              {numberFa.format(roleBalanceRows.filter((r) => r.status === "balanced").length)}{" "}
+              تراز
+            </span>
+          </div>
+
+          <ResponsiveDataView
+            columns={roleBalanceColumns}
+            rows={roleBalanceRows}
+            cardListLabel="تراز به تفکیک نقش و رشته"
+            getRowKey={(row) => row.key}
+            renderCard={(row) => (
+              <article className="glass-panel space-y-2 rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+                    </p>
+                    {row.disciplineName ? (
+                      <p className="text-xs text-slate-500">{row.disciplineName}</p>
+                    ) : null}
+                  </div>
+                  {balanceStatusBadge(row.status)}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="block text-[10px] text-slate-400">نیاز</span>
+                    {hoursFa(row.requiredHours)}
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-400">ابلاغ فعال</span>
+                    {hoursFa(row.activeTotalHours)}
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-400">تراز</span>
+                    {formatSignedHours(row.balanceHours)}
+                  </div>
+                </div>
+              </article>
+            )}
+          />
         </section>
       ) : null}
 
