@@ -9,12 +9,14 @@ import {
   BarChart3,
   Building2,
   Download,
+  Gauge,
   Scale,
   TrendingDown,
   TrendingUp,
   Users,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
+import type { HrIndexSummary } from "@/modules/hr-indexes/shared";
 import {
   buildStaffingAnalytics,
   type AnalyticsBucket,
@@ -111,6 +113,7 @@ export interface StaffingAnalysisViewProps {
   openSlots: readonly OpenSlotItem[];
   surplusSlots: readonly SurplusSlotItem[];
   candidates: readonly StaffCandidateItem[];
+  hrIndexesSummary?: HrIndexSummary;
   canExport: boolean;
 }
 
@@ -121,6 +124,7 @@ export function StaffingAnalysisView({
   openSlots,
   surplusSlots,
   candidates,
+  hrIndexesSummary,
   canExport,
 }: StaffingAnalysisViewProps) {
   const router = useRouter();
@@ -285,6 +289,49 @@ export function StaffingAnalysisView({
           </p>
         </div>
       </section>
+
+      {hrIndexesSummary && hrIndexesSummary.totalRows > 0 ? (
+        <section
+          aria-label="سقف شاخص‌های نیروی انسانی"
+          className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
+        >
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Gauge className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              سقف شاخص‌های نیروی انسانی منطقه
+            </h2>
+            <p className="text-xs text-slate-600">
+              نفری:{" "}
+              <strong>
+                {numberFa.format(hrIndexesSummary.person.used)} از{" "}
+                {numberFa.format(hrIndexesSummary.person.allocated)} نفر
+              </strong>{" "}
+              (مانده: {numberFa.format(hrIndexesSummary.person.remaining)})
+              {" · "}
+              ساعتی:{" "}
+              <strong>
+                {numberFa.format(hrIndexesSummary.hour.used)} از{" "}
+                {numberFa.format(hrIndexesSummary.hour.allocated)} ساعت
+              </strong>{" "}
+              (مانده: {numberFa.format(hrIndexesSummary.hour.remaining)})
+              {" · "}
+              {numberFa.format(hrIndexesSummary.totalRows)} ردیف (شامل{" "}
+              {numberFa.format(hrIndexesSummary.zeroRows)} ردیف صفر)
+            </p>
+          </div>
+          <Link
+            href={
+              yearId
+                ? `/reports/indexes?year=${encodeURIComponent(yearId)}`
+                : "/reports/indexes"
+            }
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-sky-50 px-3 text-xs font-medium text-sky-800 ring-1 ring-sky-200/80 hover:bg-sky-100"
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            مشاهده و مدیریت شاخص‌ها
+          </Link>
+        </section>
+      ) : null}
 
       {/* Shortage Categorization */}
       <section aria-label="دسته‌بندی کمبود مدارس" className="space-y-3">

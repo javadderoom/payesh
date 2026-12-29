@@ -11,5 +11,6 @@ export const AUDIT_MODULES = [
   { value: "catalogs", label: "کاتالوگ‌ها" },
   { value: "org_units", label: "واحدهای سازمانی" },
   { value: "personnel", label: "پرسنل" },
+  { value: "hr_indexes", label: "شاخص‌های نیروی انسانی" },
   { value: "reporting", label: "گزارش‌ها" },
 ] satisfies { value: string; label: string }[];

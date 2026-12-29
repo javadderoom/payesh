@@ -1,5 +1,6 @@
 import { hasPermission } from "@/core/rbac/permissions";
 import { listAcademicYears } from "@/modules/catalogs/service";
+import { listHrIndexes } from "@/modules/hr-indexes/service";
 import { getStaffingWorkbenchData } from "@/modules/staffing/service";
 import { requirePageUser } from "../../access";
 import { StaffingAnalysisView } from "./staffing-analysis-view";
@@ -22,9 +23,10 @@ export default async function ReportsAnalysisPage({
   const params = await searchParams;
   const yearParam = first(params.year).trim() || undefined;
 
-  const [data, years] = await Promise.all([
+  const [data, years, indexesData] = await Promise.all([
     getStaffingWorkbenchData(user, { academicYearId: yearParam }),
     listAcademicYears(user),
+    listHrIndexes(user, { academicYearId: yearParam }),
   ]);
 
   return (
@@ -34,6 +36,7 @@ export default async function ReportsAnalysisPage({
       openSlots={data.openSlots}
       surplusSlots={data.surplusSlots}
       candidates={data.candidates}
+      hrIndexesSummary={indexesData.summary}
       canExport={hasPermission(user, "reports:export")}
     />
   );

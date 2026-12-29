@@ -411,12 +411,39 @@ describe("StaffingPage & StaffingWorkbench", () => {
         openSlots={sampleData.openSlots}
         surplusSlots={sampleData.surplusSlots}
         candidates={sampleData.candidates}
+        hrIndexesSummary={{
+          totalRows: 35,
+          nonZeroRows: 15,
+          zeroRows: 20,
+          availableRows: 7,
+          fullRows: 8,
+          exceededRows: 0,
+          changeRequestRows: 0,
+          person: {
+            rowCount: 14,
+            nonZeroRowCount: 9,
+            allocated: 74,
+            used: 67,
+            remaining: 7,
+            changeRequest: 0,
+          },
+          hour: {
+            rowCount: 21,
+            nonZeroRowCount: 6,
+            allocated: 509,
+            used: 491,
+            remaining: 18,
+            changeRequest: 0,
+          },
+        }}
         canExport={true}
       />
     );
 
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByText("تحلیل کمبود و مازاد ابلاغ‌ها")).toBeTruthy();
+    expect(screen.getByText("سقف شاخص‌های نیروی انسانی منطقه")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /مشاهده و مدیریت شاخص‌ها/ })).toBeTruthy();
     expect(screen.getByText("دسته‌بندی کمبود مدارس")).toBeTruthy();
     expect(screen.getByText("مازاد واحدهای اداری و استخرها")).toBeTruthy();
     expect(screen.getByText("استخر متعهدین")).toBeTruthy();

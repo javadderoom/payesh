@@ -6,3 +6,4 @@ export * from "./org-units";
 export * from "./personnel";
 export * from "./reporting";
 export * from "./ingestion";
+export * from "./hr-indexes";
