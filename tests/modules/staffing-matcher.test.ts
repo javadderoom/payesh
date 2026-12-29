@@ -120,11 +120,12 @@ describe("staffing matcher", () => {
     ).toEqual({ isPoolMember: false, poolSource: "none" });
   });
 
-  it("uses fixed 24-hour base only when yearly profile and default hours are missing", () => {
+  it("resolves obligated target with priority yearly_profile > personnel_default > service_years_20 > base_24", () => {
     expect(
       resolveObligatedTarget({
         yearlyProfileTarget: 18,
         defaultObligatedHours: 24,
+        serviceYears: 25,
       })
     ).toEqual({
       obligatedTarget: 18,
@@ -136,11 +137,50 @@ describe("staffing matcher", () => {
       resolveObligatedTarget({
         yearlyProfileTarget: null,
         defaultObligatedHours: 36,
+        serviceYears: 25,
       })
     ).toEqual({
       obligatedTarget: 36,
       targetSource: "personnel_default",
       isTargetEstimated: false,
+    });
+
+    expect(
+      resolveObligatedTarget({
+        yearlyProfileTarget: null,
+        defaultObligatedHours: null,
+        serviceYears: 20,
+      })
+    ).toEqual({
+      obligatedTarget: 20,
+      targetSource: "service_years_20",
+      isTargetEstimated: true,
+    });
+
+    expect(
+      resolveObligatedTarget({
+        yearlyProfileTarget: null,
+        defaultObligatedHours: null,
+        serviceYears: 19,
+      })
+    ).toEqual({
+      obligatedTarget: 24,
+      targetSource: "base_24",
+      isTargetEstimated: true,
+    });
+
+    // Executive non-teaching roles (principal / vice_principal / admin_staff) keep base 24h.
+    expect(
+      resolveObligatedTarget({
+        yearlyProfileTarget: null,
+        defaultObligatedHours: null,
+        serviceYears: 25,
+        isNonTeachingRole: true,
+      })
+    ).toEqual({
+      obligatedTarget: 24,
+      targetSource: "base_24",
+      isTargetEstimated: true,
     });
 
     expect(

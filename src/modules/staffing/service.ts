@@ -12,7 +12,11 @@ import {
   teachingDisciplines,
   unitStaffingNeeds,
 } from "@/core/db/schema";
-import type { AssignmentStatus, RoleType } from "@/core/domain-constants";
+import {
+  EXECUTIVE_NON_TEACHING_ROLE_TYPES,
+  type AssignmentStatus,
+  type RoleType,
+} from "@/core/domain-constants";
 import { requirePermission } from "@/core/rbac/permissions";
 import type { SurplusSlotItem } from "./analytics";
 import {
@@ -249,6 +253,7 @@ export async function getStaffingWorkbenchData(
         primaryDisciplineId: personnel.primaryDisciplineId,
         currentDisciplineId: personnel.currentDisciplineId,
         defaultObligatedHours: personnel.defaultObligatedHours,
+        serviceYears: personnel.serviceYears,
         qualifiedRoles: personnel.qualifiedRoles,
       })
       .from(personnel)
@@ -693,6 +698,17 @@ export async function getStaffingWorkbenchData(
     }
 
     const poolSource = highestPoolSource(activePoolSources);
+    const primaryPosRole = person.primaryPositionId
+      ? (positionById.get(person.primaryPositionId)?.roleType ?? null)
+      : null;
+    const isNonTeachingRole =
+      (primaryPosRole !== null &&
+        EXECUTIVE_NON_TEACHING_ROLE_TYPES.includes(primaryPosRole)) ||
+      assigns.some(
+        (asg) =>
+          asg.status === "active" &&
+          EXECUTIVE_NON_TEACHING_ROLE_TYPES.includes(asg.roleType)
+      );
     const targetInfo = resolveObligatedTarget({
       yearlyProfileTarget: yearlyTargetByPerson.has(person.id)
         ? yearlyTargetByPerson.get(person.id)!
@@ -701,14 +717,13 @@ export async function getStaffingWorkbenchData(
         person.defaultObligatedHours !== null
           ? Number(person.defaultObligatedHours)
           : null,
+      serviceYears: person.serviceYears,
+      isNonTeachingRole,
     });
 
     const qualifiedDisciplineIds = Array.from(qualDiscByPerson.get(person.id) ?? []);
     const historicalDisciplineIds = Array.from(histDiscByPerson.get(person.id) ?? []);
     const historicalRoleTypes = Array.from(histRolesByPerson.get(person.id) ?? []);
-    const primaryPosRole = person.primaryPositionId
-      ? (positionById.get(person.primaryPositionId)?.roleType ?? null)
-      : null;
 
     const availableHoursOfficial = Math.max(
       0,

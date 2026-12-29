@@ -168,8 +168,8 @@ const sampleData: StaffingWorkbenchData = {
       historicalDisciplineIds: [],
       historicalDisciplineNames: [],
       historicalRoleTypes: [],
-      obligatedTarget: 24,
-      targetSource: "base_24",
+      obligatedTarget: 20,
+      targetSource: "service_years_20",
       isTargetEstimated: true,
       assignedActiveObligated: 24,
       assignedActiveNonObligated: 0,
@@ -358,6 +358,7 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(screen.getByText("غیرمرتبط")).toBeTruthy();
     expect(screen.getByText("عدم تطابق جنسیت")).toBeTruthy();
     expect(screen.getByText("استخر دستی")).toBeTruthy();
+    expect(screen.getByText("برآورد سابقه (≥۲۰ سال)")).toBeTruthy();
     expect(screen.getByRole("button", { name: "ثبت ابلاغ" })).toBeTruthy();
   });
 

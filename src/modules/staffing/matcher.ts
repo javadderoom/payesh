@@ -1,11 +1,28 @@
-import { DEFAULT_BASE_OBLIGATED_HOURS, type AssignmentStatus, type RoleType } from "@/core/domain-constants";
+import {
+  DEFAULT_BASE_OBLIGATED_HOURS,
+  REDUCED_BASE_OBLIGATED_HOURS,
+  REDUCED_HOURS_SERVICE_YEARS_THRESHOLD,
+  type AssignmentStatus,
+  type RoleType,
+} from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
 
 export type PoolSource = "manual" | "auto" | "none";
 export type DisciplineMatchTier = "direct" | "qualified" | "historical" | "unrelated";
 export type GenderMatchLevel = "exact" | "compatible" | "mismatch";
 export type StaffingBalanceMode = "official" | "simulated" | "draft_only";
-export type ObligatedTargetSource = "yearly_profile" | "personnel_default" | "base_24";
+export type ObligatedTargetSource =
+  | "yearly_profile"
+  | "personnel_default"
+  | "service_years_20"
+  | "base_24";
+
+export const TARGET_SOURCE_LABELS: Record<ObligatedTargetSource, string> = {
+  yearly_profile: "پروفایل سالانه",
+  personnel_default: "پیش‌فرض پرونده",
+  service_years_20: "برآورد سابقه (≥۲۰ سال)",
+  base_24: "برآورد پایه ۲۴",
+};
 
 export interface PoolResolutionUnit {
   unitType: "school" | "admin_unit";
@@ -202,10 +219,15 @@ export function highestPoolSource(sources: readonly PoolSource[]): PoolSource {
   return best;
 }
 
-/** Resolve weekly obligated hours target using the fixed 24-hour base rule. */
+/**
+ * Resolve weekly obligated hours target.
+ * Priority: yearly profile override > personnel default > service years (>= 20y -> 20h for teaching roles) > base 24h.
+ */
 export function resolveObligatedTarget(input: {
   yearlyProfileTarget: number | null;
   defaultObligatedHours: number | null;
+  serviceYears?: number | null;
+  isNonTeachingRole?: boolean;
 }): {
   obligatedTarget: number;
   targetSource: ObligatedTargetSource;
@@ -229,6 +251,19 @@ export function resolveObligatedTarget(input: {
       obligatedTarget: roundHours(input.defaultObligatedHours),
       targetSource: "personnel_default",
       isTargetEstimated: false,
+    };
+  }
+  if (
+    !input.isNonTeachingRole &&
+    input.serviceYears !== null &&
+    input.serviceYears !== undefined &&
+    Number.isFinite(input.serviceYears) &&
+    input.serviceYears >= REDUCED_HOURS_SERVICE_YEARS_THRESHOLD
+  ) {
+    return {
+      obligatedTarget: REDUCED_BASE_OBLIGATED_HOURS,
+      targetSource: "service_years_20",
+      isTargetEstimated: true,
     };
   }
   return {

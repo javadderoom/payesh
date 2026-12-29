@@ -11,7 +11,10 @@ import {
   UnauthorizedError,
 } from "@/core/rbac/permissions";
 import { neutralizeExcelCell } from "@/modules/reporting/excel-export";
-import { POOL_SOURCE_LABELS } from "@/modules/staffing/matcher";
+import {
+  POOL_SOURCE_LABELS,
+  TARGET_SOURCE_LABELS,
+} from "@/modules/staffing/matcher";
 import { getStaffingWorkbenchData } from "@/modules/staffing/service";
 
 type ExportDataset = "open_slots" | "pool_staff" | "draft_plan";
@@ -166,9 +169,9 @@ export async function GET(request: Request) {
           },
           { key: "obligatedTarget", header: "موظفی مبنا", get: (r) => r.obligatedTarget },
           {
-            key: "isTargetEstimated",
-            header: "برآورد پایه ۲۴",
-            get: (r) => r.isTargetEstimated,
+            key: "targetSource",
+            header: "منبع موظفی مبنا",
+            get: (r) => TARGET_SOURCE_LABELS[r.targetSource],
           },
           { key: "assignedActiveObligated", header: "موظف رسمی", get: (r) => r.assignedActiveObligated },
           { key: "poolActiveObligated", header: "ساعت در استخر", get: (r) => r.poolActiveObligated },

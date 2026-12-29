@@ -44,3 +44,16 @@ export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
 
 /** Base weekly obligated hours used when neither yearly profile nor personnel default is set. */
 export const DEFAULT_BASE_OBLIGATED_HOURS = 24;
+
+/** Reduced weekly obligated hours for teaching staff meeting the service-year threshold. */
+export const REDUCED_BASE_OBLIGATED_HOURS = 20;
+
+/** Service-year threshold where teaching obligated hours drop from 24 to 20. */
+export const REDUCED_HOURS_SERVICE_YEARS_THRESHOLD = 20;
+
+/** Role types excluded from the 20-hour service-year teaching reduction rule. */
+export const EXECUTIVE_NON_TEACHING_ROLE_TYPES: readonly RoleType[] = [
+  "principal",
+  "vice_principal",
+  "admin_staff",
+];

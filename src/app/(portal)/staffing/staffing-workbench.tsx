@@ -25,10 +25,11 @@ import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
-import type {
-  OpenSlotItem,
-  StaffCandidateItem,
-  StaffingBalanceMode,
+import {
+  TARGET_SOURCE_LABELS,
+  type OpenSlotItem,
+  type StaffCandidateItem,
+  type StaffingBalanceMode,
 } from "@/modules/staffing/matcher";
 import type {
   DraftAssignmentRow,
@@ -616,7 +617,7 @@ export function StaffingWorkbench({
           </span>
           {row.isTargetEstimated ? (
             <span className="inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/70">
-              برآورد ۲۴
+              {TARGET_SOURCE_LABELS[row.targetSource]}
             </span>
           ) : null}
           {canEdit ? (

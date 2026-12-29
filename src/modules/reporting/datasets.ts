@@ -470,7 +470,13 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
           pyp.obligated_hours_target,
           p.default_obligated_hours,
           pc.default_obligated_hours,
-          24
+          CASE
+            WHEN p.service_years >= 20
+              AND COALESCE(a_stats.has_executive_role, false) = false
+              AND COALESCE(pc.role_type::text, '') NOT IN ('principal', 'vice_principal', 'admin_staff')
+            THEN 20
+            ELSE 24
+          END
         )::double precision AS obligated_target,
         COALESCE(a_stats.assigned_obligated_hours, 0)::double precision AS assigned_obligated_hours,
         COALESCE(a_stats.assigned_non_obligated_hours, 0)::double precision AS assigned_non_obligated_hours,
@@ -478,7 +484,18 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
         COALESCE(a_stats.assignment_count, 0)::int AS assignment_count,
         (
           COALESCE(a_stats.assigned_obligated_hours, 0)
-          - COALESCE(pyp.obligated_hours_target, p.default_obligated_hours, pc.default_obligated_hours, 24)
+          - COALESCE(
+            pyp.obligated_hours_target,
+            p.default_obligated_hours,
+            pc.default_obligated_hours,
+            CASE
+              WHEN p.service_years >= 20
+                AND COALESCE(a_stats.has_executive_role, false) = false
+                AND COALESCE(pc.role_type::text, '') NOT IN ('principal', 'vice_principal', 'admin_staff')
+              THEN 20
+              ELSE 24
+            END
+          )
         )::double precision AS obligated_gap
       FROM personnel p
       CROSS JOIN academic_years ay
@@ -496,7 +513,8 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
           SUM(a.obligated_hours)::double precision AS assigned_obligated_hours,
           SUM(a.non_obligated_hours)::double precision AS assigned_non_obligated_hours,
           SUM(a.obligated_hours + a.non_obligated_hours)::double precision AS total_assigned_hours,
-          COUNT(*)::int AS assignment_count
+          COUNT(*)::int AS assignment_count,
+          BOOL_OR(a.role_type IN ('principal', 'vice_principal', 'admin_staff')) AS has_executive_role
         FROM assignments a
         WHERE a.deleted_at IS NULL
           AND a.status = 'active'

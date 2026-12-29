@@ -616,6 +616,64 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
     );
     expect(underAllocated.rows).toHaveLength(1);
     expect(underAllocated.rows[0].personnel_id).toBe(pIdleTeacherId);
+
+    // Service-year rule: >= 20y teaching staff without overrides get 20h, while executive roles stay 24h.
+    await db
+      .update(personnel)
+      .set({ defaultObligatedHours: null, serviceYears: 22 })
+      .where(eq(personnel.id, pIdleTeacherId));
+    await db
+      .update(personnel)
+      .set({ defaultObligatedHours: null, serviceYears: 25 })
+      .where(eq(personnel.id, pPrincipalTeacherId));
+    await db
+      .update(personnelYearlyProfiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(personnelYearlyProfiles.personnelId, pPrincipalTeacherId));
+    try {
+      const syLoads = await executeReport(
+        partnerActor,
+        {
+          dataset: "personnel_load_balance",
+          filters: [
+            { field: "academic_year_id", operator: "eq", value: currentYearId },
+            {
+              field: "personnel_id",
+              operator: "in",
+              value: [pPrincipalTeacherId, pIdleTeacherId],
+            },
+          ],
+        },
+        "127.0.0.1"
+      );
+      const seniorTeacherRow = syLoads.rows.find(
+        (r) => r.national_code === p2NationalCode
+      );
+      const seniorPrincipalRow = syLoads.rows.find(
+        (r) => r.national_code === p1NationalCode
+      );
+      expect(seniorTeacherRow).toMatchObject({
+        obligated_target: 20,
+        obligated_gap: -20,
+      });
+      expect(seniorPrincipalRow).toMatchObject({
+        obligated_target: 24,
+        obligated_gap: 6,
+      });
+    } finally {
+      await db
+        .update(personnel)
+        .set({ defaultObligatedHours: "24.00", serviceYears: null })
+        .where(eq(personnel.id, pIdleTeacherId));
+      await db
+        .update(personnel)
+        .set({ defaultObligatedHours: "24.00", serviceYears: null })
+        .where(eq(personnel.id, pPrincipalTeacherId));
+      await db
+        .update(personnelYearlyProfiles)
+        .set({ deletedAt: null })
+        .where(eq(personnelYearlyProfiles.personnelId, pPrincipalTeacherId));
+    }
   });
 
   it("enforces RBAC, logs report.execute/report.export, manages saved reports, and exports safe RTL xlsx", async () => {

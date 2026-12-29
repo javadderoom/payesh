@@ -15,6 +15,7 @@ import {
   matchCandidatesForSlot,
   matchSlotsForCandidate,
   POOL_SOURCE_LABELS,
+  TARGET_SOURCE_LABELS,
   type DisciplineMatchTier,
   type GenderMatchLevel,
   type OpenSlotItem,
@@ -708,7 +709,7 @@ export function MatchDialog({
                           </span>
                           {match.candidate.isTargetEstimated ? (
                             <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
-                              برآورد پایه ۲۴
+                              {TARGET_SOURCE_LABELS[match.candidate.targetSource]}
                             </span>
                           ) : null}
                         </div>
