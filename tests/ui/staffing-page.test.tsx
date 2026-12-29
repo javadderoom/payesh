@@ -426,7 +426,32 @@ describe("StaffingPage & StaffingWorkbench", () => {
         academicYear={sampleData.academicYear}
         years={[sampleData.academicYear!]}
         openSlots={analysisOpenSlots}
-        surplusSlots={sampleData.surplusSlots}
+        surplusSlots={[
+          ...sampleData.surplusSlots,
+          {
+            key: "s-surp::teacher::d-math",
+            orgUnitId: "s-surp",
+            unitCode: "2002",
+            unitName: "دبیرستان مازاد نمونه",
+            unitType: "school",
+            unitSubtype: "مدرسه",
+            educationLevel: "متوسطه دوره اول",
+            genderType: "پسرانه",
+            isPoolUnit: false,
+            poolSource: "none",
+            roleType: "teacher",
+            teachingDisciplineId: "d-math",
+            disciplineKey: "d-math",
+            disciplineName: "ریاضی",
+            requiredHours: 24,
+            activeObligatedHours: 36,
+            activeNonObligatedHours: 0,
+            activeAssignedHours: 36,
+            draftAssignedHours: 0,
+            officialSurplusHours: 12,
+            simulatedSurplusHours: 12,
+          },
+        ]}
         candidates={sampleData.candidates}
         hrIndexesSummary={{
           totalRows: 35,
@@ -506,6 +531,15 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
     fireEvent.click(within(filterBar).getByRole("button", { name: "بازنشانی" }));
     expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
+
+    // Clicking school surplus hours inside the overlap table opens the exact unit drilldown dialog.
+    const overlapSection = screen
+      .getByText("هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)")
+      .closest("section")!;
+    fireEvent.click(within(overlapSection).getByRole("button", { name: "۱۲ ساعت" }));
+    expect(screen.getByText("مازاد مدارس · دبیر / آموزگار · ریاضی")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "دبیرستان مازاد نمونه" })).toBeTruthy();
+    expect(screen.getByText("2002").getAttribute("dir")).toBe("ltr");
 
     fireEvent.click(screen.getByRole("button", { name: "مشاهده همه نیروهای استخر" }));
     expect(pushMock).toHaveBeenCalledWith(

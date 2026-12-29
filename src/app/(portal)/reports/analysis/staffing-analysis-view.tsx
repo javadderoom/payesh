@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Input } from "glisse";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { Select } from "@/components/ui/select";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
@@ -30,6 +31,7 @@ import {
   buildStaffingAnalytics,
   classifyShortageTheme,
   type AnalyticsBucket,
+  type OverlapRow,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
 import type {
@@ -146,7 +148,97 @@ export function StaffingAnalysisView({
   const [showGranularFilters, setShowGranularFilters] = useState(false);
   const [disciplineQuery, setDisciplineQuery] = useState("");
   const [filtersLoaded, setFiltersLoaded] = useState(false);
+  const [drilldown, setDrilldown] = useState<{
+    title: string;
+    kind: "shortage" | "surplus";
+    rows: Array<{
+      key: string;
+      orgUnitId: string;
+      unitCode: string;
+      unitName: string;
+      roleLabel: string;
+      disciplineName: string | null;
+      requiredHours: number;
+      assignedHours: number;
+      diffHours: number;
+    }>;
+  } | null>(null);
   const yearId = academicYear?.id ?? "";
+
+  function openOverlapDrilldown(
+    overlap: OverlapRow,
+    kind: "shortage" | "surplus",
+    unitType: "school" | "admin_unit"
+  ) {
+    const unitLabel = unitType === "school" ? "مدارس" : "واحدهای اداری";
+    const kindLabel = kind === "shortage" ? "کسری" : "مازاد";
+    if (kind === "shortage") {
+      const matched = openSlots
+        .filter((s) => {
+          const hrs =
+            mode === "official" ? s.officialShortageHours : s.simulatedShortageHours;
+          return (
+            hrs > 0 &&
+            s.unitType === unitType &&
+            `${s.roleType}::${s.disciplineKey}` === overlap.key
+          );
+        })
+        .map((s) => ({
+          key: s.key,
+          orgUnitId: s.orgUnitId,
+          unitCode: s.unitCode,
+          unitName: s.unitName,
+          roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
+          disciplineName: s.disciplineName,
+          requiredHours: s.requiredHours,
+          assignedHours:
+            mode === "official"
+              ? s.activeAssignedHours
+              : s.activeAssignedHours + s.draftAssignedHours,
+          diffHours:
+            mode === "official" ? s.officialShortageHours : s.simulatedShortageHours,
+        }))
+        .sort((a, b) => b.diffHours - a.diffHours);
+      setDrilldown({
+        title: `${kindLabel} ${unitLabel} · ${overlap.label}`,
+        kind,
+        rows: matched,
+      });
+      return;
+    }
+
+    const matched = surplusSlots
+      .filter((s) => {
+        const hrs =
+          mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours;
+        return (
+          hrs > 0 &&
+          s.unitType === unitType &&
+          `${s.roleType}::${s.disciplineKey}` === overlap.key
+        );
+      })
+      .map((s) => ({
+        key: s.key,
+        orgUnitId: s.orgUnitId,
+        unitCode: s.unitCode,
+        unitName: s.unitName,
+        roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
+        disciplineName: s.disciplineName,
+        requiredHours: s.requiredHours,
+        assignedHours:
+          mode === "official"
+            ? s.activeAssignedHours
+            : s.activeAssignedHours + s.draftAssignedHours,
+        diffHours:
+          mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours,
+      }))
+      .sort((a, b) => b.diffHours - a.diffHours);
+    setDrilldown({
+      title: `${kindLabel} ${unitLabel} · ${overlap.label}`,
+      kind,
+      rows: matched,
+    });
+  }
 
   // Restore saved default exclusions from browser storage so unused jobs stay hidden across visits.
   useEffect(() => {
@@ -1102,13 +1194,43 @@ export function StaffingAnalysisView({
                   <tr key={row.key} className="hover:bg-white/50">
                     <td className="px-2 py-2 font-medium text-slate-900">{row.label}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-rose-700">
-                      {hoursFa(row.schoolShortageHours)}
+                      {row.schoolShortageHours > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openOverlapDrilldown(row, "shortage", "school")}
+                          className="font-medium text-rose-700 underline decoration-rose-300 underline-offset-2 hover:text-rose-900"
+                        >
+                          {hoursFa(row.schoolShortageHours)}
+                        </button>
+                      ) : (
+                        hoursFa(0)
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 text-emerald-700">
-                      {hoursFa(row.schoolSurplusHours)}
+                      {row.schoolSurplusHours > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openOverlapDrilldown(row, "surplus", "school")}
+                          className="font-medium text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900"
+                        >
+                          {hoursFa(row.schoolSurplusHours)}
+                        </button>
+                      ) : (
+                        hoursFa(0)
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 text-violet-700">
-                      {hoursFa(row.adminSurplusHours)}
+                      {row.adminSurplusHours > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openOverlapDrilldown(row, "surplus", "admin_unit")}
+                          className="font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:text-violet-900"
+                        >
+                          {hoursFa(row.adminSurplusHours)}
+                        </button>
+                      ) : (
+                        hoursFa(0)
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 font-semibold text-sky-800">
                       {hoursFa(row.matchableHours)}
@@ -1263,6 +1385,77 @@ export function StaffingAnalysisView({
           </div>
         </div>
       </section>
+
+      <FormDialog
+        open={Boolean(drilldown)}
+        onOpenChange={(next) => {
+          if (!next) setDrilldown(null);
+        }}
+        title={drilldown?.title ?? "جزئیات واحدها"}
+        size="lg"
+      >
+        {drilldown && drilldown.rows.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[460px] text-start text-xs">
+              <thead>
+                <tr className="border-b border-slate-200/70 text-[11px] text-slate-500">
+                  <th className="px-2 py-2 text-start font-medium">واحد سازمانی</th>
+                  <th className="px-2 py-2 text-start font-medium">نقش / رشته</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">نیاز</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">ابلاغ‌شده</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-start font-medium">
+                    {drilldown.kind === "shortage" ? "کسری" : "مازاد"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {drilldown.rows.map((item) => (
+                  <tr key={item.key} className="hover:bg-slate-50/70">
+                    <td className="px-2 py-2">
+                      <Link
+                        href={`/org-units/${item.orgUnitId}`}
+                        className="font-medium text-sky-800 hover:underline"
+                      >
+                        {item.unitName}
+                      </Link>
+                      <span
+                        dir="ltr"
+                        className="ms-1.5 inline-block text-[10px] text-slate-400"
+                      >
+                        {item.unitCode}
+                      </span>
+                    </td>
+                    <td className="px-2 py-2 text-slate-600">
+                      {item.disciplineName
+                        ? `${item.roleLabel} · ${item.disciplineName}`
+                        : item.roleLabel}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-slate-700">
+                      {hoursFa(item.requiredHours)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-slate-700">
+                      {hoursFa(item.assignedHours)}
+                    </td>
+                    <td
+                      className={`whitespace-nowrap px-2 py-2 font-semibold ${
+                        drilldown.kind === "shortage"
+                          ? "text-rose-700"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {hoursFa(item.diffHours)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="py-4 text-center text-xs text-slate-500">
+            واحدی برای نمایش پیدا نشد.
+          </p>
+        )}
+      </FormDialog>
     </main>
   );
 }
