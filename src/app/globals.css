@@ -241,6 +241,14 @@ html [data-sonner-toast][data-type="warning"] {
   }
 }
 
+/* Subtle zebra striping for all tables across glass panels and dialogs.
+   Kept inside @layer base so hover utility classes cleanly override it. */
+@layer base {
+  table tbody tr:nth-child(even) {
+    background-color: rgb(15 23 42 / 0.045);
+  }
+}
+
 /* Every enabled button is clickable, so it should say so with the pointer.
    glisse deliberately keeps the platform arrow on quiet menu rows and Tailwind
    v4 does not add the hand to buttons, which left the menus feeling inert. */

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { FilterDrawer } from "@/components/ui/filter-drawer";
@@ -83,5 +85,13 @@ describe("glass surfaces", () => {
     expect(screen.getByRole("link", { name: /بعدی/ }).className).toContain(
       "bg-white/50"
     );
+  });
+
+  it("defines shared zebra striping inside @layer base for all tables", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/app/globals.css"),
+      "utf8"
+    );
+    expect(css).toMatch(/@layer base[\s\S]*table tbody tr:nth-child\(even\)/);
   });
 });
