@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -13,6 +14,7 @@ import {
 const {
   redirectMock,
   notFoundMock,
+  routerReplaceMock,
   getCurrentUserMock,
   getOrgUnitDetailMock,
   listUnitStaffingNeedsMock,
@@ -33,6 +35,7 @@ const {
   notFoundMock: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  routerReplaceMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
   getOrgUnitDetailMock: vi.fn(),
   listUnitStaffingNeedsMock: vi.fn(),
@@ -51,7 +54,29 @@ const {
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
   notFound: notFoundMock,
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: routerReplaceMock, push: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    scroll,
+    children,
+    ...rest
+  }: {
+    href: string;
+    scroll?: boolean;
+    children: ReactNode;
+    [key: string]: unknown;
+  }) => (
+    <a
+      href={href}
+      data-scroll={scroll === undefined ? undefined : String(scroll)}
+      {...rest}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
@@ -282,6 +307,9 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.queryByText("#266535538")).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /جزئیات/ })[0]);
     expect(screen.getAllByText("#266535538").length).toBeGreaterThan(0);
+    for (const link of screen.getAllByRole("link", { name: "ویرایش" })) {
+      expect(link.getAttribute("data-scroll")).toBe("false");
+    }
 
     // Delete button opens an in-app confirmation dialog instead of window.confirm.
     const confirmSpy = vi.spyOn(window, "confirm");
@@ -351,6 +379,35 @@ describe("OrgUnitDetailPage", () => {
     expect(extInput.value).toBe("266535538");
     expect(hoursInput.value).toBe("24");
     expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "لغو ویرایش" }));
+    expect(routerReplaceMock).toHaveBeenCalledWith("/org-units/ou-1", {
+      scroll: false,
+    });
+  });
+
+  it("keeps scroll position on edit links for single and expanded multi-need rows", async () => {
+    listUnitStaffingNeedsMock.mockResolvedValue([
+      needs[0],
+      {
+        ...needs[0],
+        id: "need-2",
+        externalKey: "266535539",
+        positionTitle: "هنرآموز",
+        requiredHours: "12.00",
+      },
+    ]);
+
+    render(await renderPage());
+
+    // Expand the multi-need row (state is shared across desktop and mobile views)
+    fireEvent.click(screen.getAllByRole("button", { name: /جزئیات/ })[0]);
+
+    const editLinks = screen.getAllByRole("link", { name: "ویرایش" });
+    expect(editLinks.length).toBeGreaterThanOrEqual(4);
+    for (const link of editLinks) {
+      expect(link.getAttribute("data-scroll")).toBe("false");
+    }
   });
 
   it("shows empty states when the unit has no needs or assignments", async () => {

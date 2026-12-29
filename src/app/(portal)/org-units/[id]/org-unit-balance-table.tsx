@@ -226,6 +226,7 @@ export function OrgUnitBalanceTable({
                           <>
                             <Link
                               href={`/org-units/${orgUnitId}?edit=${singleNeed.id}`}
+                              scroll={false}
                               className="text-xs font-medium text-sky-800 hover:underline"
                             >
                               ویرایش
@@ -283,6 +284,7 @@ export function OrgUnitBalanceTable({
                                 <div className="flex shrink-0 items-center gap-2">
                                   <Link
                                     href={`/org-units/${orgUnitId}?edit=${need.id}`}
+                                    scroll={false}
                                     className="text-xs font-medium text-sky-800 hover:underline"
                                   >
                                     ویرایش
@@ -377,6 +379,7 @@ export function OrgUnitBalanceTable({
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/org-units/${orgUnitId}?edit=${singleNeed.id}`}
+                          scroll={false}
                           className="text-xs font-medium text-sky-800 hover:underline"
                         >
                           ویرایش
@@ -419,6 +422,7 @@ export function OrgUnitBalanceTable({
                           <div className="flex items-center gap-2 pt-1">
                             <Link
                               href={`/org-units/${orgUnitId}?edit=${need.id}`}
+                              scroll={false}
                               className="text-xs font-medium text-sky-800 hover:underline"
                             >
                               ویرایش

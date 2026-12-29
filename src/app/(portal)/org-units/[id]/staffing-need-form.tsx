@@ -97,7 +97,7 @@ export function StaffingNeedForm({
       setFieldErrors({});
       setOpen(false);
       if (isEditing) {
-        router.replace(`/org-units/${orgUnitId}`);
+        router.replace(`/org-units/${orgUnitId}`, { scroll: false });
       } else {
         formRef.current?.reset();
       }
@@ -120,7 +120,7 @@ export function StaffingNeedForm({
     if (!nextOpen) {
       setFieldErrors({});
       if (isEditing) {
-        router.replace(`/org-units/${orgUnitId}`);
+        router.replace(`/org-units/${orgUnitId}`, { scroll: false });
       }
     }
   }
