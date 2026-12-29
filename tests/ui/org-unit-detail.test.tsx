@@ -282,6 +282,15 @@ describe("OrgUnitDetailPage", () => {
     expect(screen.queryByText("#266535538")).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /جزئیات/ })[0]);
     expect(screen.getAllByText("#266535538").length).toBeGreaterThan(0);
+
+    // Delete button opens an in-app confirmation dialog instead of window.confirm.
+    const confirmSpy = vi.spyOn(window, "confirm");
+    fireEvent.click(screen.getAllByRole("button", { name: "حذف" })[0]);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("حذف نیاز ساعتی")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "تأیید حذف" })).toBeTruthy();
+    confirmSpy.mockRestore();
+
     expect(screen.getAllByText("علی رضایی")).toHaveLength(2);
     expect(screen.getByText("1405-77")).toBeTruthy();
     // Form is collapsed inside a popup until the trigger button is clicked.
