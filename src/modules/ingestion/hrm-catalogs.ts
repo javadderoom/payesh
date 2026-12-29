@@ -14,14 +14,19 @@ export interface HrmHourTypeMapping {
   isKnown: boolean;
 }
 
-/** Ministry HRM TeachingHourTypeCode mapping for assignment hour buckets. */
+/** Ministry HRM TeachingHourTypeCode mapping (full 10-item list) for assignment hour buckets. */
 export const HRM_HOUR_TYPE_MAP: Readonly<
   Record<number, { bucket: "obligated" | "non_obligated"; label: string }>
 > = {
   1: { bucket: "obligated", label: "موظف" },
   2: { bucket: "non_obligated", label: "غیر موظف تئوری" },
   4: { bucket: "non_obligated", label: "تدریس عوامل اجرایی" },
+  5: { bucket: "non_obligated", label: "تجمیعی" },
   6: { bucket: "non_obligated", label: "غیر موظف اداری" },
+  9: { bucket: "non_obligated", label: "سرپرستی" },
+  11: { bucket: "non_obligated", label: "خرید خدمات" },
+  12: { bucket: "non_obligated", label: "برون سپاری" },
+  13: { bucket: "non_obligated", label: "کسرساعت موظف" },
   20: { bucket: "non_obligated", label: "نوبت دوم" },
 };
 

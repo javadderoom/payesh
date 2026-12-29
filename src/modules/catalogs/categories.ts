@@ -24,6 +24,7 @@ export const CATALOG_CATEGORY_KEYS = [
   "job_family",
   "post_title",
   "reduction_reason",
+  "teaching_hour_type",
 ] as const;
 
 export type CatalogCategoryKey = (typeof CATALOG_CATEGORY_KEYS)[number];
@@ -32,7 +33,7 @@ export interface CatalogCategoryMeta {
   key: CatalogCategoryKey;
   label: string;
   description: string;
-  entity: "org_unit" | "personnel";
+  entity: "org_unit" | "personnel" | "assignment";
   /** System categories map to DB enums: their code is fixed, but their label is editable. */
   lockCode?: boolean;
 }
@@ -190,6 +191,12 @@ export const CATALOG_CATEGORIES: readonly CatalogCategoryMeta[] = [
     description: "دلایل کاهش ساعات موظفی سالانه پرسنل",
     entity: "personnel",
   },
+  {
+    key: "teaching_hour_type",
+    label: "نوع ساعت تدریس",
+    description: "انواع رسمی ساعت تدریس در احکام و ابلاغ‌ها (موظف، غیرموظف تئوری، تدریس عوامل اجرایی و ...)",
+    entity: "assignment",
+  },
 ];
 
 export interface DefaultCatalogItem {
@@ -263,6 +270,17 @@ export const DEFAULT_CATALOG_ITEMS: readonly DefaultCatalogItem[] = [
   // Activity status
   { category: "activity_status", code: "فعال", label: "فعال", sortOrder: 1 },
   { category: "activity_status", code: "غیرفعال", label: "غیرفعال", sortOrder: 2 },
+  // Teaching hour types (official 10-item HRM list)
+  { category: "teaching_hour_type", code: "1", label: "موظف", sortOrder: 1, isSystem: true },
+  { category: "teaching_hour_type", code: "2", label: "غیر موظف تئوری", sortOrder: 2, isSystem: true },
+  { category: "teaching_hour_type", code: "4", label: "تدریس عوامل اجرایی", sortOrder: 3, isSystem: true },
+  { category: "teaching_hour_type", code: "5", label: "تجمیعی", sortOrder: 4, isSystem: true },
+  { category: "teaching_hour_type", code: "6", label: "غیر موظف اداری", sortOrder: 5, isSystem: true },
+  { category: "teaching_hour_type", code: "9", label: "سرپرستی", sortOrder: 6, isSystem: true },
+  { category: "teaching_hour_type", code: "11", label: "خرید خدمات", sortOrder: 7, isSystem: true },
+  { category: "teaching_hour_type", code: "12", label: "برون سپاری", sortOrder: 8, isSystem: true },
+  { category: "teaching_hour_type", code: "13", label: "کسرساعت موظف", sortOrder: 9, isSystem: true },
+  { category: "teaching_hour_type", code: "20", label: "نوبت دوم", sortOrder: 10, isSystem: true },
 ];
 
 export function getCatalogCategoryMeta(

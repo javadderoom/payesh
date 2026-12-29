@@ -28,17 +28,32 @@ describe("HRM catalog mapping & idempotent seeding", () => {
     await pool.end();
   });
 
-  it("maps the 5 Ministry HRM hour types accurately and flags unknown codes", () => {
+  it("maps all 10 Ministry HRM hour types accurately and flags unknown codes", () => {
     expect(mapHrmHourType(1)).toEqual({
       bucket: "obligated",
       code: 1,
       label: "موظف",
       isKnown: true,
     });
-    expect(mapHrmHourType(2).bucket).toBe("non_obligated");
-    expect(mapHrmHourType(4).bucket).toBe("non_obligated");
-    expect(mapHrmHourType(6).bucket).toBe("non_obligated");
-    expect(mapHrmHourType(20).bucket).toBe("non_obligated");
+    const expectedNonObligated: Array<[number, string]> = [
+      [2, "غیر موظف تئوری"],
+      [4, "تدریس عوامل اجرایی"],
+      [5, "تجمیعی"],
+      [6, "غیر موظف اداری"],
+      [9, "سرپرستی"],
+      [11, "خرید خدمات"],
+      [12, "برون سپاری"],
+      [13, "کسرساعت موظف"],
+      [20, "نوبت دوم"],
+    ];
+    for (const [code, label] of expectedNonObligated) {
+      expect(mapHrmHourType(code)).toEqual({
+        bucket: "non_obligated",
+        code,
+        label,
+        isKnown: true,
+      });
+    }
     expect(mapHrmHourType(99, "نوع آزمایشی")).toEqual({
       bucket: "non_obligated",
       code: 99,

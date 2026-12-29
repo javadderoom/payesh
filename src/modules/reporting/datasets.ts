@@ -274,6 +274,14 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
         td.code AS discipline_code,
         td.name AS discipline_name,
         a.decree_number AS decree_number,
+        COALESCE(
+          NULLIF(a.extra_data->>'hrmHourTypeLabel', ''),
+          CASE
+            WHEN a.obligated_hours > 0 AND a.non_obligated_hours = 0 THEN 'موظف'
+            WHEN a.non_obligated_hours > 0 AND a.obligated_hours = 0 THEN 'غیر موظف'
+            ELSE NULL
+          END
+        ) AS teaching_hour_type,
         a.obligated_hours::double precision AS obligated_hours,
         a.non_obligated_hours::double precision AS non_obligated_hours,
         (a.obligated_hours + a.non_obligated_hours)::double precision AS total_hours,
@@ -292,6 +300,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       "national_code",
       "org_unit_name",
       "discipline_name",
+      "teaching_hour_type",
       "obligated_hours",
       "non_obligated_hours",
       "total_hours",
@@ -319,6 +328,7 @@ export const REPORT_DATASETS: Readonly<Record<DatasetKey, ReportDatasetDef>> = {
       col("discipline_code", "کد رشته تدریس", "string"),
       col("discipline_name", "رشته تدریس", "string"),
       col("decree_number", "شماره ابلاغ", "string"),
+      col("teaching_hour_type", "نوع ساعت تدریس", "string"),
       col("obligated_hours", "ساعت موظف", "number"),
       col("non_obligated_hours", "ساعت غیرموظف", "number"),
       col("total_hours", "مجموع ساعات", "number"),
