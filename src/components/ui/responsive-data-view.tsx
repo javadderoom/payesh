@@ -61,7 +61,7 @@ export function ResponsiveDataView<T>({
           </thead>
           <tbody className="divide-y divide-white/45">
             {rows.map((row, index) => (
-              <tr key={rowKey(row, index)} className="hover:bg-white/40">
+              <tr key={rowKey(row, index)}>
                 {columns.map((column) => (
                   <td
                     key={column.key}

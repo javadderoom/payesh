@@ -87,11 +87,12 @@ describe("glass surfaces", () => {
     );
   });
 
-  it("defines shared zebra striping inside @layer base for all tables", () => {
+  it("defines shared zebra striping and visible hover inside @layer base for all tables", () => {
     const css = readFileSync(
       resolve(process.cwd(), "src/app/globals.css"),
       "utf8"
     );
     expect(css).toMatch(/@layer base[\s\S]*table tbody tr:nth-child\(even\)/);
+    expect(css).toMatch(/@layer base[\s\S]*table tbody tr:hover/);
   });
 });

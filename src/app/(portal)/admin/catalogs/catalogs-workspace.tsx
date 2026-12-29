@@ -886,7 +886,7 @@ export function CatalogsWorkspace({
                       </tr>
                     ) : (
                       pagedPositions.map((pos) => (
-                        <tr key={pos.id} className="hover:bg-white/40">
+                        <tr key={pos.id}>
                           <td className="px-3 py-2 font-medium text-slate-800">{pos.title}</td>
                           <td className="px-3 py-2 text-xs text-slate-600">
                             {ROLE_TYPE_LABELS[pos.roleType] ?? pos.roleType}
@@ -967,7 +967,7 @@ export function CatalogsWorkspace({
                       </tr>
                     ) : (
                       pagedDisciplines.map((disc) => (
-                        <tr key={disc.id} className="hover:bg-white/40">
+                        <tr key={disc.id}>
                           <td className="px-3 py-2 font-medium text-slate-800">{disc.name}</td>
                           <td className="px-3 py-2 text-xs text-slate-500">
                             {disc.aliases.length > 0 ? disc.aliases.join("، ") : "—"}
@@ -1045,7 +1045,7 @@ export function CatalogsWorkspace({
                       </tr>
                     ) : (
                       pagedItems.map((item) => (
-                        <tr key={item.id} className="hover:bg-white/40">
+                        <tr key={item.id}>
                           <td className="px-3 py-2 font-medium text-slate-800">
                             <span className="inline-flex items-center gap-2">
                               <span>{item.label}</span>

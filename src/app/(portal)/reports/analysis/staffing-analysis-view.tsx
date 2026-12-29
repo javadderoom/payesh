@@ -939,7 +939,7 @@ export function StaffingAnalysisView({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {shortage.topDisciplines.map((row) => (
-                      <tr key={row.key} className="hover:bg-white/50">
+                      <tr key={row.key}>
                         <td className="px-2 py-1.5">
                           <button
                             type="button"
@@ -1191,7 +1191,7 @@ export function StaffingAnalysisView({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {overlaps.map((row) => (
-                  <tr key={row.key} className="hover:bg-white/50">
+                  <tr key={row.key}>
                     <td className="px-2 py-2 font-medium text-slate-900">{row.label}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-rose-700">
                       {row.schoolShortageHours > 0 ? (
@@ -1410,7 +1410,7 @@ export function StaffingAnalysisView({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {drilldown.rows.map((item) => (
-                  <tr key={item.key} className="hover:bg-slate-50/70">
+                  <tr key={item.key}>
                     <td className="px-2 py-2">
                       <Link
                         href={`/org-units/${item.orgUnitId}`}

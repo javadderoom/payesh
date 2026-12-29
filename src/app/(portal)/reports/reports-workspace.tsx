@@ -802,7 +802,7 @@ export function ReportsWorkspace({
                     </tr>
                   ) : (
                     result.rows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-white/40">
+                      <tr key={idx}>
                         {result.columns.map((col) => (
                           <td
                             key={col.key}
