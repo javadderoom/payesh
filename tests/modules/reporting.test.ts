@@ -501,24 +501,25 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
 
     // School C dual roles: principal (need 12, assigned 12 -> 0) and teacher Arabic (need 24, assigned 12 -> -12)
     const rowCPrincipal = res.rows.find(
-      (r) => r.unit_code === `REP-C-${unique}` && r.role_type === "principal"
+      (r) => r.unit_code === `REP-C-${unique}` && r.required_hours === 12
     );
     const rowCArabic = res.rows.find(
-      (r) => r.unit_code === `REP-C-${unique}` && r.role_type === "teacher"
+      (r) => r.unit_code === `REP-C-${unique}` && r.required_hours === 24
     );
     expect(rowCPrincipal?.balance_hours).toBe(0);
     expect(rowCPrincipal?.balance_status).toBe("تراز");
     expect(rowCArabic?.required_hours).toBe(24);
     expect(rowCArabic?.assigned_obligated_hours).toBe(12);
     expect(rowCArabic?.balance_hours).toBe(-12);
+    expect(res.columns.some((c) => c.field === "role_type")).toBe(false);
 
-    // GROUP BY + SUM aggregation across schools for Arabic need vs supply
+    // GROUP BY + SUM aggregation across schools by discipline
     const grouped = await executeReport(
       execActor,
       {
         dataset: "school_staffing_balance",
         columns: [
-          "role_type",
+          "discipline_name",
           { field: "required_hours", aggregate: "sum", alias: "sum_req" },
           { field: "total_assigned_hours", aggregate: "sum", alias: "sum_assigned" },
         ],
@@ -530,14 +531,31 @@ describe("dynamic report engine, hour balance datasets, saved templates & Excel 
             value: [schoolAId, schoolBId, schoolCId],
           },
         ],
-        groupBy: ["role_type"],
+        groupBy: ["discipline_name"],
       },
       "127.0.0.1"
     );
-    const teacherGroup = grouped.rows.find((r) => r.role_type === "teacher");
+    const arabicGroup = grouped.rows.find((r) => r.discipline_name !== null);
     expect(grouped.total).toBe(2);
-    expect(teacherGroup?.sum_req).toBe(48);
-    expect(teacherGroup?.sum_assigned).toBe(24);
+    expect(arabicGroup?.sum_req).toBe(48);
+    expect(arabicGroup?.sum_assigned).toBe(24);
+
+    // Assignments report maps status to Persian label and excludes raw role_type
+    const assignmentReport = await executeReport(
+      partnerActor,
+      {
+        dataset: "assignments",
+        filters: [
+          { field: "academic_year_id", operator: "eq", value: currentYearId },
+          { field: "personnel_id", operator: "eq", value: pPrincipalTeacherId },
+          { field: "status", operator: "eq", value: "active" },
+        ],
+      },
+      "127.0.0.1"
+    );
+    expect(assignmentReport.columns.some((c) => c.field === "role_type")).toBe(false);
+    expect(assignmentReport.rows.length).toBeGreaterThan(0);
+    expect(assignmentReport.rows.every((r) => r.status === "فعال")).toBe(true);
   });
 
   it("computes personnel_load_balance with yearly target override, zero-assignment staff, and HAVING gap filter", async () => {

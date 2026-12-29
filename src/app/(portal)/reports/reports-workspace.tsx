@@ -510,7 +510,7 @@ export function ReportsWorkspace({
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-72 max-w-full space-y-1">
               <span className="text-[12px] font-medium text-slate-700">
-                مجموعه داده (Dataset)
+                مجموعه داده
               </span>
               <Select
                 aria-label="انتخاب مجموعه داده"

@@ -40,9 +40,6 @@ export default async function AdminRolesPage() {
                   />
                   {role.title}
                 </h2>
-                <p dir="ltr" className="w-fit text-[11px] text-slate-500">
-                  {role.key}
-                </p>
               </div>
               <div className="flex items-center gap-2">
                 {role.isSystem ? (

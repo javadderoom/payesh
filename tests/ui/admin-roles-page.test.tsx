@@ -78,7 +78,7 @@ describe("AdminRolesPage", () => {
     render(await AdminRolesPage());
 
     expect(screen.getByText("مدیر سامانه")).toBeTruthy();
-    expect(screen.getByText("super_admin")).toBeTruthy();
+    expect(screen.queryByText("super_admin")).toBeNull();
     expect(screen.getByText("سیستمی")).toBeTruthy();
     expect(screen.getByText("مدیریت کاربران و نقش‌ها")).toBeTruthy();
     expect(screen.getByText("مشاهده پرسنل")).toBeTruthy();

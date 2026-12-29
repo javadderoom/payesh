@@ -133,9 +133,35 @@ describe("reporting allowlist validation, permissions, and Excel injection safet
     expect(() =>
       validateReportSpec({
         dataset: "school_staffing_balance",
-        columns: ["role_type", "required_hours"],
-        groupBy: ["role_type"],
-        having: [{ field: "role_type", operator: "eq", value: 1 }],
+        columns: ["unit_code", "required_hours"],
+        groupBy: ["unit_code"],
+        having: [{ field: "unit_code", operator: "eq", value: 1 }],
+      })
+    ).toThrow(ValidationError);
+
+    // Raw internal enum key columns must not be selectable or exposed.
+    expect(() =>
+      validateReportSpec({
+        dataset: "assignments",
+        columns: ["role_type"],
+      })
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateReportSpec({
+        dataset: "school_staffing_balance",
+        columns: ["role_type"],
+      })
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateReportSpec({
+        dataset: "personnel",
+        columns: ["qualified_roles"],
+      })
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateReportSpec({
+        dataset: "personnel_load_balance",
+        columns: ["qualified_roles"],
       })
     ).toThrow(ValidationError);
 
@@ -167,5 +193,17 @@ describe("reporting allowlist validation, permissions, and Excel injection safet
     ]);
     expect(partnerDatasets).not.toContain("school_staffing_balance");
     expect(partnerDatasets).not.toContain("org_units");
+
+    const allAdminUser: SessionUser = {
+      ...partnerUser,
+      permissions: ["reports:view", "org_units:view", "personnel:view"],
+    };
+    const allDatasets = getPermittedDatasets(allAdminUser);
+    for (const ds of allDatasets) {
+      const colKeys = ds.columns.map((c) => c.key);
+      expect(colKeys).not.toContain("role_type");
+      expect(colKeys).not.toContain("qualified_roles");
+      expect(ds.defaultColumns).not.toContain("role_type");
+    }
   });
 });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
+import { ASSIGNMENT_STATUS_LABELS } from "@/core/domain-constants";
 import {
   escapeIlikePattern,
   normalizeDigits,
@@ -506,9 +507,8 @@ export function validateReportSpec(
   } else {
     for (const key of datasetDef.tiebreakColumns) {
       const tiebreak = datasetDef.columns[key];
-      if (tiebreak) {
-        orderExpressions.push(sql`${tiebreak.sqlRef} ASC`);
-      }
+      const tiebreakRef = tiebreak ? tiebreak.sqlRef : sql.raw(`ds.${key}`);
+      orderExpressions.push(sql`${tiebreakRef} ASC`);
     }
   }
 
@@ -632,14 +632,27 @@ export async function executeReport(
   });
 
   // Enum-backed columns are filtered/sorted by raw code in SQL, then displayed
-  // (and exported) using the editable catalog labels.
+  // (and exported) using Persian labels (catalog-backed where editable).
   const enumColumns = new Map<string, "unit_type" | "staff_category">();
+  const statusColumns: string[] = [];
   for (const col of built.outputColumns) {
-    if (
-      !col.aggregate &&
-      (col.field === "unit_type" || col.field === "staff_category")
-    ) {
+    if (col.aggregate) continue;
+    if (col.field === "unit_type" || col.field === "staff_category") {
       enumColumns.set(col.key, col.field);
+    } else if (col.field === "status") {
+      statusColumns.push(col.key);
+    }
+  }
+  if (statusColumns.length > 0 && rows.length > 0) {
+    const statusLabels = ASSIGNMENT_STATUS_LABELS as Record<string, string>;
+    for (const row of rows) {
+      for (const key of statusColumns) {
+        const raw = row[key];
+        if (typeof raw === "string") {
+          const label = statusLabels[raw];
+          if (label) row[key] = label;
+        }
+      }
     }
   }
   if (enumColumns.size > 0 && rows.length > 0) {

@@ -111,6 +111,8 @@ describe("ReportsPage", () => {
     render(await ReportsPage());
 
     expect(screen.getByText("گزارش‌ها و خروجی اکسل")).toBeTruthy();
+    expect(screen.getByText("مجموعه داده")).toBeTruthy();
+    expect(screen.queryByText(/Dataset/)).toBeNull();
     expect(screen.getByText("مدارس فعال")).toBeTruthy();
     expect(screen.getByRole("button", { name: /خروجی Excel/ })).toBeTruthy();
 

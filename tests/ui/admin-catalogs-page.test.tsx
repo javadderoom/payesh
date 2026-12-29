@@ -170,6 +170,8 @@ describe("AdminCatalogsPage", () => {
       })
     );
     expect(screen.getByText("مدیر مدرسه")).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "کد" })).toBeNull();
+    expect(screen.queryByText("principal")).toBeNull();
     expect(screen.getByText("۳۶ ساعت")).toBeTruthy();
     cleanup();
 
@@ -179,6 +181,8 @@ describe("AdminCatalogsPage", () => {
       })
     );
     expect(screen.getByText("عربی")).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "کد" })).toBeNull();
+    expect(screen.queryByText("AR")).toBeNull();
     expect(screen.getByText("عربی متوسطه")).toBeTruthy();
     cleanup();
 
@@ -188,6 +192,9 @@ describe("AdminCatalogsPage", () => {
       })
     );
     expect(screen.getAllByText("ابتدایی").length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("columnheader", { name: "کد ذخیره‌شونده" })
+    ).toBeNull();
     const systemBadge = screen.getByText("سیستمی");
     const badgeGroup = systemBadge.parentElement;
     expect(badgeGroup?.className).toContain("inline-flex");

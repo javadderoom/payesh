@@ -871,7 +871,6 @@ export function CatalogsWorkspace({
                   <thead>
                     <tr className="border-b border-slate-200/70 text-xs text-slate-500">
                       <th className="px-3 py-2 font-medium">عنوان سمت</th>
-                      <th className="px-3 py-2 font-medium">کد</th>
                       <th className="px-3 py-2 font-medium">نقش سیستمی</th>
                       <th className="px-3 py-2 font-medium">موظفی</th>
                       <th className="px-3 py-2 font-medium">وضعیت</th>
@@ -881,7 +880,7 @@ export function CatalogsWorkspace({
                   <tbody className="divide-y divide-slate-100/80">
                     {pagedPositions.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                        <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
                           سمتی مطابق فیلتر پیدا نشد.
                         </td>
                       </tr>
@@ -889,11 +888,6 @@ export function CatalogsWorkspace({
                       pagedPositions.map((pos) => (
                         <tr key={pos.id} className="hover:bg-white/40">
                           <td className="px-3 py-2 font-medium text-slate-800">{pos.title}</td>
-                          <td className="px-3 py-2">
-                            <span dir="ltr" className="inline-block font-mono text-xs text-slate-600">
-                              {pos.code}
-                            </span>
-                          </td>
                           <td className="px-3 py-2 text-xs text-slate-600">
                             {ROLE_TYPE_LABELS[pos.roleType] ?? pos.roleType}
                           </td>
@@ -959,7 +953,6 @@ export function CatalogsWorkspace({
                   <thead>
                     <tr className="border-b border-slate-200/70 text-xs text-slate-500">
                       <th className="px-3 py-2 font-medium">نام رشته</th>
-                      <th className="px-3 py-2 font-medium">کد</th>
                       <th className="px-3 py-2 font-medium">نام‌های جایگزین</th>
                       <th className="px-3 py-2 font-medium">وضعیت</th>
                       <th className="px-3 py-2 font-medium">عملیات</th>
@@ -968,7 +961,7 @@ export function CatalogsWorkspace({
                   <tbody className="divide-y divide-slate-100/80">
                     {pagedDisciplines.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
+                        <td colSpan={4} className="py-8 text-center text-xs text-slate-500">
                           رشته‌ای مطابق فیلتر پیدا نشد.
                         </td>
                       </tr>
@@ -976,11 +969,6 @@ export function CatalogsWorkspace({
                       pagedDisciplines.map((disc) => (
                         <tr key={disc.id} className="hover:bg-white/40">
                           <td className="px-3 py-2 font-medium text-slate-800">{disc.name}</td>
-                          <td className="px-3 py-2">
-                            <span dir="ltr" className="inline-block font-mono text-xs text-slate-600">
-                              {disc.code}
-                            </span>
-                          </td>
                           <td className="px-3 py-2 text-xs text-slate-500">
                             {disc.aliases.length > 0 ? disc.aliases.join("، ") : "—"}
                           </td>
@@ -1043,7 +1031,6 @@ export function CatalogsWorkspace({
                   <thead>
                     <tr className="border-b border-slate-200/70 text-xs text-slate-500">
                       <th className="px-3 py-2 font-medium">عنوان نمایشی</th>
-                      <th className="px-3 py-2 font-medium">کد ذخیره‌شونده</th>
                       <th className="px-3 py-2 font-medium">ترتیب</th>
                       <th className="px-3 py-2 font-medium">وضعیت</th>
                       <th className="px-3 py-2 font-medium">عملیات</th>
@@ -1052,7 +1039,7 @@ export function CatalogsWorkspace({
                   <tbody className="divide-y divide-slate-100/80">
                     {pagedItems.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
+                        <td colSpan={4} className="py-8 text-center text-xs text-slate-500">
                           آیتمی در این دسته‌بندی ثبت نشده است.
                         </td>
                       </tr>
@@ -1067,11 +1054,6 @@ export function CatalogsWorkspace({
                                   سیستمی
                                 </span>
                               ) : null}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2">
-                            <span dir="ltr" className="inline-block font-mono text-xs text-slate-600">
-                              {item.code}
                             </span>
                           </td>
                           <td className="px-3 py-2 text-xs text-slate-600">
