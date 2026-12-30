@@ -12,7 +12,9 @@ import {
   type PoolSource,
   type StaffCandidateItem,
   type StaffingBalanceMode,
+  type TeachingTrack,
 } from "./matcher";
+import { slotCategoryKey } from "./service-types";
 
 export interface SurplusSlotItem {
   key: string;
@@ -29,6 +31,7 @@ export interface SurplusSlotItem {
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;
+  teachingTrack?: TeachingTrack;
   positionIds?: string[];
   positionTitles?: string[];
   teachingDisciplineId: string | null;
@@ -54,6 +57,7 @@ export interface AnalyticsBucket {
 export interface ShortageDisciplineRow {
   key: string;
   roleType: RoleType;
+  teachingTrack?: TeachingTrack;
   positionIds?: string[];
   positionTitles?: string[];
   teachingDisciplineId: string | null;
@@ -84,6 +88,7 @@ export interface UnitRankingRow {
 export interface OverlapRow {
   key: string;
   roleType: RoleType;
+  teachingTrack?: TeachingTrack;
   positionIds?: string[];
   positionTitles?: string[];
   teachingDisciplineId: string | null;
@@ -275,6 +280,7 @@ function buildBuckets<T>(
 function buildDisciplineRows<
   T extends {
     roleType: RoleType;
+    teachingTrack?: TeachingTrack;
     positionTitles?: string[];
     teachingDisciplineId: string | null;
     disciplineKey: string;
@@ -286,7 +292,7 @@ function buildDisciplineRows<
   for (const item of items) {
     const val = valueFn(item);
     if (val <= 0) continue;
-    const key = `${item.roleType}::${item.disciplineKey}`;
+    const key = slotCategoryKey(item);
     const roleLabel = ROLE_TYPE_LABELS[item.roleType] ?? item.roleType;
     let titleSet = titlesByKey.get(key);
     if (!titleSet) {
@@ -307,6 +313,7 @@ function buildDisciplineRows<
       map.set(key, {
         key,
         roleType: item.roleType,
+        teachingTrack: item.teachingTrack,
         teachingDisciplineId: item.teachingDisciplineId,
         label: item.disciplineName ?? mergedTitle,
         sublabel: item.disciplineName ? mergedTitle : "سمت غیرتدریسی",
@@ -453,6 +460,7 @@ export function buildStaffingAnalytics(input: {
     s: Pick<
       OpenSlotItem,
       | "roleType"
+      | "teachingTrack"
       | "positionIds"
       | "disciplineName"
       | "disciplineKey"
@@ -465,10 +473,7 @@ export function buildStaffingAnalytics(input: {
     if (excludedSet.size > 0 && excludedSet.has(themeKey)) {
       return false;
     }
-    if (
-      excludedDiscSet.size > 0 &&
-      excludedDiscSet.has(`${s.roleType}::${s.disciplineKey}`)
-    ) {
+    if (excludedDiscSet.size > 0 && excludedDiscSet.has(slotCategoryKey(s))) {
       return false;
     }
     if (excludeNonPublic && isNonPublicGovernance(s.governanceType)) {
@@ -513,7 +518,7 @@ export function buildStaffingAnalytics(input: {
     for (const s of [...baseSchoolShort, ...baseAdminShort]) {
       const themeKey = classifyShortageTheme(s).key;
       if (excludedSet.has(themeKey)) continue;
-      if (excludedDiscSet.has(`${s.roleType}::${s.disciplineKey}`)) continue;
+      if (excludedDiscSet.has(slotCategoryKey(s))) continue;
       if (excludeNonPublic && isNonPublicGovernance(s.governanceType)) continue;
       const stu = s.studentCount;
       if (stu !== undefined) {
@@ -568,7 +573,7 @@ export function buildStaffingAnalytics(input: {
     for (const s of schoolShortSlots) {
       const grp = resolveEquivalentDisciplineGroup(s);
       if (!grp) continue;
-      const gKey = `${s.orgUnitId}::${grp}`;
+      const gKey = `${s.orgUnitId}::${s.teachingTrack ?? "general"}::${grp}`;
       const bucket = shortByGroup.get(gKey);
       if (bucket) bucket.push(s);
       else shortByGroup.set(gKey, [s]);
@@ -576,7 +581,7 @@ export function buildStaffingAnalytics(input: {
     for (const s of schoolSurpSlots) {
       const grp = resolveEquivalentDisciplineGroup(s);
       if (!grp) continue;
-      const gKey = `${s.orgUnitId}::${grp}`;
+      const gKey = `${s.orgUnitId}::${s.teachingTrack ?? "general"}::${grp}`;
       const bucket = surpByGroup.get(gKey);
       if (bucket) bucket.push(s);
       else surpByGroup.set(gKey, [s]);
@@ -663,11 +668,13 @@ export function buildStaffingAnalytics(input: {
     adminSurpSlots.reduce((s, r) => s + slotSurplusForMode(r, mode), 0)
   );
 
-  // Build exact (roleType, disciplineKey) overlap matrix.
+  // Build exact (roleType, disciplineKey, teachingTrack) overlap matrix.
   const overlapMap = new Map<
     string,
     {
       roleType: RoleType;
+      teachingTrack?: TeachingTrack;
+      positionTitles: Set<string>;
       teachingDisciplineId: string | null;
       disciplineName: string | null;
       schoolShortageHours: number;
@@ -678,15 +685,19 @@ export function buildStaffingAnalytics(input: {
 
   const ensureOverlap = (item: {
     roleType: RoleType;
+    teachingTrack?: TeachingTrack;
+    positionTitles?: string[];
     teachingDisciplineId: string | null;
     disciplineKey: string;
     disciplineName: string | null;
   }) => {
-    const key = `${item.roleType}::${item.disciplineKey}`;
+    const key = slotCategoryKey(item);
     let cur = overlapMap.get(key);
     if (!cur) {
       cur = {
         roleType: item.roleType,
+        teachingTrack: item.teachingTrack,
+        positionTitles: new Set(),
         teachingDisciplineId: item.teachingDisciplineId,
         disciplineName: item.disciplineName,
         schoolShortageHours: 0,
@@ -694,6 +705,9 @@ export function buildStaffingAnalytics(input: {
         adminSurplusHours: 0,
       };
       overlapMap.set(key, cur);
+    }
+    for (const t of item.positionTitles ?? []) {
+      if (t) cur.positionTitles.add(t);
     }
     return cur;
   };
@@ -722,10 +736,16 @@ export function buildStaffingAnalytics(input: {
       const totalSurplusHours = roundHours(
         v.schoolSurplusHours + v.adminSurplusHours
       );
-      const roleLabel = ROLE_TYPE_LABELS[v.roleType] ?? v.roleType;
+      const positionTitles = Array.from(v.positionTitles);
+      const roleLabel = formatSlotPositionLabel({
+        roleType: v.roleType,
+        positionTitles,
+      });
       return {
         key,
         roleType: v.roleType,
+        teachingTrack: v.teachingTrack,
+        positionTitles,
         teachingDisciplineId: v.teachingDisciplineId,
         disciplineName: v.disciplineName,
         label: v.disciplineName ? `${roleLabel} · ${v.disciplineName}` : roleLabel,

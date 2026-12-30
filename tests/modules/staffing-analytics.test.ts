@@ -617,4 +617,54 @@ describe("staffing analytics categorization", () => {
     expect(min50.hiddenSummary.shortageHours).toBe(36);
     expect(min50.totals.schoolShortageHours).toBe(81);
   });
+
+  it("keeps honaramooz surplus and ostadkar shortage separated in overlaps and reconciliation", () => {
+    const ostadkarShort = makeOpenSlot({
+      key: "u1::teacher::d-net::ostadkar",
+      orgUnitId: "u1",
+      unitName: "هنرستان الف",
+      unitType: "school",
+      roleType: "teacher",
+      teachingTrack: "ostadkar",
+      positionTitles: ["استادکار"],
+      teachingDisciplineId: "d-net",
+      disciplineKey: "d-net",
+      disciplineName: "شبکه و نرم افزار رایانه",
+      requiredHours: 24,
+      activeAssignedHours: 8,
+      officialShortageHours: 16,
+      simulatedShortageHours: 16,
+    });
+    const honaramoozSurp = makeSurplus({
+      key: "u1::teacher::d-net::honaramooz",
+      orgUnitId: "u1",
+      unitName: "هنرستان الف",
+      unitType: "school",
+      roleType: "teacher",
+      teachingTrack: "honaramooz",
+      positionTitles: ["هنرآموز"],
+      teachingDisciplineId: "d-net",
+      disciplineKey: "d-net",
+      disciplineName: "شبکه و نرم افزار رایانه",
+      requiredHours: 59,
+      activeAssignedHours: 107,
+      officialSurplusHours: 48,
+      simulatedSurplusHours: 48,
+    });
+
+    const result = buildStaffingAnalytics({
+      openSlots: [ostadkarShort],
+      surplusSlots: [honaramoozSurp],
+      candidates: [],
+      mode: "official",
+      noiseOptions: { reconcileSameGroup: true },
+    });
+
+    expect(result.totals.schoolShortageHours).toBe(16);
+    expect(result.totals.schoolSurplusHours).toBe(48);
+    expect(result.overlaps).toHaveLength(0);
+    expect(result.hiddenSummary.reconciledHours).toBe(0);
+    expect(result.shortage.topDisciplines[0]?.sublabel).toBe("استادکار");
+    expect(result.surplus.schoolTopDisciplines[0]?.sublabel).toBe("هنرآموز");
+  });
 });

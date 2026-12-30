@@ -8,13 +8,16 @@ import {
   evaluateDisciplineMatch,
   highestPoolSource,
   isPersonnelActivelyWorking,
+  resolveCandidateTeachingTrack,
   resolveObligatedTarget,
   resolvePoolStatus,
+  resolveSlotTeachingTrack,
   roundHours,
   type CandidateAssignmentItem,
   type OpenSlotItem,
   type PoolSource,
   type StaffCandidateItem,
+  type TeachingTrack,
 } from "./matcher";
 import {
   slotKey,
@@ -83,6 +86,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     {
       orgUnitId: string;
       roleType: RoleType;
+      teachingTrack: TeachingTrack;
       teachingDisciplineId: string | null;
       disciplineKey: string;
       requiredHours: number;
@@ -91,7 +95,9 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
   >();
   for (const row of needRows) {
     const discKey = row.disciplineKey ?? row.teachingDisciplineId ?? ZERO_UUID;
-    const key = slotKey(row.orgUnitId, row.roleType, discKey);
+    const posTitle = row.positionId ? positionById.get(row.positionId)?.title : undefined;
+    const track = resolveSlotTeachingTrack(row.roleType, posTitle ? [posTitle] : []);
+    const key = slotKey(row.orgUnitId, row.roleType, discKey, track);
     const existing = needBySlot.get(key);
     if (existing) {
       existing.requiredHours = roundHours(
@@ -104,6 +110,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       needBySlot.set(key, {
         orgUnitId: row.orgUnitId,
         roleType: row.roleType,
+        teachingTrack: track,
         teachingDisciplineId: row.teachingDisciplineId,
         disciplineKey: discKey,
         requiredHours: roundHours(Number(row.requiredHours)),
@@ -122,6 +129,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     {
       orgUnitId: string;
       roleType: RoleType;
+      teachingTrack: TeachingTrack;
       teachingDisciplineId: string | null;
       disciplineKey: string;
       positionIds: Set<string>;
@@ -135,6 +143,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     slotMetaMap.set(k, {
       orgUnitId: need.orgUnitId,
       roleType: need.roleType,
+      teachingTrack: need.teachingTrack,
       teachingDisciplineId: need.teachingDisciplineId,
       disciplineKey: need.disciplineKey,
       positionIds: new Set(need.positionIds),
@@ -148,8 +157,10 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
   for (const asg of currentYearAssignments) {
     if (asg.status === "active") {
       const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
+      const posTitle = asg.positionId ? positionById.get(asg.positionId)?.title : undefined;
+      const track = resolveSlotTeachingTrack(asg.roleType, posTitle ? [posTitle] : []);
       activeAssignById.set(asg.id, {
-        slotKey: slotKey(asg.orgUnitId, asg.roleType, discKey),
+        slotKey: slotKey(asg.orgUnitId, asg.roleType, discKey, track),
         obligatedHours: roundHours(Number(asg.obligatedHours)),
       });
     }
@@ -157,7 +168,9 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
 
   for (const asg of currentYearAssignments) {
     const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
-    const key = slotKey(asg.orgUnitId, asg.roleType, discKey);
+    const posTitle = asg.positionId ? positionById.get(asg.positionId)?.title : undefined;
+    const track = resolveSlotTeachingTrack(asg.roleType, posTitle ? [posTitle] : []);
+    const key = slotKey(asg.orgUnitId, asg.roleType, discKey, track);
     const ob = Number(asg.obligatedHours);
     const nob = Number(asg.nonObligatedHours);
     const total = roundHours(ob + nob);
@@ -169,6 +182,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       slotMetaMap.set(key, {
         orgUnitId: asg.orgUnitId,
         roleType: asg.roleType,
+        teachingTrack: track,
         teachingDisciplineId: asg.teachingDisciplineId,
         disciplineKey: discKey,
         positionIds,
@@ -346,6 +360,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       isPoolUnit: unit.isPoolUnit,
       poolSource: poolInfo.poolSource,
       roleType: need.roleType,
+      teachingTrack: need.teachingTrack,
       positionIds: Array.from(need.positionIds),
       positionTitles: Array.from(need.positionIds)
         .map((id) => positionById.get(id)?.title)
@@ -406,6 +421,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       isPoolUnit: unit.isPoolUnit,
       poolSource: poolInfo.poolSource,
       roleType: meta.roleType,
+      teachingTrack: meta.teachingTrack,
       positionIds: Array.from(meta.positionIds),
       positionTitles: Array.from(meta.positionIds)
         .map((id) => positionById.get(id)?.title)
@@ -472,6 +488,13 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     const primaryPosRole = person.primaryPositionId
       ? (positionById.get(person.primaryPositionId)?.roleType ?? null)
       : null;
+    const teachingTrack = resolveCandidateTeachingTrack({
+      primaryPostTitle: person.primaryPostTitle,
+      teachingJobFamily: person.teachingJobFamily,
+      assignmentPositionTitles: assigns
+        .filter((asg) => asg.status === "active")
+        .map((asg) => asg.positionTitle),
+    });
     const isNonTeachingRole =
       (primaryPosRole !== null &&
         EXECUTIVE_NON_TEACHING_ROLE_TYPES.includes(primaryPosRole)) ||
@@ -522,6 +545,9 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
         person.currentStatus
       ),
       primaryPositionRoleType: primaryPosRole,
+      primaryPostTitle: person.primaryPostTitle,
+      teachingJobFamily: person.teachingJobFamily,
+      teachingTrack,
       primaryDisciplineId: person.primaryDisciplineId,
       primaryDisciplineName: person.primaryDisciplineId
         ? (disciplineNameById.get(person.primaryDisciplineId) ?? null)

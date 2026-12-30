@@ -24,7 +24,9 @@ import type {
   OpenSlotItem,
   StaffCandidateItem,
   StaffingBalanceMode,
+  TeachingTrack,
 } from "@/modules/staffing/matcher";
+import { slotCategoryKey } from "@/modules/staffing/service-types";
 import { AnalysisFilterBar } from "./components/analysis-filter-bar";
 import {
   ANALYSIS_FILTERS_STORAGE_KEY,
@@ -98,7 +100,7 @@ export function StaffingAnalysisView({
           return (
             hrs > 0 &&
             s.unitType === unitType &&
-            `${s.roleType}::${s.disciplineKey}` === overlap.key
+            slotCategoryKey(s) === overlap.key
           );
         })
         .map((s) => ({
@@ -134,7 +136,7 @@ export function StaffingAnalysisView({
         return (
           hrs > 0 &&
           s.unitType === unitType &&
-          `${s.roleType}::${s.disciplineKey}` === overlap.key
+          slotCategoryKey(s) === overlap.key
         );
       })
       .map((s) => ({
@@ -281,6 +283,7 @@ export function StaffingAnalysisView({
     const ingest = (
       s: {
         roleType: OpenSlotItem["roleType"];
+        teachingTrack?: TeachingTrack;
         positionTitles?: string[];
         disciplineKey: string;
         disciplineName: string | null;
@@ -289,7 +292,7 @@ export function StaffingAnalysisView({
       field: "shortageHours" | "surplusHours"
     ) => {
       if (hrs <= 0) return;
-      const key = `${s.roleType}::${s.disciplineKey}`;
+      const key = slotCategoryKey(s);
       let tSet = titleSets.get(key);
       if (!tSet) {
         tSet = new Set();

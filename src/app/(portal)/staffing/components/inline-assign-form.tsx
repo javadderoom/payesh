@@ -108,6 +108,10 @@ export function InlineAssignForm({
 
   function handleSubmit() {
     setError("");
+    const positionId =
+      slot.positionIds && slot.positionIds.length === 1
+        ? slot.positionIds[0]
+        : null;
     startTransition(async () => {
       const res =
         actionType === "transfer" && sourceAssignmentId && selectedSource
@@ -117,6 +121,7 @@ export function InlineAssignForm({
               personnelId: candidate.id,
               targetOrgUnitId: slot.orgUnitId,
               roleType: slot.roleType,
+              positionId,
               teachingDisciplineId: slot.teachingDisciplineId,
               obligatedHours,
               nonObligatedHours,
@@ -130,6 +135,7 @@ export function InlineAssignForm({
               personnelId: candidate.id,
               orgUnitId: slot.orgUnitId,
               roleType: slot.roleType,
+              positionId,
               teachingDisciplineId: slot.teachingDisciplineId,
               obligatedHours,
               nonObligatedHours,

@@ -10,6 +10,8 @@ import { normalizePersianText } from "@/core/normalization";
 export type PoolSource = "manual" | "auto" | "none";
 export type DisciplineMatchTier = "direct" | "qualified" | "historical" | "unrelated";
 export type GenderMatchLevel = "exact" | "compatible" | "mismatch";
+export type TeachingTrack = "honaramooz" | "ostadkar" | "general";
+export type TeachingTrackMatchLevel = "exact" | "compatible" | "mismatch";
 export type StaffingBalanceMode = "official" | "simulated" | "draft_only";
 export type ObligatedTargetSource =
   | "yearly_profile"
@@ -46,6 +48,7 @@ export interface OpenSlotItem {
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;
+  teachingTrack?: TeachingTrack;
   positionIds?: string[];
   positionTitles?: string[];
   teachingDisciplineId: string | null;
@@ -89,6 +92,9 @@ export interface StaffCandidateItem {
   currentStatus: string | null;
   isActivelyWorking: boolean;
   primaryPositionRoleType: RoleType | null;
+  primaryPostTitle?: string | null;
+  teachingJobFamily?: string | null;
+  teachingTrack?: TeachingTrack | null;
   primaryDisciplineId: string | null;
   primaryDisciplineName: string | null;
   currentDisciplineId: string | null;
@@ -122,6 +128,7 @@ export interface MatchResult {
   disciplineScore: number;
   genderMatch: GenderMatchLevel;
   genderScore: number;
+  teachingTrackMatch: TeachingTrackMatchLevel;
   isActivelyWorking: boolean;
   isPoolMember: boolean;
   poolSource: PoolSource;
@@ -181,11 +188,96 @@ export const GENDER_MATCH_LABELS: Record<GenderMatchLevel, string> = {
   mismatch: "عدم تطابق جنسیت",
 };
 
+export const TEACHING_TRACK_LABELS: Record<TeachingTrack, string> = {
+  honaramooz: "هنرآموز",
+  ostadkar: "استادکار",
+  general: "دبیر / آموزگار",
+};
+
 export const POOL_SOURCE_LABELS: Record<PoolSource, string> = {
   manual: "استخر دستی",
   auto: "استخر خودکار",
   none: "واحد عادی",
 };
+
+/** Classify a position title or job family into a vocational teaching track when applicable. */
+export function resolveTeachingTrackFromTitle(
+  value: string | null | undefined
+): TeachingTrack | null {
+  const norm = normalizePersianText(value ?? "").trim();
+  if (!norm || norm === "-") return null;
+  if (norm.includes("استادکار")) return "ostadkar";
+  if (norm.includes("هنرآموز")) return "honaramooz";
+  return null;
+}
+
+/** Resolve the canonical teaching track for a slot based on its role and position titles. */
+export function resolveSlotTeachingTrack(
+  roleType: RoleType,
+  positionTitles?: readonly (string | null | undefined)[]
+): TeachingTrack {
+  if (roleType !== "teacher" || !positionTitles || positionTitles.length === 0) {
+    return "general";
+  }
+  for (const title of positionTitles) {
+    const track = resolveTeachingTrackFromTitle(title);
+    if (track) return track;
+  }
+  return "general";
+}
+
+/**
+ * Resolve a candidate's employment teaching track.
+ * Checks `primaryPostTitle` and `teachingJobFamily` for explicit vocational tracks
+ * (`هنرآموز` / `استادکار`) before falling back to `"general"` when post/family data exists.
+ */
+export function resolveCandidateTeachingTrack(input: {
+  primaryPostTitle?: string | null;
+  teachingJobFamily?: string | null;
+  assignmentPositionTitles?: readonly (string | null | undefined)[];
+}): TeachingTrack | null {
+  const postTrack = resolveTeachingTrackFromTitle(input.primaryPostTitle);
+  if (postTrack) return postTrack;
+  const familyTrack = resolveTeachingTrackFromTitle(input.teachingJobFamily);
+  if (familyTrack) return familyTrack;
+
+  const hasPostOrFamily =
+    Boolean(normalizePersianText(input.primaryPostTitle ?? "").trim().replace(/^-$/, "")) ||
+    Boolean(normalizePersianText(input.teachingJobFamily ?? "").trim().replace(/^-$/, ""));
+  if (hasPostOrFamily) return "general";
+
+  if (input.assignmentPositionTitles && input.assignmentPositionTitles.length > 0) {
+    for (const title of input.assignmentPositionTitles) {
+      const asgTrack = resolveTeachingTrackFromTitle(title);
+      if (asgTrack) return asgTrack;
+    }
+    if (
+      input.assignmentPositionTitles.some((t) =>
+        Boolean(normalizePersianText(t ?? "").trim())
+      )
+    ) {
+      return "general";
+    }
+  }
+  return null;
+}
+
+/** Evaluate vocational teaching track compatibility (`هنرآموز` ≠ `استادکار`). */
+export function evaluateTeachingTrackMatch(
+  slotTrack: TeachingTrack | undefined,
+  candidateTrack: TeachingTrack | null | undefined
+): TeachingTrackMatchLevel {
+  if (!slotTrack || slotTrack === "general") {
+    return "compatible";
+  }
+  if (candidateTrack === null || candidateTrack === undefined) {
+    return "compatible";
+  }
+  if (candidateTrack === slotTrack) {
+    return "exact";
+  }
+  return "mismatch";
+}
 
 /** Round numeric hour values safely to 2 decimal places to avoid float drift. */
 export function roundHours(value: number): number {
@@ -299,10 +391,11 @@ export function isPersonnelActivelyWorking(
 
 /** Match a candidate's teaching discipline or non-teaching role against an open slot. */
 export function evaluateDisciplineMatch(
-  slot: Pick<OpenSlotItem, "roleType" | "teachingDisciplineId">,
+  slot: Pick<OpenSlotItem, "roleType" | "teachingDisciplineId" | "teachingTrack">,
   candidate: Pick<
     StaffCandidateItem,
     | "primaryPositionRoleType"
+    | "teachingTrack"
     | "primaryDisciplineId"
     | "currentDisciplineId"
     | "qualifiedDisciplineIds"
@@ -311,6 +404,12 @@ export function evaluateDisciplineMatch(
     | "historicalRoleTypes"
   >
 ): DisciplineMatchTier {
+  if (
+    evaluateTeachingTrackMatch(slot.teachingTrack, candidate.teachingTrack) ===
+    "mismatch"
+  ) {
+    return "unrelated";
+  }
   if (slot.teachingDisciplineId) {
     const discId = slot.teachingDisciplineId;
     if (
@@ -477,12 +576,18 @@ export function matchCandidatesForSlot(
       continue;
     }
 
+    const teachingTrackMatch = evaluateTeachingTrackMatch(
+      slot.teachingTrack,
+      candidate.teachingTrack
+    );
+
     results.push({
       candidate,
       disciplineTier,
       disciplineScore: TIER_SCORES[disciplineTier],
       genderMatch,
       genderScore: GENDER_SCORES[genderMatch],
+      teachingTrackMatch,
       isActivelyWorking: candidate.isActivelyWorking,
       isPoolMember: candidate.isPoolMember,
       poolSource: candidate.poolSource,
@@ -539,12 +644,18 @@ export function matchSlotsForCandidate(
       continue;
     }
 
+    const teachingTrackMatch = evaluateTeachingTrackMatch(
+      slot.teachingTrack,
+      candidate.teachingTrack
+    );
+
     results.push({
       slot,
       disciplineTier,
       disciplineScore: TIER_SCORES[disciplineTier],
       genderMatch,
       genderScore: GENDER_SCORES[genderMatch],
+      teachingTrackMatch,
       isActivelyWorking: candidate.isActivelyWorking,
       isPoolMember: candidate.isPoolMember,
       poolSource: candidate.poolSource,

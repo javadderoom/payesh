@@ -36,6 +36,7 @@ export async function quickAssignAction(input: {
   personnelId: string;
   orgUnitId: string;
   roleType: RoleType;
+  positionId?: string | null;
   teachingDisciplineId: string | null;
   obligatedHours: string | number;
   nonObligatedHours?: string | number;
@@ -61,6 +62,7 @@ export async function quickAssignAction(input: {
         personnelId: input.personnelId,
         orgUnitId: input.orgUnitId,
         roleType: input.roleType,
+        positionId: input.positionId || null,
         teachingDisciplineId: input.teachingDisciplineId || null,
         obligatedHours: ob,
         nonObligatedHours: nob,
@@ -101,6 +103,7 @@ export async function quickTransferAction(input: {
   personnelId: string;
   targetOrgUnitId: string;
   roleType: RoleType;
+  positionId?: string | null;
   teachingDisciplineId: string | null;
   obligatedHours: string | number;
   nonObligatedHours?: string | number;
@@ -125,6 +128,7 @@ export async function quickTransferAction(input: {
         sourceAssignmentId: input.sourceAssignmentId,
         targetOrgUnitId: input.targetOrgUnitId,
         roleType: input.roleType,
+        positionId: input.positionId || null,
         teachingDisciplineId: input.teachingDisciplineId || null,
         obligatedHours: ob,
         nonObligatedHours: nob,

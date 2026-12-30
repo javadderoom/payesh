@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   GenderBadge,
   PoolBadge,
+  TeachingTrackBadge,
   TierBadge,
 } from "@/components/staffing/match-badges";
 import {
@@ -55,6 +56,32 @@ describe("shared staffing match badges", () => {
 
     expect(screen.getByText(POOL_SOURCE_LABELS.manual)).toBeTruthy();
     expect(screen.getByText(POOL_SOURCE_LABELS.auto)).toBeTruthy();
+    expect(container.querySelectorAll("span")).toHaveLength(2);
+  });
+
+  it("renders vocational teaching track badge for exact/mismatch and hides for general", () => {
+    const { container } = render(
+      <div>
+        <TeachingTrackBadge
+          level="compatible"
+          slotTrack="general"
+          candidateTrack="general"
+        />
+        <TeachingTrackBadge
+          level="exact"
+          slotTrack="honaramooz"
+          candidateTrack="honaramooz"
+        />
+        <TeachingTrackBadge
+          level="mismatch"
+          slotTrack="ostadkar"
+          candidateTrack="honaramooz"
+        />
+      </div>
+    );
+
+    expect(screen.getByText("رده منطبق: هنرآموز")).toBeTruthy();
+    expect(screen.getByText("عدم تطابق رده (هنرآموز ≠ استادکار)")).toBeTruthy();
     expect(container.querySelectorAll("span")).toHaveLength(2);
   });
 });

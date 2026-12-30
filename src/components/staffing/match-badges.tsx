@@ -5,9 +5,12 @@ import {
   DISCIPLINE_TIER_LABELS,
   GENDER_MATCH_LABELS,
   POOL_SOURCE_LABELS,
+  TEACHING_TRACK_LABELS,
   type DisciplineMatchTier,
   type GenderMatchLevel,
   type PoolSource,
+  type TeachingTrack,
+  type TeachingTrackMatchLevel,
 } from "@/modules/staffing/matcher";
 
 export function TierBadge({ tier }: { tier: DisciplineMatchTier }) {
@@ -62,4 +65,36 @@ export function PoolBadge({ source }: { source: PoolSource }) {
       {POOL_SOURCE_LABELS[source]}
     </span>
   );
+}
+
+export function TeachingTrackBadge({
+  level,
+  slotTrack,
+  candidateTrack,
+}: {
+  level: TeachingTrackMatchLevel;
+  slotTrack?: TeachingTrack;
+  candidateTrack?: TeachingTrack | null;
+}) {
+  if (!slotTrack || slotTrack === "general") return null;
+  const slotLabel = TEACHING_TRACK_LABELS[slotTrack];
+  if (level === "exact") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/70">
+        رده منطبق: {slotLabel}
+      </span>
+    );
+  }
+  if (level === "mismatch") {
+    const candLabel = candidateTrack
+      ? TEACHING_TRACK_LABELS[candidateTrack]
+      : "سایر";
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200/70">
+        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+        عدم تطابق رده ({candLabel} ≠ {slotLabel})
+      </span>
+    );
+  }
+  return null;
 }

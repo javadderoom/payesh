@@ -2,14 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   evaluateDisciplineMatch,
   evaluateGenderMatch,
+  evaluateTeachingTrackMatch,
   isPersonnelActivelyWorking,
   matchCandidatesForSlot,
   matchSlotsForCandidate,
+  resolveCandidateTeachingTrack,
   resolveObligatedTarget,
   resolvePoolStatus,
+  resolveSlotTeachingTrack,
+  resolveTeachingTrackFromTitle,
   type OpenSlotItem,
   type StaffCandidateItem,
 } from "@/modules/staffing/matcher";
+import { slotCategoryKey, slotKey } from "@/modules/staffing/service-types";
 
 function makeSlot(overrides: Partial<OpenSlotItem> = {}): OpenSlotItem {
   return {
@@ -411,5 +416,93 @@ describe("staffing matcher", () => {
         hideServices: false,
       }).map((r) => r.slot.key)
     ).toEqual(["s-admin", "s-school", "s-service"]);
+  });
+
+  it("separates honaramooz and ostadkar tracks in slot keys and candidate matching", () => {
+    expect(resolveTeachingTrackFromTitle("هنرآموز(دانشجو)")).toBe("honaramooz");
+    expect(resolveTeachingTrackFromTitle("استادکار")).toBe("ostadkar");
+    expect(resolveTeachingTrackFromTitle("دبیر")).toBeNull();
+    expect(resolveSlotTeachingTrack("teacher", ["استادکار"])).toBe("ostadkar");
+    expect(resolveSlotTeachingTrack("teacher", ["هنرآموز"])).toBe("honaramooz");
+    expect(resolveSlotTeachingTrack("teacher", ["دبیر"])).toBe("general");
+    expect(resolveSlotTeachingTrack("principal", ["هنرآموز"])).toBe("general");
+
+    expect(
+      resolveCandidateTeachingTrack({
+        primaryPostTitle: "دبیر",
+        teachingJobFamily: "هنرآموزی",
+      })
+    ).toBe("honaramooz");
+    expect(
+      resolveCandidateTeachingTrack({
+        primaryPostTitle: "هنرآموز",
+        teachingJobFamily: "دبیری",
+      })
+    ).toBe("honaramooz");
+    expect(
+      resolveCandidateTeachingTrack({
+        primaryPostTitle: "دبیر",
+        teachingJobFamily: "دبیری",
+      })
+    ).toBe("general");
+    expect(
+      resolveCandidateTeachingTrack({
+        primaryPostTitle: null,
+        teachingJobFamily: "-",
+      })
+    ).toBeNull();
+
+    expect(slotKey("u1", "teacher", "d-net", "honaramooz")).toBe(
+      "u1::teacher::d-net::honaramooz"
+    );
+    expect(slotKey("u1", "teacher", "d-net", "ostadkar")).toBe(
+      "u1::teacher::d-net::ostadkar"
+    );
+    expect(slotKey("u1", "teacher", "d-net", "general")).toBe("u1::teacher::d-net");
+    expect(
+      slotCategoryKey({
+        roleType: "teacher",
+        disciplineKey: "d-net",
+        teachingTrack: "ostadkar",
+      })
+    ).toBe("teacher::d-net::ostadkar");
+
+    expect(evaluateTeachingTrackMatch("ostadkar", "honaramooz")).toBe("mismatch");
+    expect(evaluateTeachingTrackMatch("ostadkar", "ostadkar")).toBe("exact");
+    expect(evaluateTeachingTrackMatch("ostadkar", null)).toBe("compatible");
+
+    const ostadkarSlot = makeSlot({
+      teachingDisciplineId: "d-net",
+      teachingTrack: "ostadkar",
+    });
+    const honaramoozCand = makeCandidate({
+      id: "c-honar",
+      currentDisciplineId: "d-net",
+      teachingTrack: "honaramooz",
+    });
+    const ostadkarCand = makeCandidate({
+      id: "c-ostad",
+      currentDisciplineId: "d-net",
+      teachingTrack: "ostadkar",
+    });
+
+    expect(evaluateDisciplineMatch(ostadkarSlot, honaramoozCand)).toBe("unrelated");
+    expect(evaluateDisciplineMatch(ostadkarSlot, ostadkarCand)).toBe("direct");
+
+    expect(
+      matchCandidatesForSlot(ostadkarSlot, [honaramoozCand, ostadkarCand], {
+        mode: "official",
+      }).map((r) => [r.candidate.id, r.teachingTrackMatch])
+    ).toEqual([["c-ostad", "exact"]]);
+
+    expect(
+      matchCandidatesForSlot(ostadkarSlot, [honaramoozCand, ostadkarCand], {
+        mode: "official",
+        includeUnrelated: true,
+      }).map((r) => [r.candidate.id, r.disciplineTier, r.teachingTrackMatch])
+    ).toEqual([
+      ["c-ostad", "direct", "exact"],
+      ["c-honar", "unrelated", "mismatch"],
+    ]);
   });
 });

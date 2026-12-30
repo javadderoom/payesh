@@ -128,6 +128,8 @@ export async function loadWorkbenchRawData(academicYearId: string) {
         employmentStatus: personnel.employmentStatus,
         currentStatus: personnel.currentStatus,
         primaryPositionId: personnel.primaryPositionId,
+        primaryPostTitle: personnel.primaryPostTitle,
+        teachingJobFamily: personnel.teachingJobFamily,
         primaryDisciplineId: personnel.primaryDisciplineId,
         currentDisciplineId: personnel.currentDisciplineId,
         defaultObligatedHours: personnel.defaultObligatedHours,

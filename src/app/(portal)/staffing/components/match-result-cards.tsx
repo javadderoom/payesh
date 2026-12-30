@@ -6,9 +6,10 @@ import { Button } from "glisse";
 import {
   GenderBadge,
   PoolBadge,
+  TeachingTrackBadge,
   TierBadge,
 } from "@/components/staffing/match-badges";
-import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import { formatSlotPositionLabel } from "@/modules/staffing/analytics";
 import {
   TARGET_SOURCE_LABELS,
   type CandidateMatchResult,
@@ -66,6 +67,11 @@ export function CandidateMatchCard({
               {match.candidate.fullName}
             </Link>
             <TierBadge tier={match.disciplineTier} />
+            <TeachingTrackBadge
+              level={match.teachingTrackMatch}
+              slotTrack={slot.teachingTrack}
+              candidateTrack={match.candidate.teachingTrack}
+            />
             <GenderBadge level={match.genderMatch} />
             <PoolBadge source={match.poolSource} />
             {!match.isActivelyWorking ? (
@@ -196,6 +202,11 @@ export function SlotMatchCard({
               {match.slot.unitName}
             </Link>
             <TierBadge tier={match.disciplineTier} />
+            <TeachingTrackBadge
+              level={match.teachingTrackMatch}
+              slotTrack={match.slot.teachingTrack}
+              candidateTrack={candidate.teachingTrack}
+            />
             <GenderBadge level={match.genderMatch} />
             <PoolBadge source={match.slot.poolSource} />
           </div>
@@ -204,7 +215,7 @@ export function SlotMatchCard({
               {match.slot.unitCode}
             </span>
             <span>
-              {ROLE_TYPE_LABELS[match.slot.roleType] ?? match.slot.roleType}
+              {formatSlotPositionLabel(match.slot)}
               {match.slot.disciplineName ? ` · ${match.slot.disciplineName}` : ""}
             </span>
             <span>{match.slot.educationLevel ?? "—"}</span>

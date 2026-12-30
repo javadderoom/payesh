@@ -1,6 +1,10 @@
 import type { RoleType } from "@/core/domain-constants";
 import type { SurplusSlotItem } from "./analytics";
-import type { OpenSlotItem, StaffCandidateItem } from "./matcher";
+import type {
+  OpenSlotItem,
+  StaffCandidateItem,
+  TeachingTrack,
+} from "./matcher";
 
 export const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 
@@ -62,9 +66,24 @@ export interface StaffingWorkbenchData {
 export function slotKey(
   orgUnitId: string,
   roleType: RoleType,
-  disciplineKey: string
+  disciplineKey: string,
+  teachingTrack?: TeachingTrack
 ): string {
-  return `${orgUnitId}::${roleType}::${disciplineKey}`;
+  const base = `${orgUnitId}::${roleType}::${disciplineKey}`;
+  return teachingTrack && teachingTrack !== "general"
+    ? `${base}::${teachingTrack}`
+    : base;
+}
+
+export function slotCategoryKey(slot: {
+  roleType: RoleType;
+  disciplineKey: string;
+  teachingTrack?: TeachingTrack;
+}): string {
+  const base = `${slot.roleType}::${slot.disciplineKey}`;
+  return slot.teachingTrack && slot.teachingTrack !== "general"
+    ? `${base}::${slot.teachingTrack}`
+    : base;
 }
 
 export function emptyWorkbenchData(): StaffingWorkbenchData {

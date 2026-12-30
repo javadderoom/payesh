@@ -11,9 +11,9 @@ import {
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
 import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import { formatSlotPositionLabel } from "@/modules/staffing/analytics";
 import { matchSlotToHrIndex } from "@/modules/staffing/hr-index-mapping";
 import {
   matchCandidatesForSlot,
@@ -206,7 +206,7 @@ export function MatchDialog({
       : "تطبیق";
 
   const description = slot
-    ? `${ROLE_TYPE_LABELS[slot.roleType] ?? slot.roleType}${slot.disciplineName ? ` · ${slot.disciplineName}` : ""} · جنسیت واحد: ${slot.genderType ?? "نامشخص"} · کسری ${hoursFa(mode === "official" ? slot.officialShortageHours : slot.simulatedShortageHours)}`
+    ? `${formatSlotPositionLabel(slot)}${slot.disciplineName ? ` · ${slot.disciplineName}` : ""} · جنسیت واحد: ${slot.genderType ?? "نامشخص"} · کسری ${hoursFa(mode === "official" ? slot.officialShortageHours : slot.simulatedShortageHours)}`
     : candidate
       ? `جنسیت: ${candidate.gender ?? "نامشخص"} · آزاد ${hoursFa(mode === "official" ? candidate.availableHoursOfficial : candidate.availableHoursSimulated)}${candidate.isPoolMember ? ` · ${POOL_SOURCE_LABELS[candidate.poolSource]}` : ""}`
       : undefined;
