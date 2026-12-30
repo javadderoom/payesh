@@ -106,12 +106,18 @@ describe("hr-indexes DB service", () => {
         allocatedValue: 8,
         usedValue: 7,
         changeRequestValue: 0,
+        linkedRoleTypes: ["counselor"],
+        effectiveRatio: 80,
+        quotaScope: "all",
       },
       "127.0.0.1"
     );
     createdIndexIds.push(created.id);
     expect(created.remainingValue).toBe(1);
     expect(created.status).toBe("available");
+    expect(created.linkedRoleTypes).toEqual(["counselor"]);
+    expect(created.effectiveRatio).toBe(80);
+    expect(created.quotaScope).toBe("all");
 
     const imported = await importHrIndexes(
       editor,
@@ -149,11 +155,15 @@ describe("hr-indexes DB service", () => {
     const listed = await listHrIndexes(viewer, { academicYearId: yearId });
     const ours = listed.rows.filter((r) => r.districtCode === districtCode);
     expect(ours).toHaveLength(2);
+    // Re-importing numeric values from HRM MUST preserve manual link/ratio settings.
     expect(ours[0]).toMatchObject({
       title: "مشاور مدارس (نفر)",
       allocatedValue: 10,
       remainingValue: 3,
       changeRequestValue: 2,
+      linkedRoleTypes: ["counselor"],
+      effectiveRatio: 80,
+      quotaScope: "all",
     });
     expect(ours[1]).toMatchObject({
       title: "کلاس تجمیعی (ساعت)",

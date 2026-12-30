@@ -20,10 +20,6 @@ import {
   type OverlapRow,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
-import {
-  getThemeQuotaHints,
-  getZeroQuotaThemes,
-} from "@/modules/staffing/hr-index-mapping";
 import type {
   OpenSlotItem,
   StaffCandidateItem,
@@ -86,12 +82,6 @@ export function StaffingAnalysisView({
   const [filtersLoaded, setFiltersLoaded] = useState(false);
   const [drilldown, setDrilldown] = useState<DrilldownState | null>(null);
   const yearId = academicYear?.id ?? "";
-
-  const quotaHints = useMemo(() => getThemeQuotaHints(hrIndexRows), [hrIndexRows]);
-  const zeroQuotaThemes = useMemo(
-    () => getZeroQuotaThemes(hrIndexRows),
-    [hrIndexRows]
-  );
 
   function openOverlapDrilldown(
     overlap: OverlapRow,
@@ -202,6 +192,10 @@ export function StaffingAnalysisView({
                 ? Math.max(0, parsed.noiseFilters.minStudents)
                 : 0,
             excludeZeroQuotaRoles: Boolean(parsed.noiseFilters.excludeZeroQuotaRoles),
+            effectiveRatioOverride:
+              typeof parsed.noiseFilters.effectiveRatioOverride === "number"
+                ? Math.min(100, Math.max(0, parsed.noiseFilters.effectiveRatioOverride))
+                : null,
             reconcileSameGroup: Boolean(parsed.noiseFilters.reconcileSameGroup),
           });
         }
@@ -345,7 +339,7 @@ export function StaffingAnalysisView({
         excludedDisciplineKeys,
         noiseOptions: {
           ...noiseFilters,
-          zeroQuotaThemes,
+          hrIndexRows,
         },
       }),
     [
@@ -356,7 +350,7 @@ export function StaffingAnalysisView({
       excludedThemes,
       excludedDisciplineKeys,
       noiseFilters,
-      zeroQuotaThemes,
+      hrIndexRows,
     ]
   );
 
@@ -397,7 +391,21 @@ export function StaffingAnalysisView({
     router.push(qs ? `/staffing/candidates?${qs}` : "/staffing/candidates");
   }
 
-  const { hiddenSummary, totals, shortage, surplus, overlaps, workforce } = analytics;
+  const {
+    hiddenSummary,
+    quotaPressureRows,
+    totals,
+    shortage,
+    surplus,
+    overlaps,
+    workforce,
+  } = analytics;
+  const exhaustedQuotaCount = quotaPressureRows.filter(
+    (r) =>
+      r.allocatedValue > 0 &&
+      r.quotaScope !== "non_obligated" &&
+      r.effectiveRemaining <= 0
+  ).length;
 
   return (
     <main className="space-y-4">
@@ -477,7 +485,7 @@ export function StaffingAnalysisView({
         excludedThemes={excludedThemes}
         excludedDisciplineKeys={excludedDisciplineKeys}
         noiseFilters={noiseFilters}
-        zeroQuotaThemes={zeroQuotaThemes}
+        exhaustedQuotaCount={exhaustedQuotaCount}
         hiddenSummary={hiddenSummary}
         showGranularFilters={showGranularFilters}
         disciplineQuery={disciplineQuery}
@@ -520,7 +528,11 @@ export function StaffingAnalysisView({
       <section aria-label="خلاصه کمبود و مازاد" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="glass-panel rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>جمع کمبودها ({mode === "official" ? "رسمی" : "پس از پیش‌نویس"})</span>
+            <span>
+              {noiseFilters.excludeZeroQuotaRoles
+                ? "کسری قابل ابلاغ (در سقف شاخص)"
+                : `جمع کمبودها (${mode === "official" ? "رسمی" : "پس از پیش‌نویس"})`}
+            </span>
             <TrendingDown className="h-4 w-4 text-rose-600" aria-hidden="true" />
           </div>
           <p className="mt-1.5 text-xl font-bold text-rose-700">
@@ -530,6 +542,13 @@ export function StaffingAnalysisView({
             مدارس: {hoursFa(totals.schoolShortageHours)} ({numberFa.format(totals.schoolShortageRows)} ردیف)
             {" · "}
             اداری: {hoursFa(totals.adminShortageHours)} ({numberFa.format(totals.adminShortageRows)} ردیف)
+            {hiddenSummary.quotaBlockedShortageHours > 0 ? (
+              <span className="mt-0.5 block font-medium text-amber-800">
+                نیاز اسمی مسدودشده توسط شاخص:{" "}
+                {hoursFa(hiddenSummary.quotaBlockedShortageHours)} (
+                {numberFa.format(hiddenSummary.quotaBlockedShortageRows)} ردیف)
+              </span>
+            ) : null}
           </p>
         </div>
 
@@ -609,10 +628,80 @@ export function StaffingAnalysisView({
         </section>
       ) : null}
 
+      {quotaPressureRows.length > 0 ? (
+        <section
+          aria-label="وضعیت سقف شاخص‌های متصل"
+          className="glass-panel space-y-2.5 rounded-2xl p-4"
+        >
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            <Gauge className="h-4 w-4 text-indigo-700" aria-hidden="true" />
+            وضعیت سقف شاخص‌های متصل (مازاد بر مجوز مؤثر)
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-start text-xs">
+              <thead>
+                <tr className="border-b border-slate-200/70 text-[11px] text-slate-500">
+                  <th className="px-2 py-1.5 text-start font-medium">شاخص</th>
+                  <th className="whitespace-nowrap px-2 py-1.5 text-start font-medium">مصوب (۱۰۰٪)</th>
+                  <th className="whitespace-nowrap px-2 py-1.5 text-start font-medium">مجوز مؤثر</th>
+                  <th className="whitespace-nowrap px-2 py-1.5 text-start font-medium">استفاده‌شده</th>
+                  <th className="whitespace-nowrap px-2 py-1.5 text-start font-medium">مانده مجوز</th>
+                  <th className="whitespace-nowrap px-2 py-1.5 text-start font-medium">نیاز مسدودشده</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {quotaPressureRows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="px-2 py-1.5 font-medium text-slate-800">{row.title}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-slate-600">
+                      <span dir="ltr" className="inline-block">
+                        {numberFa.format(row.allocatedValue)}
+                      </span>{" "}
+                      {row.unit === "person" ? "نفر" : "ساعت"}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-sky-800">
+                      <span dir="ltr" className="inline-block font-semibold">
+                        {numberFa.format(row.effectiveAllocated)}
+                      </span>{" "}
+                      <span className="text-[10px] text-slate-400">
+                        ({numberFa.format(row.effectiveRatio)}٪)
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-slate-700">
+                      <span dir="ltr" className="inline-block">
+                        {numberFa.format(row.usedValue)}
+                      </span>
+                    </td>
+                    <td
+                      className={`whitespace-nowrap px-2 py-1.5 font-semibold ${
+                        row.effectiveRemaining < 0
+                          ? "text-rose-700"
+                          : row.effectiveRemaining > 0
+                            ? "text-emerald-700"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      <span dir="ltr" className="inline-block">
+                        {signedNumberFa(row.effectiveRemaining)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-amber-800">
+                      {row.blockedShortageHours > 0
+                        ? `${hoursFa(row.blockedShortageHours)} (${numberFa.format(row.blockedShortageRows)} ردیف)`
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
       <ShortageAnalysisSection
         shortage={shortage}
         adminShortageHours={totals.adminShortageHours}
-        quotaHints={quotaHints}
+        quotaPressureRows={quotaPressureRows}
         onJumpToSlots={jumpToSlots}
         onHideDiscipline={toggleDisciplineKey}
       />

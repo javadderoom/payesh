@@ -48,6 +48,7 @@ vi.mock("@/core/auth/auth-service", () => ({
 }));
 vi.mock("@/modules/catalogs/service", () => ({
   listAcademicYears: listYearsMock,
+  listPositions: async () => [{ id: "pos-1", title: "مشاور مدرسه" }],
 }));
 vi.mock("@/modules/hr-indexes/service", async () => {
   const actual = await vi.importActual<
@@ -159,6 +160,8 @@ describe("HrIndexesPage", () => {
     expect(screen.getByText("۲ ردیف")).toBeTruthy();
     expect(screen.getAllByText("مشاور مدارس (نفر)").length).toBeGreaterThan(0);
     expect(screen.getAllByText("کلاس تجمیعی (ساعت)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/سقف ۸۰٪/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("مازاد بر شاخص").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /خروجی Excel/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /شاخص جدید/ })).toBeTruthy();
   });

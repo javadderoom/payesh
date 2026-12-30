@@ -46,6 +46,7 @@ export interface OpenSlotItem {
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;
+  positionIds?: string[];
   teachingDisciplineId: string | null;
   disciplineKey: string;
   disciplineName: string | null;

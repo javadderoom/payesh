@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/responsive-data-view";
 import { Select } from "@/components/ui/select";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import { matchSlotToHrIndex } from "@/modules/staffing/hr-index-mapping";
 import type {
   OpenSlotItem,
   StaffingBalanceMode,
@@ -44,6 +46,7 @@ export interface OpenSlotsPanelProps {
   genderItems: { value: string; label: string }[];
   roleItems: { value: string; label: string }[];
   disciplineItems: { value: string; label: string }[];
+  hrIndexRows?: readonly HrIndexRow[];
   onFilterChange: (patch: {
     slotSearch?: string;
     slotUnitType?: "school" | "all" | "admin_unit";
@@ -81,6 +84,7 @@ export function OpenSlotsPanel({
   genderItems,
   roleItems,
   disciplineItems,
+  hrIndexRows = [],
   onFilterChange,
   onPageChange,
   onPageSizeChange,
@@ -114,18 +118,30 @@ export function OpenSlotsPanel({
     {
       key: "role",
       header: "نقش / رشته",
-      render: (row) => (
-        <div className="space-y-0.5">
-          <p className="text-slate-800">
-            {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
-          </p>
-          {row.disciplineName ? (
-            <p className="text-[11px] text-slate-500">
-              {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+      render: (row) => {
+        const quota = matchSlotToHrIndex(row, hrIndexRows);
+        return (
+          <div className="space-y-0.5">
+            <p className="text-slate-800">
+              {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
             </p>
-          ) : null}
-        </div>
-      ),
+            <div className="flex flex-wrap items-center gap-1.5">
+              {row.disciplineName ? (
+                <p className="text-[11px] text-slate-500">
+                  {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+                </p>
+              ) : null}
+              {quota?.isExhausted ? (
+                <span className="inline-flex whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">
+                  {quota.effectiveRemaining < 0
+                    ? `مازاد بر شاخص ${numberFa.format(quota.ratio)}٪`
+                    : `شاخص ${numberFa.format(quota.ratio)}٪ تکمیل`}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "required",
@@ -301,7 +317,9 @@ export function OpenSlotsPanel({
         cardListLabel="جای‌های خالی"
         getRowKey={(row) => row.key}
         emptyState="جای خالی مطابق فیلترها پیدا نشد."
-        renderCard={(row) => (
+        renderCard={(row) => {
+          const quota = matchSlotToHrIndex(row, hrIndexRows);
+          return (
           <article className="glass-panel space-y-2 rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -318,9 +336,18 @@ export function OpenSlotsPanel({
                   {row.educationLevel ? <span>· {row.educationLevel}</span> : null}
                   <span>· {row.genderType ?? "نامشخص"}</span>
                 </p>
-                <p className="text-[11px] text-slate-600">
-                  {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-[11px] text-slate-600">
+                    {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
+                  </p>
+                  {quota?.isExhausted ? (
+                    <span className="inline-flex whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">
+                      {quota.effectiveRemaining < 0
+                        ? `مازاد بر شاخص ${numberFa.format(quota.ratio)}٪`
+                        : `شاخص ${numberFa.format(quota.ratio)}٪ تکمیل`}
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <PoolBadge source={row.poolSource} />
             </div>
@@ -350,7 +377,8 @@ export function OpenSlotsPanel({
               </Button>
             </div>
           </article>
-        )}
+          );
+        }}
       />
 
       <ClientPagination

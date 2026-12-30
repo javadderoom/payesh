@@ -6,10 +6,13 @@ import {
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
 import {
-  getThemeQuotaHints,
-  getZeroQuotaThemes,
+  getQuotaPressureRows,
+  matchSlotToHrIndex,
 } from "@/modules/staffing/hr-index-mapping";
-import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import {
+  computeEffectiveQuota,
+  type HrIndexRow,
+} from "@/modules/hr-indexes/shared";
 import type { OpenSlotItem, StaffCandidateItem } from "@/modules/staffing/matcher";
 
 function makeOpenSlot(overrides: Partial<OpenSlotItem> = {}): OpenSlotItem {
@@ -315,6 +318,10 @@ describe("staffing analytics categorization", () => {
         changeRequestValue: 0,
         utilizationPercent: 100,
         status: "full",
+        linkedPositionIds: ["pos-health"],
+        linkedRoleTypes: [],
+        effectiveRatio: 80,
+        quotaScope: "all",
         notes: null,
         updatedAt: now,
       },
@@ -332,6 +339,10 @@ describe("staffing analytics categorization", () => {
         changeRequestValue: 0,
         utilizationPercent: 87.5,
         status: "available",
+        linkedPositionIds: [],
+        linkedRoleTypes: ["counselor"],
+        effectiveRatio: 80,
+        quotaScope: "all",
         notes: null,
         updatedAt: now,
       },
@@ -349,15 +360,94 @@ describe("staffing analytics categorization", () => {
         changeRequestValue: 0,
         utilizationPercent: 100,
         status: "full",
+        linkedPositionIds: [],
+        linkedRoleTypes: ["principal"],
+        effectiveRatio: 80,
+        quotaScope: "non_public",
+        notes: null,
+        updatedAt: now,
+      },
+      {
+        id: "h4",
+        academicYearId: "y1",
+        rowNumber: 4,
+        districtCode: "9901",
+        districtName: "آزمایشی",
+        title: "غیرموظف گروه معلم (ساعت)",
+        unit: "hour",
+        allocatedValue: 394,
+        usedValue: 381,
+        remainingValue: 13,
+        changeRequestValue: 0,
+        utilizationPercent: 96.7,
+        status: "available",
+        linkedPositionIds: [],
+        linkedRoleTypes: ["teacher"],
+        effectiveRatio: 80,
+        quotaScope: "non_obligated",
         notes: null,
         updatedAt: now,
       },
     ];
 
-    const hints = getThemeQuotaHints(hrRows);
-    expect(hints.health?.remaining).toBe(0);
-    expect(hints.counselor?.remaining).toBe(1);
-    expect(getZeroQuotaThemes(hrRows)).toEqual(["health"]);
+    // Floor rounding for person-unit quotas at 80%: 8*0.8=6.4 -> 6 (remaining = -1).
+    expect(computeEffectiveQuota(hrRows[1]!)).toMatchObject({
+      ratio: 80,
+      effectiveAllocated: 6,
+      effectiveRemaining: -1,
+      effectiveStatus: "exceeded",
+    });
+    // At 100% override, counselor still has +1 remaining.
+    expect(computeEffectiveQuota(hrRows[1]!, 100)).toMatchObject({
+      ratio: 100,
+      effectiveAllocated: 8,
+      effectiveRemaining: 1,
+      effectiveStatus: "available",
+    });
+    // Hour-unit quotas keep decimals at 80%: 394*0.8=315.2.
+    expect(computeEffectiveQuota(hrRows[3]!).effectiveAllocated).toBe(315.2);
+
+    // Scope guards: non_obligated never blocks teacher slots; non_public only matches غیردولتی.
+    expect(
+      matchSlotToHrIndex(
+        { roleType: "teacher", governanceType: "دولتی" },
+        hrRows
+      )
+    ).toBeNull();
+    expect(
+      matchSlotToHrIndex(
+        { roleType: "principal", governanceType: "دولتی" },
+        hrRows
+      )
+    ).toBeNull();
+    expect(
+      matchSlotToHrIndex(
+        { roleType: "principal", governanceType: "غیردولتی" },
+        hrRows
+      )?.isExhausted
+    ).toBe(true);
+    expect(
+      matchSlotToHrIndex(
+        { roleType: "other", positionIds: ["pos-health"], governanceType: "دولتی" },
+        hrRows
+      )?.isExhausted
+    ).toBe(true);
+
+    const pressure80 = getQuotaPressureRows(
+      hrRows,
+      [
+        {
+          ...makeOpenSlot({
+            key: "c1",
+            roleType: "counselor",
+            governanceType: "دولتی",
+            officialShortageHours: 24,
+          }),
+        },
+      ],
+      (s) => s.officialShortageHours
+    );
+    expect(pressure80.find((p) => p.id === "h2")?.blockedShortageHours).toBe(24);
 
     const openSlots: OpenSlotItem[] = [
       makeOpenSlot({
@@ -413,6 +503,7 @@ describe("staffing analytics categorization", () => {
         governanceType: "دولتی",
         studentCount: 40,
         roleType: "other",
+        positionIds: ["pos-health"],
         disciplineName: "مراقب سلامت مدارس",
         officialShortageHours: 12,
         simulatedShortageHours: 12,
@@ -483,13 +574,14 @@ describe("staffing analytics categorization", () => {
         excludeNonPublic: true,
         excludeZeroStudentUnits: true,
         excludeZeroQuotaRoles: true,
-        zeroQuotaThemes: getZeroQuotaThemes(hrRows),
+        hrIndexRows: hrRows,
         reconcileSameGroup: true,
       },
     });
     expect(cleaned.totals.schoolShortageHours).toBe(0);
     expect(cleaned.hiddenSummary.shortageHours).toBe(72); // 36 + 24 + 12
     expect(cleaned.hiddenSummary.shortageRows).toBe(3);
+    expect(cleaned.hiddenSummary.quotaBlockedShortageHours).toBe(12); // health-slot (non-public & zero-stu already filtered)
     expect(cleaned.hiddenSummary.reconciledHours).toBe(45); // 18 + 11 + 16
 
     const min50 = buildStaffingAnalytics({

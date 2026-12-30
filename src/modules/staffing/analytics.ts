@@ -1,5 +1,11 @@
 import { ROLE_TYPE_LABELS, type RoleType } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
+import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import {
+  getQuotaPressureRows,
+  matchSlotToHrIndex,
+  type QuotaPressureRow,
+} from "./hr-index-mapping";
 import {
   roundHours,
   type OpenSlotItem,
@@ -23,6 +29,7 @@ export interface SurplusSlotItem {
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;
+  positionIds?: string[];
   teachingDisciplineId: string | null;
   disciplineKey: string;
   disciplineName: string | null;
@@ -46,6 +53,7 @@ export interface AnalyticsBucket {
 export interface ShortageDisciplineRow {
   key: string;
   roleType: RoleType;
+  positionIds?: string[];
   teachingDisciplineId: string | null;
   label: string;
   sublabel: string;
@@ -74,6 +82,7 @@ export interface UnitRankingRow {
 export interface OverlapRow {
   key: string;
   roleType: RoleType;
+  positionIds?: string[];
   teachingDisciplineId: string | null;
   disciplineName: string | null;
   label: string;
@@ -104,7 +113,8 @@ export interface AnalysisNoiseOptions {
   excludeZeroStudentUnits?: boolean;
   minStudents?: number;
   excludeZeroQuotaRoles?: boolean;
-  zeroQuotaThemes?: readonly string[];
+  hrIndexRows?: readonly HrIndexRow[];
+  effectiveRatioOverride?: number | null;
   reconcileSameGroup?: boolean;
 }
 
@@ -114,10 +124,13 @@ export interface HiddenNoiseSummary {
   surplusHours: number;
   surplusRows: number;
   reconciledHours: number;
+  quotaBlockedShortageHours: number;
+  quotaBlockedShortageRows: number;
 }
 
 export interface StaffingAnalytics {
   hiddenSummary: HiddenNoiseSummary;
+  quotaPressureRows: QuotaPressureRow[];
   totals: {
     schoolShortageHours: number;
     schoolShortageRows: number;
@@ -393,25 +406,31 @@ export function buildStaffingAnalytics(input: {
   } = input;
   const excludedSet = new Set(excludedThemes ?? []);
   const excludedDiscSet = new Set(excludedDisciplineKeys ?? []);
-  const zeroQuotaSet = new Set(
-    noiseOptions?.excludeZeroQuotaRoles ? (noiseOptions.zeroQuotaThemes ?? []) : []
-  );
+  const hrIndexRows = noiseOptions?.hrIndexRows ?? [];
+  const effectiveRatioOverride = noiseOptions?.effectiveRatioOverride ?? null;
+  const excludeZeroQuotaRoles = Boolean(noiseOptions?.excludeZeroQuotaRoles);
   const excludeNonPublic = Boolean(noiseOptions?.excludeNonPublic);
   const excludeZeroStudentUnits = Boolean(noiseOptions?.excludeZeroStudentUnits);
   const minStudents = Math.max(0, noiseOptions?.minStudents ?? 0);
   const reconcileSameGroup = Boolean(noiseOptions?.reconcileSameGroup);
 
+  let quotaBlockedShortageHours = 0;
+  let quotaBlockedShortageRows = 0;
+
   const isIncluded = (
     s: Pick<
       OpenSlotItem,
-      "roleType" | "disciplineName" | "disciplineKey" | "governanceType" | "studentCount"
-    >
+      | "roleType"
+      | "positionIds"
+      | "disciplineName"
+      | "disciplineKey"
+      | "governanceType"
+      | "studentCount"
+    >,
+    checkQuota = false
   ) => {
     const themeKey = classifyShortageTheme(s).key;
     if (excludedSet.size > 0 && excludedSet.has(themeKey)) {
-      return false;
-    }
-    if (zeroQuotaSet.size > 0 && zeroQuotaSet.has(themeKey)) {
       return false;
     }
     if (
@@ -427,6 +446,12 @@ export function buildStaffingAnalytics(input: {
     if (stu !== undefined) {
       if (excludeZeroStudentUnits && stu <= 0) return false;
       if (minStudents > 0 && stu < minStudents) return false;
+    }
+    if (checkQuota && excludeZeroQuotaRoles && hrIndexRows.length > 0) {
+      const match = matchSlotToHrIndex(s, hrIndexRows, effectiveRatioOverride);
+      if (match?.isExhausted) {
+        return false;
+      }
     }
     return true;
   };
@@ -445,10 +470,38 @@ export function buildStaffingAnalytics(input: {
     (s) => s.unitType === "admin_unit" && slotSurplusForMode(s, mode) > 0
   );
 
-  let schoolShortSlots = baseSchoolShort.filter(isIncluded);
-  const adminShortSlots = baseAdminShort.filter(isIncluded);
-  let schoolSurpSlots = baseSchoolSurp.filter(isIncluded);
-  const adminSurpSlots = baseAdminSurp.filter(isIncluded);
+  // Measure quota-blocked hours across base slots that pass non-quota filters.
+  const quotaPressureRows = getQuotaPressureRows(
+    hrIndexRows,
+    baseSchoolShort,
+    (s) => slotShortageForMode(s, mode),
+    effectiveRatioOverride
+  );
+  if (excludeZeroQuotaRoles && hrIndexRows.length > 0) {
+    for (const s of [...baseSchoolShort, ...baseAdminShort]) {
+      const themeKey = classifyShortageTheme(s).key;
+      if (excludedSet.has(themeKey)) continue;
+      if (excludedDiscSet.has(`${s.roleType}::${s.disciplineKey}`)) continue;
+      if (excludeNonPublic && isNonPublicGovernance(s.governanceType)) continue;
+      const stu = s.studentCount;
+      if (stu !== undefined) {
+        if (excludeZeroStudentUnits && stu <= 0) continue;
+        if (minStudents > 0 && stu < minStudents) continue;
+      }
+      const match = matchSlotToHrIndex(s, hrIndexRows, effectiveRatioOverride);
+      if (match?.isExhausted) {
+        quotaBlockedShortageHours = roundHours(
+          quotaBlockedShortageHours + slotShortageForMode(s, mode)
+        );
+        quotaBlockedShortageRows += 1;
+      }
+    }
+  }
+
+  let schoolShortSlots = baseSchoolShort.filter((s) => isIncluded(s, true));
+  const adminShortSlots = baseAdminShort.filter((s) => isIncluded(s, true));
+  let schoolSurpSlots = baseSchoolSurp.filter((s) => isIncluded(s, false));
+  const adminSurpSlots = baseAdminSurp.filter((s) => isIncluded(s, false));
 
   const preReconcileShortHours = roundHours(
     schoolShortSlots.reduce((s, r) => s + slotShortageForMode(r, mode), 0) +
@@ -561,6 +614,8 @@ export function buildStaffingAnalytics(input: {
     surplusHours: Math.max(0, roundHours(baseSurpHours - preReconcileSurpHours)),
     surplusRows: Math.max(0, baseSurpRows - preReconcileSurpRows),
     reconciledHours,
+    quotaBlockedShortageHours,
+    quotaBlockedShortageRows,
   };
 
   const schoolShortageHours = roundHours(
@@ -765,6 +820,7 @@ export function buildStaffingAnalytics(input: {
 
   return {
     hiddenSummary,
+    quotaPressureRows,
     totals: {
       schoolShortageHours,
       schoolShortageRows: schoolShortSlots.length,

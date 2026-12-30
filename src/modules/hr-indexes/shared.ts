@@ -3,6 +3,19 @@
 export const HR_INDEX_UNITS = ["person", "hour"] as const;
 export type HrIndexUnit = (typeof HR_INDEX_UNITS)[number];
 
+export const HR_INDEX_QUOTA_SCOPES = [
+  "all",
+  "non_public",
+  "non_obligated",
+] as const;
+export type HrIndexQuotaScope = (typeof HR_INDEX_QUOTA_SCOPES)[number];
+
+export const HR_INDEX_QUOTA_SCOPE_LABELS: Record<HrIndexQuotaScope, string> = {
+  all: "همه واحدها و ساعات",
+  non_public: "فقط مدارس غیردولتی",
+  non_obligated: "فقط ساعات غیرموظف",
+};
+
 export type HrIndexStatus = "zero" | "available" | "full" | "exceeded";
 
 export const HR_INDEX_UNIT_LABELS: Record<HrIndexUnit, string> = {
@@ -31,8 +44,63 @@ export interface HrIndexRow {
   changeRequestValue: number;
   utilizationPercent: number | null;
   status: HrIndexStatus;
+  linkedPositionIds?: string[];
+  linkedRoleTypes?: string[];
+  effectiveRatio?: number;
+  quotaScope?: HrIndexQuotaScope;
   notes: string | null;
   updatedAt: Date;
+}
+
+export interface EffectiveQuotaResult {
+  ratio: number;
+  effectiveAllocated: number;
+  effectiveRemaining: number;
+  effectiveStatus: HrIndexStatus;
+}
+
+/**
+ * Compute effective authorization cap for an HR index row.
+ * Per user decision, person-unit quotas use `floor(allocated * ratio / 100)`.
+ * Hour-unit quotas keep up to 2 decimal places.
+ */
+export function computeEffectiveQuota(
+  row: Pick<HrIndexRow, "unit" | "allocatedValue" | "usedValue" | "effectiveRatio">,
+  overrideRatio?: number | null
+): EffectiveQuotaResult {
+  const ratio =
+    typeof overrideRatio === "number" && Number.isFinite(overrideRatio)
+      ? Math.min(100, Math.max(0, overrideRatio))
+      : typeof row.effectiveRatio === "number" && Number.isFinite(row.effectiveRatio)
+        ? Math.min(100, Math.max(0, row.effectiveRatio))
+        : 80;
+
+  if (row.allocatedValue <= 0 && row.usedValue <= 0) {
+    return {
+      ratio,
+      effectiveAllocated: 0,
+      effectiveRemaining: 0,
+      effectiveStatus: "zero",
+    };
+  }
+
+  const rawCap = (row.allocatedValue * ratio) / 100;
+  const effectiveAllocated =
+    row.unit === "person" ? Math.floor(rawCap + 1e-9) : round2(rawCap);
+  const effectiveRemaining = round2(effectiveAllocated - row.usedValue);
+  const effectiveStatus: HrIndexStatus =
+    row.usedValue > effectiveAllocated
+      ? "exceeded"
+      : row.usedValue === effectiveAllocated
+        ? "full"
+        : "available";
+
+  return {
+    ratio,
+    effectiveAllocated,
+    effectiveRemaining,
+    effectiveStatus,
+  };
 }
 
 export interface HrIndexUnitTotals {

@@ -86,6 +86,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       teachingDisciplineId: string | null;
       disciplineKey: string;
       requiredHours: number;
+      positionIds: Set<string>;
     }
   >();
   for (const row of needRows) {
@@ -96,13 +97,17 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       existing.requiredHours = roundHours(
         existing.requiredHours + Number(row.requiredHours)
       );
+      if (row.positionId) existing.positionIds.add(row.positionId);
     } else {
+      const positionIds = new Set<string>();
+      if (row.positionId) positionIds.add(row.positionId);
       needBySlot.set(key, {
         orgUnitId: row.orgUnitId,
         roleType: row.roleType,
         teachingDisciplineId: row.teachingDisciplineId,
         disciplineKey: discKey,
         requiredHours: roundHours(Number(row.requiredHours)),
+        positionIds,
       });
     }
   }
@@ -119,6 +124,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       roleType: RoleType;
       teachingDisciplineId: string | null;
       disciplineKey: string;
+      positionIds: Set<string>;
     }
   >();
   const candidateAssignsMap = new Map<string, CandidateAssignmentItem[]>();
@@ -131,6 +137,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       roleType: need.roleType,
       teachingDisciplineId: need.teachingDisciplineId,
       disciplineKey: need.disciplineKey,
+      positionIds: new Set(need.positionIds),
     });
   }
 
@@ -155,13 +162,19 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     const nob = Number(asg.nonObligatedHours);
     const total = roundHours(ob + nob);
 
-    if (!slotMetaMap.has(key)) {
+    const existingSlotMeta = slotMetaMap.get(key);
+    if (!existingSlotMeta) {
+      const positionIds = new Set<string>();
+      if (asg.positionId) positionIds.add(asg.positionId);
       slotMetaMap.set(key, {
         orgUnitId: asg.orgUnitId,
         roleType: asg.roleType,
         teachingDisciplineId: asg.teachingDisciplineId,
         disciplineKey: discKey,
+        positionIds,
       });
+    } else if (asg.positionId) {
+      existingSlotMeta.positionIds.add(asg.positionId);
     }
 
     if (asg.status === "active") {
@@ -333,6 +346,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       isPoolUnit: unit.isPoolUnit,
       poolSource: poolInfo.poolSource,
       roleType: need.roleType,
+      positionIds: Array.from(need.positionIds),
       teachingDisciplineId: need.teachingDisciplineId,
       disciplineKey: need.disciplineKey,
       disciplineName: need.teachingDisciplineId
@@ -389,6 +403,7 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       isPoolUnit: unit.isPoolUnit,
       poolSource: poolInfo.poolSource,
       roleType: meta.roleType,
+      positionIds: Array.from(meta.positionIds),
       teachingDisciplineId: meta.teachingDisciplineId,
       disciplineKey: meta.disciplineKey,
       disciplineName: meta.teachingDisciplineId

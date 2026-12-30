@@ -4,6 +4,7 @@ import {
   listCatalogOptionsByCategories,
   listTeachingDisciplines,
 } from "@/modules/catalogs/service";
+import { listHrIndexes } from "@/modules/hr-indexes/service";
 import { getStaffingWorkbenchData } from "@/modules/staffing/service";
 import { requirePageUser } from "../access";
 
@@ -19,16 +20,21 @@ export async function loadStaffingPageData(params: StaffingSearchParams) {
   await requirePageUser("personnel:view");
 
   const yearParam = firstParam(params.year).trim() || undefined;
-  const [data, years, disciplines, catalogOptions] = await Promise.all([
-    getStaffingWorkbenchData(user, { academicYearId: yearParam }),
-    listAcademicYears(user),
-    listTeachingDisciplines(user),
-    listCatalogOptionsByCategories(user, [
-      "education_level",
-      "gender_type",
-      "reduction_reason",
-    ]),
-  ]);
+  const canViewReports = hasPermission(user, "reports:view");
+  const [data, years, disciplines, catalogOptions, hrIndexesData] =
+    await Promise.all([
+      getStaffingWorkbenchData(user, { academicYearId: yearParam }),
+      listAcademicYears(user),
+      listTeachingDisciplines(user),
+      listCatalogOptionsByCategories(user, [
+        "education_level",
+        "gender_type",
+        "reduction_reason",
+      ]),
+      canViewReports
+        ? listHrIndexes(user, { academicYearId: yearParam })
+        : Promise.resolve({ academicYear: null, rows: [], summary: null }),
+    ]);
 
   return {
     data,
@@ -37,6 +43,7 @@ export async function loadStaffingPageData(params: StaffingSearchParams) {
     genderTypes: catalogOptions.gender_type,
     disciplines: disciplines.map((d) => ({ id: d.id, name: d.name })),
     reductionReasons: catalogOptions.reduction_reason,
+    hrIndexRows: hrIndexesData.rows,
     canEdit: hasPermission(user, "personnel:edit"),
     canExport: hasPermission(user, "reports:export"),
   };

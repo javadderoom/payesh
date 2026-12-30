@@ -20,6 +20,7 @@ export interface NoiseFilterState {
   excludeZeroStudentUnits: boolean;
   minStudents: number;
   excludeZeroQuotaRoles: boolean;
+  effectiveRatioOverride: number | null; // null = per-row DB effectiveRatio
   reconcileSameGroup: boolean;
 }
 
@@ -28,6 +29,7 @@ export const RAW_NOISE_STATE: NoiseFilterState = {
   excludeZeroStudentUnits: false,
   minStudents: 0,
   excludeZeroQuotaRoles: false,
+  effectiveRatioOverride: 100,
   reconcileSameGroup: false,
 };
 
@@ -38,6 +40,7 @@ export const LOW_NOISE_STATE: NoiseFilterState = {
   excludeZeroStudentUnits: true,
   minStudents: 0,
   excludeZeroQuotaRoles: true,
+  effectiveRatioOverride: null,
   reconcileSameGroup: true,
 };
 

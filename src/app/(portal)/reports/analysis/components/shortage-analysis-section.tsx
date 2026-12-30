@@ -3,26 +3,26 @@
 import Link from "next/link";
 import { EyeOff, TrendingDown } from "lucide-react";
 import type { StaffingAnalytics } from "@/modules/staffing/analytics";
-import type { ThemeQuotaHint } from "@/modules/staffing/hr-index-mapping";
+import type { QuotaPressureRow } from "@/modules/staffing/hr-index-mapping";
 import { hoursFa, numberFa } from "./analysis-shared";
 import { BucketBars } from "./bucket-bars";
 
 export function ShortageAnalysisSection({
   shortage,
   adminShortageHours,
-  quotaHints,
+  quotaPressureRows = [],
   onJumpToSlots,
   onHideDiscipline,
 }: {
   shortage: StaffingAnalytics["shortage"];
   adminShortageHours: number;
-  quotaHints?: Record<string, ThemeQuotaHint>;
+  quotaPressureRows?: readonly QuotaPressureRow[];
   onJumpToSlots: (filters: Record<string, string | boolean | undefined>) => void;
   onHideDiscipline: (key: string) => void;
 }) {
-  const hintBadges = quotaHints
-    ? Object.values(quotaHints).filter((h) => h.key !== "non_public_principal")
-    : [];
+  const hintBadges = quotaPressureRows.filter(
+    (h) => h.allocatedValue > 0 && h.quotaScope !== "non_obligated"
+  );
   return (
     <section aria-label="دسته‌بندی کمبود مدارس" className="space-y-3">
       <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
@@ -42,23 +42,22 @@ export function ShortageAnalysisSection({
             <div className="flex flex-wrap gap-1.5">
               {hintBadges.map((h) => (
                 <span
-                  key={h.key}
+                  key={h.id}
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ${
-                    h.remaining <= 0
+                    h.effectiveRemaining <= 0
                       ? "bg-rose-50 text-rose-700 ring-rose-200/70"
                       : "bg-amber-50 text-amber-800 ring-amber-200/70"
                   }`}
                 >
+                  <span className="max-w-36 truncate">{h.title.split("(")[0]?.trim()}:</span>
                   <span>
-                    {h.key === "parvareshi"
-                      ? "پرورشی"
-                      : h.key === "counselor"
-                        ? "مشاور"
-                        : "مراقب سلامت"}
-                    :
-                  </span>
-                  <span>
-                    مانده شاخص {numberFa.format(h.remaining)} نفر
+                    مانده شاخص ({numberFa.format(h.effectiveRatio)}٪):{" "}
+                    <span dir="ltr" className="inline-block">
+                      {h.effectiveRemaining < 0
+                        ? `−${numberFa.format(Math.abs(h.effectiveRemaining))}`
+                        : numberFa.format(h.effectiveRemaining)}
+                    </span>{" "}
+                    {h.unit === "person" ? "نفر" : "ساعت"}
                   </span>
                 </span>
               ))}

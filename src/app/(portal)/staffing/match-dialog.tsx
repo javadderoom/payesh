@@ -13,6 +13,8 @@ import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
+import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import { matchSlotToHrIndex } from "@/modules/staffing/hr-index-mapping";
 import {
   matchCandidatesForSlot,
   matchSlotsForCandidate,
@@ -60,6 +62,7 @@ export interface MatchDialogProps {
   candidate?: StaffCandidateItem | null;
   allSlots: readonly OpenSlotItem[];
   allCandidates: readonly StaffCandidateItem[];
+  hrIndexRows?: readonly HrIndexRow[];
   includeAdminUnits?: boolean;
   hideServices?: boolean;
 }
@@ -75,6 +78,7 @@ export function MatchDialog({
   candidate,
   allSlots,
   allCandidates,
+  hrIndexRows = [],
   includeAdminUnits = false,
   hideServices = false,
 }: MatchDialogProps) {
@@ -207,6 +211,12 @@ export function MatchDialog({
       ? `جنسیت: ${candidate.gender ?? "نامشخص"} · آزاد ${hoursFa(mode === "official" ? candidate.availableHoursOfficial : candidate.availableHoursSimulated)}${candidate.isPoolMember ? ` · ${POOL_SOURCE_LABELS[candidate.poolSource]}` : ""}`
       : undefined;
 
+  const slotQuotaWarning = useMemo(() => {
+    if (!slot || hrIndexRows.length === 0) return null;
+    const match = matchSlotToHrIndex(slot, hrIndexRows);
+    return match?.isExhausted ? match : null;
+  }, [slot, hrIndexRows]);
+
   return (
     <FormDialog
       open={open}
@@ -318,6 +328,23 @@ export function MatchDialog({
         <p className="text-[11px] text-slate-500">
           رتبه‌بندی فقط بر اساس رشته تدریس، جنسیت، وضعیت حضور، استخر نیرو و ساعت آزاد انجام می‌شود ({numberFa.format(slot ? candidateMatches.length : slotMatches.length)} نتیجه).
         </p>
+
+        {slotQuotaWarning ? (
+          <div
+            role="note"
+            className="rounded-xl border border-amber-200/90 bg-amber-50/90 px-3 py-2 text-[11px] leading-5 text-amber-900"
+          >
+            هشدار سقف شاخص: سهمیه‌ی{" "}
+            <strong>{slotQuotaWarning.index.title}</strong> در سقف مجوز{" "}
+            {numberFa.format(slotQuotaWarning.ratio)}٪ (
+            {numberFa.format(slotQuotaWarning.effectiveAllocated)} از{" "}
+            {numberFa.format(slotQuotaWarning.index.allocatedValue)}){" "}
+            {slotQuotaWarning.effectiveRemaining < 0
+              ? `فراتر از مجوز است (مصرف: ${numberFa.format(slotQuotaWarning.index.usedValue)}).`
+              : "تکمیل شده است."}{" "}
+            ثبت ابلاغ مسدود نمی‌شود (فقط جهت اطلاع).
+          </div>
+        ) : null}
 
         <div className="max-h-[52vh] space-y-2 overflow-y-auto pe-1">
           {slot && candidateMatches.length === 0 ? (

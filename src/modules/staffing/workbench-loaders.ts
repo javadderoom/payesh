@@ -54,6 +54,7 @@ export async function loadWorkbenchRawData(academicYearId: string) {
       .select({
         orgUnitId: unitStaffingNeeds.orgUnitId,
         roleType: unitStaffingNeeds.roleType,
+        positionId: unitStaffingNeeds.positionId,
         teachingDisciplineId: unitStaffingNeeds.teachingDisciplineId,
         disciplineKey: unitStaffingNeeds.disciplineKey,
         requiredHours: unitStaffingNeeds.requiredHours,

@@ -1,3 +1,4 @@
+import type { HrIndexRow } from "@/modules/hr-indexes/shared";
 import type { StaffingWorkbenchData } from "@/modules/staffing/service";
 
 export const numberFa = new Intl.NumberFormat("fa-IR");
@@ -45,6 +46,7 @@ export interface StaffingWorkbenchProps {
   genderTypes: readonly { value: string; label: string }[];
   disciplines: readonly { id: string; name: string }[];
   reductionReasons: readonly { value: string; label: string }[];
+  hrIndexRows?: readonly HrIndexRow[];
   canEdit: boolean;
   canExport: boolean;
 }

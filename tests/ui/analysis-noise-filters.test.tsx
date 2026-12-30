@@ -157,6 +157,7 @@ const openSlots: OpenSlotItem[] = [
     isPoolUnit: false,
     poolSource: "none",
     roleType: "other",
+    positionIds: ["pos-health"],
     teachingDisciplineId: "d-hlth",
     disciplineKey: "d-hlth",
     disciplineName: "مراقب سلامت مدارس",
@@ -213,6 +214,31 @@ const hrRows: HrIndexRow[] = [
     changeRequestValue: 0,
     utilizationPercent: 100,
     status: "full",
+    linkedPositionIds: ["pos-health"],
+    linkedRoleTypes: [],
+    effectiveRatio: 80,
+    quotaScope: "all",
+    notes: null,
+    updatedAt: new Date(),
+  },
+  {
+    id: "h2",
+    academicYearId: "y1",
+    rowNumber: 2,
+    districtCode: "9901",
+    districtName: "آزمایشی",
+    title: "مشاور مدارس (نفر)",
+    unit: "person",
+    allocatedValue: 8,
+    usedValue: 7,
+    remainingValue: 1,
+    changeRequestValue: 0,
+    utilizationPercent: 87.5,
+    status: "available",
+    linkedPositionIds: [],
+    linkedRoleTypes: ["counselor"],
+    effectiveRatio: 80,
+    quotaScope: "all",
     notes: null,
     updatedAt: new Date(),
   },
@@ -240,8 +266,13 @@ describe("StaffingAnalysisView optional noise reduction", () => {
     expect(screen.getAllByText("۲۴ ساعت").length).toBeGreaterThan(0);
     expect(screen.getByRole("status").textContent).toContain("۱۲۰ ساعت");
     expect(screen.getByRole("status").textContent).toContain("۱۸ ساعت");
-    expect(screen.getByText(/مانده شاخص ۰ نفر/)).toBeTruthy();
+    expect(screen.getByText("وضعیت سقف شاخص‌های متصل (مازاد بر مجوز مؤثر)")).toBeTruthy();
+    expect(screen.getAllByText(/مانده شاخص \(۸۰٪\)/).length).toBeGreaterThan(0);
     expect(screen.getByText(/۷۰ دانش‌آموز/)).toBeTruthy();
+
+    // At 100% override, counselor shows +1 remaining instead of -1 at 80%.
+    fireEvent.click(screen.getByRole("button", { name: "۱۰۰٪" }));
+    expect(screen.getAllByText(/مانده شاخص \(۱۰۰٪\)/).length).toBeGreaterThan(0);
 
     // Switch to raw data -> total becomes 18+24+36+72+12 = 162h and hidden banner disappears.
     fireEvent.click(screen.getByRole("button", { name: "همه (داده خام)" }));

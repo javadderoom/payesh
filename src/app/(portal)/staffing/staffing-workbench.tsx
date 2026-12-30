@@ -51,6 +51,7 @@ export function StaffingWorkbench({
   genderTypes,
   disciplines,
   reductionReasons,
+  hrIndexRows = [],
   canEdit,
   canExport,
 }: StaffingWorkbenchProps) {
@@ -536,6 +537,7 @@ export function StaffingWorkbench({
           genderItems={genderItems}
           roleItems={roleItems}
           disciplineItems={disciplineItems}
+          hrIndexRows={hrIndexRows}
           onFilterChange={(patch) => {
             if (patch.slotSearch !== undefined) setSlotSearch(patch.slotSearch);
             if (patch.slotUnitType !== undefined) setSlotUnitType(patch.slotUnitType);
@@ -667,6 +669,7 @@ export function StaffingWorkbench({
         candidate={matchCandidate}
         allSlots={data.openSlots}
         allCandidates={data.candidates}
+        hrIndexRows={hrIndexRows}
         includeAdminUnits={slotUnitType !== "school"}
         hideServices={hideServices}
       />

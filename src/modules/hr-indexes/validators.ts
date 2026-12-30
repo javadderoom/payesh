@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { HR_INDEX_UNITS, type HrIndexUnit } from "@/core/db/schema/hr-indexes";
+import { ROLE_TYPES } from "@/core/domain-constants";
+import {
+  HR_INDEX_QUOTA_SCOPES,
+  HR_INDEX_UNITS,
+  type HrIndexUnit,
+} from "@/core/db/schema/hr-indexes";
 import { normalizeDigits, normalizePersianText } from "@/core/normalization";
 
 const nonNegativeNumeric = z
@@ -58,6 +63,25 @@ export function inferHrIndexUnitFromTitle(title: string): HrIndexUnit {
   return "person";
 }
 
+const optionalRatio = z
+  .unknown()
+  .optional()
+  .transform((raw, ctx) => {
+    if (raw === undefined) return undefined;
+    if (raw === null || raw === "") return 80;
+    const str = normalizeDigits(String(raw)).trim();
+    if (!str) return 80;
+    const num = Number(str);
+    if (!Number.isFinite(num) || num < 0 || num > 100) {
+      ctx.addIssue({
+        code: "custom",
+        message: "درصد مجوز مؤثر باید بین ۰ تا ۱۰۰ باشد.",
+      });
+      return z.NEVER;
+    }
+    return Math.round(num * 100) / 100;
+  });
+
 export const hrIndexInputSchema = z.object({
   academicYearId: z.string().uuid("شناسه سال تحصیلی نامعتبر است."),
   rowNumber: optionalPositiveInt,
@@ -76,6 +100,10 @@ export const hrIndexInputSchema = z.object({
   allocatedValue: nonNegativeNumeric,
   usedValue: nonNegativeNumeric,
   changeRequestValue: nonNegativeNumeric,
+  linkedPositionIds: z.array(z.string().uuid()).optional(),
+  linkedRoleTypes: z.array(z.enum(ROLE_TYPES)).optional(),
+  effectiveRatio: optionalRatio,
+  quotaScope: z.enum(HR_INDEX_QUOTA_SCOPES).optional(),
   notes: optionalText(1000),
 });
 

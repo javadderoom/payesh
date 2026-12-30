@@ -1,5 +1,5 @@
 import { hasPermission } from "@/core/rbac/permissions";
-import { listAcademicYears } from "@/modules/catalogs/service";
+import { listAcademicYears, listPositions } from "@/modules/catalogs/service";
 import { listHrIndexes } from "@/modules/hr-indexes/service";
 import { requirePageUser } from "../../access";
 import { HrIndexesView } from "./hr-indexes-view";
@@ -21,9 +21,10 @@ export default async function HrIndexesPage({
   const params = await searchParams;
   const yearParam = first(params.year).trim() || undefined;
 
-  const [data, years] = await Promise.all([
+  const [data, years, positions] = await Promise.all([
     listHrIndexes(user, { academicYearId: yearParam }),
     listAcademicYears(user),
+    listPositions(user),
   ]);
 
   return (
@@ -32,6 +33,7 @@ export default async function HrIndexesPage({
       years={years}
       rows={data.rows}
       summary={data.summary}
+      positions={positions.map((p) => ({ id: p.id, title: p.title }))}
       canEdit={hasPermission(user, "org_units:edit")}
       canExport={hasPermission(user, "reports:export")}
     />

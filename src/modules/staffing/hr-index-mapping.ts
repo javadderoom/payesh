@@ -1,88 +1,150 @@
 import { normalizePersianText } from "@/core/normalization";
-import type { HrIndexRow, HrIndexUnit } from "@/modules/hr-indexes/shared";
+import {
+  computeEffectiveQuota,
+  type HrIndexQuotaScope,
+  type HrIndexRow,
+  type HrIndexStatus,
+  type HrIndexUnit,
+} from "@/modules/hr-indexes/shared";
+import type { OpenSlotItem } from "./matcher";
 
-export interface ThemeQuotaHint {
-  key: string;
-  label: string;
-  allocated: number;
-  used: number;
-  remaining: number;
+export interface QuotaPressureRow {
+  id: string;
+  title: string;
   unit: HrIndexUnit;
+  allocatedValue: number;
+  usedValue: number;
+  effectiveRatio: number;
+  effectiveAllocated: number;
+  effectiveRemaining: number;
+  effectiveStatus: HrIndexStatus;
+  quotaScope: HrIndexQuotaScope;
+  blockedShortageHours: number;
+  blockedShortageRows: number;
 }
 
-const THEME_QUOTA_PATTERNS: ReadonlyArray<{
-  key: string;
-  unit: HrIndexUnit;
-  pattern: RegExp;
-}> = [
-  {
-    key: "parvareshi",
-    unit: "person",
-    pattern: /مربی پرورشی|معاون\/مربی پرورشی/,
-  },
-  {
-    key: "counselor",
-    unit: "person",
-    pattern: /مشاور مدارس/,
-  },
-  {
-    key: "health",
-    unit: "person",
-    pattern: /مراقب سلامت/,
-  },
-  {
-    key: "non_public_principal",
-    unit: "person",
-    pattern: /مدیر غیردولتی/,
-  },
-];
+export interface SlotQuotaMatch {
+  index: HrIndexRow;
+  effectiveAllocated: number;
+  effectiveRemaining: number;
+  effectiveStatus: HrIndexStatus;
+  ratio: number;
+  isExhausted: boolean;
+}
 
-/**
- * Derive live district quota hints per analysis theme from DB-backed HR index rows.
- * Never mixes person and hour units and never hardcodes quota numbers.
- */
-export function getThemeQuotaHints(
-  rows: readonly HrIndexRow[]
-): Record<string, ThemeQuotaHint> {
-  const hints: Record<string, ThemeQuotaHint> = {};
-  for (const row of rows) {
-    const title = normalizePersianText(row.title);
-    for (const def of THEME_QUOTA_PATTERNS) {
-      if (row.unit !== def.unit) continue;
-      if (!def.pattern.test(title)) continue;
-      const existing = hints[def.key];
-      if (existing) {
-        existing.allocated += row.allocatedValue;
-        existing.used += row.usedValue;
-        existing.remaining += row.remainingValue;
-      } else {
-        hints[def.key] = {
-          key: def.key,
-          label: row.title,
-          allocated: row.allocatedValue,
-          used: row.usedValue,
-          remaining: row.remainingValue,
-          unit: row.unit,
-        };
-      }
-    }
+function isNonPublicGovernance(governanceType?: string | null): boolean {
+  return /غیردولتی/.test(normalizePersianText(governanceType ?? ""));
+}
+
+function matchesScope(
+  scope: HrIndexQuotaScope | undefined,
+  slot: Pick<OpenSlotItem, "governanceType">
+): boolean {
+  const effectiveScope = scope ?? "all";
+  if (effectiveScope === "non_obligated") return false;
+  if (effectiveScope === "non_public") {
+    return isNonPublicGovernance(slot.governanceType);
   }
-  return hints;
+  return true;
 }
 
 /**
- * Theme keys whose active district HR index quota is strictly allocated and exhausted
- * (allocated > 0 and remaining <= 0). Excludes `non_public_principal`, which is handled
- * separately by the `excludeNonPublic` school toggle.
+ * Find the most specific DB-linked HR index row matching a shortage slot.
+ * Priority: explicit `linkedPositionIds` match first, then `linkedRoleTypes`.
+ * `quotaScope = "non_obligated"` never blocks obligated teaching-slot shortages.
  */
-export function getZeroQuotaThemes(rows: readonly HrIndexRow[]): string[] {
-  const hints = getThemeQuotaHints(rows);
-  return Object.values(hints)
-    .filter(
-      (hint) =>
-        hint.key !== "non_public_principal" &&
-        hint.allocated > 0 &&
-        hint.remaining <= 0
-    )
-    .map((hint) => hint.key);
+export function matchSlotToHrIndex(
+  slot: Pick<OpenSlotItem, "roleType" | "positionIds" | "governanceType">,
+  hrIndexRows: readonly HrIndexRow[],
+  overrideRatio?: number | null
+): SlotQuotaMatch | null {
+  if (hrIndexRows.length === 0) return null;
+  const slotPosIds = slot.positionIds ?? [];
+
+  let matched: HrIndexRow | null = null;
+  if (slotPosIds.length > 0) {
+    matched =
+      hrIndexRows.find((row) => {
+        if (!matchesScope(row.quotaScope, slot)) return false;
+        const linked = row.linkedPositionIds ?? [];
+        return linked.length > 0 && slotPosIds.some((pid) => linked.includes(pid));
+      }) ?? null;
+  }
+
+  if (!matched) {
+    matched =
+      hrIndexRows.find((row) => {
+        if (!matchesScope(row.quotaScope, slot)) return false;
+        const linkedRoles = row.linkedRoleTypes ?? [];
+        return linkedRoles.includes(slot.roleType);
+      }) ?? null;
+  }
+
+  if (!matched) return null;
+  const quota = computeEffectiveQuota(matched, overrideRatio);
+  const isExhausted =
+    matched.allocatedValue > 0 &&
+    (quota.effectiveStatus === "full" || quota.effectiveStatus === "exceeded");
+
+  return {
+    index: matched,
+    effectiveAllocated: quota.effectiveAllocated,
+    effectiveRemaining: quota.effectiveRemaining,
+    effectiveStatus: quota.effectiveStatus,
+    ratio: quota.ratio,
+    isExhausted,
+  };
+}
+
+/** Build effective quota pressure rows for every DB-linked HR index (with blocked hours). */
+export function getQuotaPressureRows(
+  hrIndexRows: readonly HrIndexRow[],
+  shortageSlots: readonly OpenSlotItem[],
+  shortageHoursFn: (slot: OpenSlotItem) => number,
+  overrideRatio?: number | null
+): QuotaPressureRow[] {
+  const blockedMap = new Map<string, { hours: number; rows: number }>();
+
+  for (const slot of shortageSlots) {
+    const hrs = shortageHoursFn(slot);
+    if (hrs <= 0) continue;
+    const match = matchSlotToHrIndex(slot, hrIndexRows, overrideRatio);
+    if (!match || !match.isExhausted) continue;
+    const cur = blockedMap.get(match.index.id) ?? { hours: 0, rows: 0 };
+    cur.hours = Math.round((cur.hours + hrs) * 100) / 100;
+    cur.rows += 1;
+    blockedMap.set(match.index.id, cur);
+  }
+
+  const rows: QuotaPressureRow[] = [];
+  for (const row of hrIndexRows) {
+    const isLinked =
+      (row.linkedPositionIds?.length ?? 0) > 0 ||
+      (row.linkedRoleTypes?.length ?? 0) > 0;
+    if (!isLinked && row.allocatedValue <= 0 && row.usedValue <= 0) continue;
+    if (!isLinked) continue;
+
+    const quota = computeEffectiveQuota(row, overrideRatio);
+    const blocked = blockedMap.get(row.id) ?? { hours: 0, rows: 0 };
+    rows.push({
+      id: row.id,
+      title: row.title,
+      unit: row.unit,
+      allocatedValue: row.allocatedValue,
+      usedValue: row.usedValue,
+      effectiveRatio: quota.ratio,
+      effectiveAllocated: quota.effectiveAllocated,
+      effectiveRemaining: quota.effectiveRemaining,
+      effectiveStatus: quota.effectiveStatus,
+      quotaScope: row.quotaScope ?? "all",
+      blockedShortageHours: blocked.hours,
+      blockedShortageRows: blocked.rows,
+    });
+  }
+
+  return rows.sort(
+    (a, b) =>
+      b.blockedShortageHours - a.blockedShortageHours ||
+      a.effectiveRemaining - b.effectiveRemaining
+  );
 }

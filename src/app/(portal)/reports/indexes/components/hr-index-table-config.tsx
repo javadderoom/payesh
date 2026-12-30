@@ -3,6 +3,8 @@
 import { Pencil, Trash2 } from "lucide-react";
 import type { DataColumn } from "@/components/ui/responsive-data-view";
 import {
+  computeEffectiveQuota,
+  HR_INDEX_QUOTA_SCOPE_LABELS,
   HR_INDEX_UNIT_LABELS,
   type HrIndexRow,
 } from "@/modules/hr-indexes/shared";
@@ -34,14 +36,32 @@ export function buildHrIndexColumns({
     {
       key: "title",
       header: "عنوان شاخص",
-      render: (row) => (
-        <div className="min-w-[220px]">
-          <p className="font-medium text-slate-800">{row.title}</p>
-          {row.notes ? (
-            <p className="mt-0.5 text-[11px] text-slate-500">{row.notes}</p>
-          ) : null}
-        </div>
-      ),
+      render: (row) => {
+        const linkCount =
+          (row.linkedPositionIds?.length ?? 0) +
+          (row.linkedRoleTypes?.length ?? 0);
+        return (
+          <div className="min-w-[220px]">
+            <p className="font-medium text-slate-800">{row.title}</p>
+            {linkCount > 0 ? (
+              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-sky-700">
+                <span>
+                  اتصال: {formatValue(row.linkedRoleTypes?.length ?? 0)} نقش /{" "}
+                  {formatValue(row.linkedPositionIds?.length ?? 0)} سمت
+                </span>
+                {row.quotaScope && row.quotaScope !== "all" ? (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                    {HR_INDEX_QUOTA_SCOPE_LABELS[row.quotaScope]}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            {row.notes ? (
+              <p className="mt-0.5 text-[11px] text-slate-500">{row.notes}</p>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: "unit",
@@ -54,12 +74,25 @@ export function buildHrIndexColumns({
     },
     {
       key: "allocatedValue",
-      header: "مقدار مصوب",
-      render: (row) => (
-        <span dir="ltr" className="inline-block font-semibold text-slate-900">
-          {formatValue(row.allocatedValue)}
-        </span>
-      ),
+      header: "مصوب / مجوز مؤثر",
+      render: (row) => {
+        const eff = computeEffectiveQuota(row);
+        return (
+          <div className="space-y-0.5">
+            <span dir="ltr" className="inline-block font-semibold text-slate-900">
+              {formatValue(row.allocatedValue)}
+            </span>
+            {row.allocatedValue > 0 ? (
+              <p className="text-[10px] text-slate-500">
+                سقف {formatValue(eff.ratio)}٪:{" "}
+                <span dir="ltr" className="inline-block font-medium text-sky-800">
+                  {formatValue(eff.effectiveAllocated)}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: "usedValue",
@@ -72,21 +105,34 @@ export function buildHrIndexColumns({
     },
     {
       key: "remainingValue",
-      header: "مانده",
-      render: (row) => (
-        <span
-          dir="ltr"
-          className={`inline-block font-semibold ${
-            row.remainingValue < 0
-              ? "text-rose-700"
-              : row.remainingValue > 0
-                ? "text-sky-800"
-                : "text-slate-500"
-          }`}
-        >
-          {signedValue(row.remainingValue)}
-        </span>
-      ),
+      header: "مانده مجوز مؤثر",
+      render: (row) => {
+        const eff = computeEffectiveQuota(row);
+        return (
+          <div className="space-y-0.5">
+            <span
+              dir="ltr"
+              className={`inline-block font-semibold ${
+                eff.effectiveRemaining < 0
+                  ? "text-rose-700"
+                  : eff.effectiveRemaining > 0
+                    ? "text-sky-800"
+                    : "text-slate-500"
+              }`}
+            >
+              {signedValue(eff.effectiveRemaining)}
+            </span>
+            {eff.effectiveRemaining !== row.remainingValue ? (
+              <p className="text-[10px] text-slate-400">
+                ۱۰۰٪:{" "}
+                <span dir="ltr" className="inline-block">
+                  {signedValue(row.remainingValue)}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: "changeRequestValue",
@@ -100,7 +146,9 @@ export function buildHrIndexColumns({
     {
       key: "status",
       header: "وضعیت",
-      render: (row) => <HrIndexStatusBadge status={row.status} />,
+      render: (row) => (
+        <HrIndexStatusBadge status={computeEffectiveQuota(row).effectiveStatus} />
+      ),
     },
     ...(canEdit
       ? [
@@ -145,6 +193,7 @@ export function HrIndexMobileCard({
   onEdit: (row: HrIndexRow) => void;
   onDelete: (row: HrIndexRow) => void;
 }) {
+  const eff = computeEffectiveQuota(row);
   return (
     <article className="glass-panel space-y-2 rounded-2xl p-4">
       <div className="flex items-start justify-between gap-2">
@@ -156,15 +205,15 @@ export function HrIndexMobileCard({
           ) : null}
           {row.title}
         </p>
-        <HrIndexStatusBadge status={row.status} />
+        <HrIndexStatusBadge status={eff.effectiveStatus} />
       </div>
       <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
         <div>
           <span className="block text-[10px] text-slate-400">
-            مصوب ({HR_INDEX_UNIT_LABELS[row.unit]})
+            مصوب / {formatValue(eff.ratio)}٪ ({HR_INDEX_UNIT_LABELS[row.unit]})
           </span>
           <span dir="ltr" className="inline-block font-semibold text-slate-900">
-            {formatValue(row.allocatedValue)}
+            {formatValue(row.allocatedValue)} / {formatValue(eff.effectiveAllocated)}
           </span>
         </div>
         <div>
@@ -174,14 +223,14 @@ export function HrIndexMobileCard({
           </span>
         </div>
         <div>
-          <span className="block text-[10px] text-slate-400">مانده</span>
+          <span className="block text-[10px] text-slate-400">مانده مجوز</span>
           <span
             dir="ltr"
             className={`inline-block font-semibold ${
-              row.remainingValue < 0 ? "text-rose-700" : "text-sky-800"
+              eff.effectiveRemaining < 0 ? "text-rose-700" : "text-sky-800"
             }`}
           >
-            {signedValue(row.remainingValue)}
+            {signedValue(eff.effectiveRemaining)}
           </span>
         </div>
       </div>

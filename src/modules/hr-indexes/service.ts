@@ -120,6 +120,10 @@ function mapDbRow(row: typeof hrIndexes.$inferSelect): HrIndexRow {
     utilizationPercent:
       allocated > 0 ? Math.round((used / allocated) * 1000) / 10 : null,
     status,
+    linkedPositionIds: row.linkedPositionIds ?? [],
+    linkedRoleTypes: row.linkedRoleTypes ?? [],
+    effectiveRatio: round2(Number(row.effectiveRatio ?? 80)),
+    quotaScope: row.quotaScope ?? "all",
     notes: row.notes,
     updatedAt: row.updatedAt,
   };
@@ -212,6 +216,18 @@ export async function upsertHrIndex(
               allocatedValue: formatNumeric(input.allocatedValue),
               usedValue: formatNumeric(input.usedValue),
               changeRequestValue: formatNumeric(input.changeRequestValue),
+              ...(input.linkedPositionIds !== undefined
+                ? { linkedPositionIds: Array.from(new Set(input.linkedPositionIds)) }
+                : {}),
+              ...(input.linkedRoleTypes !== undefined
+                ? { linkedRoleTypes: Array.from(new Set(input.linkedRoleTypes)) }
+                : {}),
+              ...(input.effectiveRatio !== undefined
+                ? { effectiveRatio: formatNumeric(input.effectiveRatio) }
+                : {}),
+              ...(input.quotaScope !== undefined
+                ? { quotaScope: input.quotaScope }
+                : {}),
               notes: input.notes !== undefined ? input.notes : existing.notes,
               ...(sourceMeta ? { sourceMeta } : {}),
               updatedAt: new Date(),
@@ -231,6 +247,10 @@ export async function upsertHrIndex(
               allocatedValue: formatNumeric(input.allocatedValue),
               usedValue: formatNumeric(input.usedValue),
               changeRequestValue: formatNumeric(input.changeRequestValue),
+              linkedPositionIds: Array.from(new Set(input.linkedPositionIds ?? [])),
+              linkedRoleTypes: Array.from(new Set(input.linkedRoleTypes ?? [])),
+              effectiveRatio: formatNumeric(input.effectiveRatio ?? 80),
+              quotaScope: input.quotaScope ?? "all",
               notes: input.notes ?? null,
               sourceMeta: sourceMeta ?? { sourceType: "manual", manualOverrides: [] },
               createdBy: actor.id,
@@ -310,6 +330,16 @@ export async function updateHrIndex(
       allocatedValue: formatNumeric(input.allocatedValue),
       usedValue: formatNumeric(input.usedValue),
       changeRequestValue: formatNumeric(input.changeRequestValue),
+      ...(input.linkedPositionIds !== undefined
+        ? { linkedPositionIds: Array.from(new Set(input.linkedPositionIds)) }
+        : {}),
+      ...(input.linkedRoleTypes !== undefined
+        ? { linkedRoleTypes: Array.from(new Set(input.linkedRoleTypes)) }
+        : {}),
+      ...(input.effectiveRatio !== undefined
+        ? { effectiveRatio: formatNumeric(input.effectiveRatio) }
+        : {}),
+      ...(input.quotaScope !== undefined ? { quotaScope: input.quotaScope } : {}),
       notes: input.notes !== undefined ? input.notes : existing.notes,
       updatedAt: new Date(),
       updatedBy: actor.id,

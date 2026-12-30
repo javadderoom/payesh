@@ -5,8 +5,13 @@ import { Button, Input } from "glisse";
 import { FieldError } from "@/components/ui/field-error";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Select } from "@/components/ui/select";
-import type { HrIndexRow, HrIndexUnit } from "@/modules/hr-indexes/shared";
-import { UNIT_SELECT_ITEMS } from "./hr-index-shared";
+import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
+import type {
+  HrIndexQuotaScope,
+  HrIndexRow,
+  HrIndexUnit,
+} from "@/modules/hr-indexes/shared";
+import { QUOTA_SCOPE_SELECT_ITEMS, UNIT_SELECT_ITEMS } from "./hr-index-shared";
 
 export interface HrIndexFormDialogProps {
   open: boolean;
@@ -20,6 +25,11 @@ export interface HrIndexFormDialogProps {
   allocatedValue: string;
   usedValue: string;
   changeRequestValue: string;
+  effectiveRatio: string;
+  quotaScope: HrIndexQuotaScope;
+  linkedRoleTypes: string[];
+  linkedPositionIds: string[];
+  positions: readonly { id: string; title: string }[];
   notes: string;
   formErrors: Record<string, string>;
   onOpenChange: (open: boolean) => void;
@@ -33,9 +43,13 @@ export interface HrIndexFormDialogProps {
       | "allocatedValue"
       | "usedValue"
       | "changeRequestValue"
+      | "effectiveRatio"
+      | "quotaScope"
       | "notes",
     value: string
   ) => void;
+  onToggleRole: (role: string) => void;
+  onTogglePosition: (id: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -51,10 +65,17 @@ export function HrIndexFormDialog({
   allocatedValue,
   usedValue,
   changeRequestValue,
+  effectiveRatio,
+  quotaScope,
+  linkedRoleTypes,
+  linkedPositionIds,
+  positions,
   notes,
   formErrors,
   onOpenChange,
   onChange,
+  onToggleRole,
+  onTogglePosition,
   onSubmit,
 }: HrIndexFormDialogProps) {
   return (
@@ -160,6 +181,92 @@ export function HrIndexFormDialog({
             <FieldError message={formErrors.changeRequestValue} />
           </div>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-slate-700">
+                درصد مجوز مؤثر (۰–۱۰۰)
+              </span>
+              <Input
+                dir="ltr"
+                value={effectiveRatio}
+                onValueChange={(val) => onChange("effectiveRatio", val)}
+                placeholder="80"
+                aria-invalid={Boolean(formErrors.effectiveRatio)}
+              />
+            </label>
+            <FieldError message={formErrors.effectiveRatio} />
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-700">دامنه اعمال</span>
+            <Select
+              aria-label="دامنه اعمال"
+              items={QUOTA_SCOPE_SELECT_ITEMS}
+              value={quotaScope}
+              onValueChange={(v) => onChange("quotaScope", v)}
+              size="sm"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-slate-200/70 bg-white/50 p-2.5">
+          <p className="text-xs font-medium text-slate-700">نقش‌های متصل (اختیاری)</p>
+          <div className="flex flex-wrap gap-1.5">
+            {ROLE_TYPES.map((role) => {
+              const checked = linkedRoleTypes.includes(role);
+              return (
+                <label
+                  key={role}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] ring-1 ${
+                    checked
+                      ? "bg-sky-50 font-medium text-sky-800 ring-sky-300"
+                      : "bg-white text-slate-600 ring-slate-200"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleRole(role)}
+                    className="h-3 w-3 rounded border-slate-300 text-sky-700"
+                  />
+                  {ROLE_TYPE_LABELS[role] ?? role}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        {positions.length > 0 ? (
+          <div className="space-y-1.5 rounded-xl border border-slate-200/70 bg-white/50 p-2.5">
+            <p className="text-xs font-medium text-slate-700">
+              سمت‌های متصل دقیق (اختیاری — اولویت بالاتر از نقش)
+            </p>
+            <div className="grid max-h-36 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+              {positions.map((pos) => {
+                const checked = linkedPositionIds.includes(pos.id);
+                return (
+                  <label
+                    key={pos.id}
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] ${
+                      checked
+                        ? "bg-sky-50 font-medium text-sky-800"
+                        : "text-slate-700 hover:bg-white/80"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onTogglePosition(pos.id)}
+                      className="h-3 w-3 rounded border-slate-300 text-sky-700"
+                    />
+                    <span className="truncate">{pos.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-slate-700">یادداشت (اختیاری)</span>

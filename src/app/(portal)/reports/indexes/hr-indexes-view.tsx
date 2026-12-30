@@ -9,7 +9,12 @@ import { ResponsiveDataView } from "@/components/ui/responsive-data-view";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { normalizeDigits, normalizePersianText } from "@/core/normalization";
-import type { HrIndexRow, HrIndexUnit } from "@/modules/hr-indexes/shared";
+import type { RoleType } from "@/core/domain-constants";
+import type {
+  HrIndexQuotaScope,
+  HrIndexRow,
+  HrIndexUnit,
+} from "@/modules/hr-indexes/shared";
 import {
   deleteHrIndexAction,
   importHrIndexesAction,
@@ -40,6 +45,7 @@ export function HrIndexesView({
   years,
   rows,
   summary,
+  positions = [],
   canEdit,
   canExport,
 }: HrIndexesViewProps) {
@@ -59,6 +65,10 @@ export function HrIndexesView({
   const [allocatedValue, setAllocatedValue] = useState("0");
   const [usedValue, setUsedValue] = useState("0");
   const [changeRequestValue, setChangeRequestValue] = useState("0");
+  const [effectiveRatio, setEffectiveRatio] = useState("80");
+  const [quotaScope, setQuotaScope] = useState<HrIndexQuotaScope>("all");
+  const [linkedRoleTypes, setLinkedRoleTypes] = useState<string[]>([]);
+  const [linkedPositionIds, setLinkedPositionIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
@@ -103,6 +113,10 @@ export function HrIndexesView({
     setAllocatedValue("0");
     setUsedValue("0");
     setChangeRequestValue("0");
+    setEffectiveRatio("80");
+    setQuotaScope("all");
+    setLinkedRoleTypes([]);
+    setLinkedPositionIds([]);
     setNotes("");
     setFormErrors({});
     setFormOpen(true);
@@ -118,6 +132,10 @@ export function HrIndexesView({
     setAllocatedValue(String(row.allocatedValue));
     setUsedValue(String(row.usedValue));
     setChangeRequestValue(String(row.changeRequestValue));
+    setEffectiveRatio(String(row.effectiveRatio ?? 80));
+    setQuotaScope(row.quotaScope ?? "all");
+    setLinkedRoleTypes([...(row.linkedRoleTypes ?? [])]);
+    setLinkedPositionIds([...(row.linkedPositionIds ?? [])]);
     setNotes(row.notes ?? "");
     setFormErrors({});
     setFormOpen(true);
@@ -140,6 +158,10 @@ export function HrIndexesView({
     if (!Number.isFinite(chgNum) || chgNum < 0) {
       errs.changeRequestValue = "مقدار درخواست تغییر باید عددی غیرمنفی باشد.";
     }
+    const ratioNum = Number(normalizeDigits(effectiveRatio || "80").trim());
+    if (!Number.isFinite(ratioNum) || ratioNum < 0 || ratioNum > 100) {
+      errs.effectiveRatio = "درصد مجوز مؤثر باید بین ۰ تا ۱۰۰ باشد.";
+    }
     if (Object.keys(errs).length > 0) {
       setFormErrors(errs);
       return;
@@ -158,6 +180,10 @@ export function HrIndexesView({
         allocatedValue: allocNum,
         usedValue: usedNum,
         changeRequestValue: chgNum,
+        effectiveRatio: ratioNum,
+        quotaScope,
+        linkedRoleTypes: linkedRoleTypes as RoleType[],
+        linkedPositionIds,
         notes: notes.trim() || null,
       });
       if (res.ok) {
@@ -364,6 +390,11 @@ export function HrIndexesView({
         allocatedValue={allocatedValue}
         usedValue={usedValue}
         changeRequestValue={changeRequestValue}
+        effectiveRatio={effectiveRatio}
+        quotaScope={quotaScope}
+        linkedRoleTypes={linkedRoleTypes}
+        linkedPositionIds={linkedPositionIds}
+        positions={positions}
         notes={notes}
         formErrors={formErrors}
         onOpenChange={(next) => {
@@ -393,9 +424,25 @@ export function HrIndexesView({
             if (formErrors.changeRequestValue) {
               setFormErrors((p) => ({ ...p, changeRequestValue: "" }));
             }
-          }
-          else if (field === "notes") setNotes(value);
+          } else if (field === "effectiveRatio") {
+            setEffectiveRatio(value);
+            if (formErrors.effectiveRatio) {
+              setFormErrors((p) => ({ ...p, effectiveRatio: "" }));
+            }
+          } else if (field === "quotaScope") {
+            setQuotaScope(value as HrIndexQuotaScope);
+          } else if (field === "notes") setNotes(value);
         }}
+        onToggleRole={(role) =>
+          setLinkedRoleTypes((prev) =>
+            prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+          )
+        }
+        onTogglePosition={(id) =>
+          setLinkedPositionIds((prev) =>
+            prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
+          )
+        }
         onSubmit={handleSaveSubmit}
       />
 

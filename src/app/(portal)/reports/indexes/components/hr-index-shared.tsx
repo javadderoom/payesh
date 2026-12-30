@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  HR_INDEX_QUOTA_SCOPE_LABELS,
+  HR_INDEX_QUOTA_SCOPES,
   HR_INDEX_STATUS_LABELS,
   type HrIndexRow,
   type HrIndexStatus,
@@ -55,11 +57,17 @@ export const UNIT_SELECT_ITEMS = [
   { value: "hour", label: "ساعت" },
 ];
 
+export const QUOTA_SCOPE_SELECT_ITEMS = HR_INDEX_QUOTA_SCOPES.map((scope) => ({
+  value: scope,
+  label: HR_INDEX_QUOTA_SCOPE_LABELS[scope],
+}));
+
 export interface HrIndexesViewProps {
   academicYear: { id: string; code: string; title: string } | null;
   years: readonly { id: string; code: string; title: string; isCurrent: boolean }[];
   rows: readonly HrIndexRow[];
   summary: HrIndexSummary;
+  positions?: readonly { id: string; title: string }[];
   canEdit: boolean;
   canExport: boolean;
 }

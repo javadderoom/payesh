@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import { requestIp } from "../../request-ip";
-import type { HrIndexUnit } from "@/modules/hr-indexes/shared";
+import type { RoleType } from "@/core/domain-constants";
+import type { HrIndexQuotaScope, HrIndexUnit } from "@/modules/hr-indexes/shared";
 import {
   ForbiddenError,
   NotFoundError,
@@ -61,6 +62,10 @@ export async function saveHrIndexAction(input: {
   allocatedValue: string | number;
   usedValue: string | number;
   changeRequestValue: string | number;
+  linkedPositionIds?: string[];
+  linkedRoleTypes?: RoleType[];
+  effectiveRatio?: string | number;
+  quotaScope?: HrIndexQuotaScope;
   notes?: string | null;
 }): Promise<HrIndexActionResult> {
   try {
@@ -80,6 +85,10 @@ export async function saveHrIndexAction(input: {
           allocatedValue: input.allocatedValue,
           usedValue: input.usedValue,
           changeRequestValue: input.changeRequestValue,
+          linkedPositionIds: input.linkedPositionIds,
+          linkedRoleTypes: input.linkedRoleTypes,
+          effectiveRatio: input.effectiveRatio,
+          quotaScope: input.quotaScope,
           notes: input.notes ?? null,
         },
         ip
@@ -100,6 +109,10 @@ export async function saveHrIndexAction(input: {
         allocatedValue: input.allocatedValue,
         usedValue: input.usedValue,
         changeRequestValue: input.changeRequestValue,
+        linkedPositionIds: input.linkedPositionIds,
+        linkedRoleTypes: input.linkedRoleTypes,
+        effectiveRatio: input.effectiveRatio,
+        quotaScope: input.quotaScope,
         notes: input.notes ?? null,
       },
       ip

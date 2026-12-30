@@ -19,6 +19,13 @@ import type { SourceMeta } from "./shared";
 export const HR_INDEX_UNITS = ["person", "hour"] as const;
 export type HrIndexUnit = (typeof HR_INDEX_UNITS)[number];
 
+export const HR_INDEX_QUOTA_SCOPES = [
+  "all",
+  "non_public",
+  "non_obligated",
+] as const;
+export type HrIndexQuotaScope = (typeof HR_INDEX_QUOTA_SCOPES)[number];
+
 export const hrIndexUnitEnum = pgEnum("hr_index_unit", [...HR_INDEX_UNITS]);
 
 /** District-level HR quota / index rows (e.g., hrm.medu.ir bkfHumanResourceIndex). */
@@ -46,6 +53,21 @@ export const hrIndexes = pgTable(
     })
       .notNull()
       .default("0.00"),
+    linkedPositionIds: uuid("linked_position_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    linkedRoleTypes: text("linked_role_types")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    effectiveRatio: numeric("effective_ratio", { precision: 5, scale: 2 })
+      .notNull()
+      .default("80.00"),
+    quotaScope: varchar("quota_scope", { length: 24 })
+      .$type<HrIndexQuotaScope>()
+      .notNull()
+      .default("all"),
     notes: text("notes"),
     sourceMeta: jsonb("source_meta").$type<SourceMeta>(),
 

@@ -18,7 +18,7 @@ export interface AnalysisFilterBarProps {
   excludedThemes: string[];
   excludedDisciplineKeys: string[];
   noiseFilters: NoiseFilterState;
-  zeroQuotaThemes: string[];
+  exhaustedQuotaCount: number;
   hiddenSummary: HiddenNoiseSummary;
   showGranularFilters: boolean;
   disciplineQuery: string;
@@ -39,7 +39,7 @@ export function AnalysisFilterBar({
   excludedThemes,
   excludedDisciplineKeys,
   noiseFilters,
-  zeroQuotaThemes,
+  exhaustedQuotaCount,
   hiddenSummary,
   showGranularFilters,
   disciplineQuery,
@@ -62,7 +62,8 @@ export function AnalysisFilterBar({
     noiseFilters.excludeZeroStudentUnits ||
     noiseFilters.minStudents > 0 ||
     noiseFilters.excludeZeroQuotaRoles ||
-    noiseFilters.reconcileSameGroup;
+    noiseFilters.reconcileSameGroup ||
+    noiseFilters.effectiveRatioOverride === 80;
   const hasAnyExclusion =
     excludedThemes.length > 0 ||
     excludedDisciplineKeys.length > 0 ||
@@ -75,6 +76,7 @@ export function AnalysisFilterBar({
     noiseFilters.excludeZeroStudentUnits &&
     noiseFilters.minStudents === 0 &&
     noiseFilters.excludeZeroQuotaRoles &&
+    noiseFilters.effectiveRatioOverride === null &&
     noiseFilters.reconcileSameGroup;
   const includedThemeCount = themeOptions.filter(
     (opt) => !excludedSet.has(opt.key)
@@ -225,26 +227,26 @@ export function AnalysisFilterBar({
         <button
           type="button"
           aria-pressed={noiseFilters.excludeZeroQuotaRoles}
-          disabled={zeroQuotaThemes.length === 0}
+          disabled={exhaustedQuotaCount === 0}
           onClick={() =>
             onUpdateNoise({
               excludeZeroQuotaRoles: !noiseFilters.excludeZeroQuotaRoles,
             })
           }
           title={
-            zeroQuotaThemes.length === 0
-              ? "هیچ ردیف شاخصی با مانده صفر ثبت نشده است"
+            exhaustedQuotaCount === 0
+              ? "هیچ ردیف شاخص متصلی با مانده صفر ثبت نشده است"
               : undefined
           }
           className={`inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            noiseFilters.excludeZeroQuotaRoles && zeroQuotaThemes.length > 0
+            noiseFilters.excludeZeroQuotaRoles && exhaustedQuotaCount > 0
               ? "bg-rose-600 text-white"
               : "bg-white/75 text-slate-700 ring-1 ring-slate-200/90 hover:bg-rose-50"
           }`}
         >
           حذف شاخص تکمیل‌شده
-          {zeroQuotaThemes.length > 0
-            ? ` (${numberFa.format(zeroQuotaThemes.length)})`
+          {exhaustedQuotaCount > 0
+            ? ` (${numberFa.format(exhaustedQuotaCount)})`
             : ""}
         </button>
         <button
@@ -261,6 +263,33 @@ export function AnalysisFilterBar({
         >
           تطبیق هم‌گروه رشته‌ها
         </button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-slate-500">سقف شاخص:</span>
+          {(
+            [
+              { value: null, label: "پیش‌فرض ردیف" },
+              { value: 80, label: "۸۰٪" },
+              { value: 100, label: "۱۰۰٪" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              aria-pressed={noiseFilters.effectiveRatioOverride === opt.value}
+              onClick={() =>
+                onUpdateNoise({ effectiveRatioOverride: opt.value })
+              }
+              className={`inline-flex min-h-7 items-center rounded-lg px-2 py-0.5 font-medium transition-colors ${
+                noiseFilters.effectiveRatioOverride === opt.value
+                  ? "bg-indigo-700 text-white"
+                  : "bg-white/70 text-slate-600 ring-1 ring-slate-200/80 hover:bg-white"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
 
         <div className="ms-auto flex flex-wrap items-center gap-1">
           <span className="text-slate-500">حداقل دانش‌آموز:</span>
@@ -295,9 +324,19 @@ export function AnalysisFilterBar({
                 <strong>{hoursFa(hiddenSummary.shortageHours)}</strong> کسری پنهان شده
               </span>
             ) : null}
-            {hiddenSummary.reconciledHours > 0 ? (
+            {hiddenSummary.quotaBlockedShortageHours > 0 ? (
               <span>
                 {hiddenSummary.shortageHours > 0 ? "· " : ""}
+                <strong>{hoursFa(hiddenSummary.quotaBlockedShortageHours)}</strong>{" "}
+                مسدودشده توسط شاخص
+              </span>
+            ) : null}
+            {hiddenSummary.reconciledHours > 0 ? (
+              <span>
+                {hiddenSummary.shortageHours > 0 ||
+                hiddenSummary.quotaBlockedShortageHours > 0
+                  ? "· "
+                  : ""}
                 <strong>{hoursFa(hiddenSummary.reconciledHours)}</strong> کسری هم‌گروه هم‌تراز شد
               </span>
             ) : null}

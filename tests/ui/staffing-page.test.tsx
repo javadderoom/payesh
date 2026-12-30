@@ -362,6 +362,58 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(screen.getByRole("button", { name: "ثبت ابلاغ" })).toBeTruthy();
   });
 
+  it("shows soft quota warning badge on exhausted HR index slots without blocking placement", () => {
+    const counselorSlot = {
+      ...sampleData.openSlots[0],
+      key: "s1::counselor::none",
+      roleType: "counselor" as const,
+      teachingDisciplineId: null,
+      disciplineKey: "none",
+      disciplineName: null,
+    };
+    render(
+      <StaffingWorkbench
+        section="slots"
+        data={{ ...sampleData, openSlots: [counselorSlot] }}
+        years={[sampleData.academicYear!]}
+        educationLevels={[]}
+        genderTypes={[]}
+        disciplines={[]}
+        reductionReasons={[]}
+        hrIndexRows={[
+          {
+            id: "idx-c",
+            academicYearId: "y1",
+            rowNumber: 1,
+            districtCode: "9901",
+            districtName: "آزمایشی",
+            title: "مشاور مدارس (نفر)",
+            unit: "person",
+            allocatedValue: 8,
+            usedValue: 7,
+            remainingValue: 1,
+            changeRequestValue: 0,
+            utilizationPercent: 87.5,
+            status: "available",
+            linkedPositionIds: [],
+            linkedRoleTypes: ["counselor"],
+            effectiveRatio: 80,
+            quotaScope: "all",
+            notes: null,
+            updatedAt: new Date(),
+          },
+        ]}
+        canEdit={true}
+        canExport={false}
+      />
+    );
+
+    expect(screen.getAllByText(/مازاد بر شاخص ۸۰٪/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "یافتن نیرو" })[0]);
+    expect(screen.getByRole("note").textContent).toContain("هشدار سقف شاخص");
+    expect(screen.getByRole("note").textContent).toContain("ثبت ابلاغ مسدود نمی‌شود");
+  });
+
   it("hides mutation controls for read-only users", () => {
     render(
       <StaffingWorkbench
