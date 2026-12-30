@@ -11,6 +11,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import { formatSlotPositionLabel } from "@/modules/staffing/analytics";
 import { matchSlotToHrIndex } from "@/modules/staffing/hr-index-mapping";
 import type {
   OpenSlotItem,
@@ -128,7 +129,7 @@ export function OpenSlotsPanel({
             <div className="flex flex-wrap items-center gap-1.5">
               {row.disciplineName ? (
                 <p className="text-[11px] text-slate-500">
-                  {ROLE_TYPE_LABELS[row.roleType] ?? row.roleType}
+                  {formatSlotPositionLabel(row)}
                 </p>
               ) : null}
               {quota?.isExhausted ? (
@@ -338,7 +339,10 @@ export function OpenSlotsPanel({
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-[11px] text-slate-600">
-                    {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
+                    {row.disciplineName ?? formatSlotPositionLabel(row)}
+                    {row.disciplineName && row.positionTitles?.length
+                      ? ` · ${formatSlotPositionLabel(row)}`
+                      : ""}
                   </p>
                   {quota?.isExhausted ? (
                     <span className="inline-flex whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">

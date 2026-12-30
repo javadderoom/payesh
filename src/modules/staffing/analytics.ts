@@ -30,6 +30,7 @@ export interface SurplusSlotItem {
   poolSource: PoolSource;
   roleType: RoleType;
   positionIds?: string[];
+  positionTitles?: string[];
   teachingDisciplineId: string | null;
   disciplineKey: string;
   disciplineName: string | null;
@@ -54,6 +55,7 @@ export interface ShortageDisciplineRow {
   key: string;
   roleType: RoleType;
   positionIds?: string[];
+  positionTitles?: string[];
   teachingDisciplineId: string | null;
   label: string;
   sublabel: string;
@@ -83,6 +85,7 @@ export interface OverlapRow {
   key: string;
   roleType: RoleType;
   positionIds?: string[];
+  positionTitles?: string[];
   teachingDisciplineId: string | null;
   disciplineName: string | null;
   label: string;
@@ -184,13 +187,24 @@ function slotSurplusForMode(slot: SurplusSlotItem, mode: StaffingBalanceMode): n
   return mode === "official" ? slot.officialSurplusHours : slot.simulatedSurplusHours;
 }
 
+export function formatSlotPositionLabel(
+  slot: Pick<OpenSlotItem, "roleType" | "positionTitles">
+): string {
+  const titles = slot.positionTitles?.filter(Boolean) ?? [];
+  if (titles.length > 0) {
+    return Array.from(new Set(titles)).join(" / ");
+  }
+  return ROLE_TYPE_LABELS[slot.roleType] ?? slot.roleType;
+}
+
 export function classifyShortageTheme(
-  slot: Pick<OpenSlotItem, "roleType" | "disciplineName">
+  slot: Pick<OpenSlotItem, "roleType" | "disciplineName" | "positionTitles">
 ): {
   key: string;
   label: string;
 } {
   const disc = normalizePersianText(slot.disciplineName ?? "");
+  const titlesText = normalizePersianText((slot.positionTitles ?? []).join(" "));
   if (/خدمات|سرایدار|نگهبان/.test(disc)) {
     return { key: "services", label: "خدمات و پشتیبانی" };
   }
@@ -220,6 +234,7 @@ export function classifyShortageTheme(
     return { key: "admin_staff", label: "اداری / دفتری مدرسه" };
   }
   if (
+    /هنرآموز|استادکار/.test(titlesText) ||
     /تاسیسات|تعمیر|موتور|برق|طراحی و دوخت|منسوجات|حسابداری|کامپیوتر|الکترونیک|مکانیک|ساختمان|کشاورزی|فناوری اطلاعات|گرافیک|شبکه|الکتروتکنیک|چوب|تولید|جوشکاری|صنایع|طلا|آشپز/.test(
       disc
     )
@@ -257,27 +272,44 @@ function buildBuckets<T>(
     .sort((a, b) => b.hours - a.hours);
 }
 
-function buildDisciplineRows<T extends { roleType: RoleType; teachingDisciplineId: string | null; disciplineKey: string; disciplineName: string | null }>(
-  items: readonly T[],
-  valueFn: (item: T) => number
-): ShortageDisciplineRow[] {
+function buildDisciplineRows<
+  T extends {
+    roleType: RoleType;
+    positionTitles?: string[];
+    teachingDisciplineId: string | null;
+    disciplineKey: string;
+    disciplineName: string | null;
+  },
+>(items: readonly T[], valueFn: (item: T) => number): ShortageDisciplineRow[] {
   const map = new Map<string, ShortageDisciplineRow>();
+  const titlesByKey = new Map<string, Set<string>>();
   for (const item of items) {
     const val = valueFn(item);
     if (val <= 0) continue;
     const key = `${item.roleType}::${item.disciplineKey}`;
     const roleLabel = ROLE_TYPE_LABELS[item.roleType] ?? item.roleType;
+    let titleSet = titlesByKey.get(key);
+    if (!titleSet) {
+      titleSet = new Set();
+      titlesByKey.set(key, titleSet);
+    }
+    for (const t of item.positionTitles ?? []) {
+      if (t) titleSet.add(t);
+    }
+    const mergedTitle =
+      titleSet.size > 0 ? Array.from(titleSet).join(" / ") : roleLabel;
     const cur = map.get(key);
     if (cur) {
       cur.hours = roundHours(cur.hours + val);
       cur.rows += 1;
+      cur.sublabel = item.disciplineName ? mergedTitle : "سمت غیرتدریسی";
     } else {
       map.set(key, {
         key,
         roleType: item.roleType,
         teachingDisciplineId: item.teachingDisciplineId,
-        label: item.disciplineName ?? roleLabel,
-        sublabel: item.disciplineName ? roleLabel : "سمت غیرتدریسی",
+        label: item.disciplineName ?? mergedTitle,
+        sublabel: item.disciplineName ? mergedTitle : "سمت غیرتدریسی",
         hours: roundHours(val),
         rows: 1,
       });

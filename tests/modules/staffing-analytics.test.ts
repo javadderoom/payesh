@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildStaffingAnalytics,
   classifyShortageTheme,
+  formatSlotPositionLabel,
   resolveEquivalentDisciplineGroup,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
@@ -299,6 +300,27 @@ describe("staffing analytics categorization", () => {
         disciplineName: "مربی بهداشت",
       }).key
     ).toBe("health");
+
+    // Real catalog position title classifies vocational even when discipline name isn't in regex.
+    expect(
+      classifyShortageTheme({
+        roleType: "teacher",
+        positionTitles: ["هنرآموز"],
+        disciplineName: "شایستگی های غیر فنی",
+      }).key
+    ).toBe("vocational");
+    expect(
+      formatSlotPositionLabel({
+        roleType: "teacher",
+        positionTitles: ["هنرآموز", "استادکار"],
+      })
+    ).toBe("هنرآموز / استادکار");
+    expect(
+      formatSlotPositionLabel({
+        roleType: "teacher",
+        positionTitles: [],
+      })
+    ).toBe("دبیر / آموزگار");
   });
 
   it("applies optional noise filters, zero-quota detection, and same-unit TeachingGroup reconciliation", () => {

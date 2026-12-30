@@ -11,12 +11,12 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
-import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
 import type { HrIndexRow, HrIndexSummary } from "@/modules/hr-indexes/shared";
 import {
   buildStaffingAnalytics,
   classifyShortageTheme,
+  formatSlotPositionLabel,
   type OverlapRow,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
@@ -108,7 +108,7 @@ export function StaffingAnalysisView({
           unitName: s.unitName,
           governanceType: s.governanceType,
           studentCount: s.studentCount,
-          roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
+          roleLabel: formatSlotPositionLabel(s),
           disciplineName: s.disciplineName,
           requiredHours: s.requiredHours,
           assignedHours:
@@ -144,7 +144,7 @@ export function StaffingAnalysisView({
         unitName: s.unitName,
         governanceType: s.governanceType,
         studentCount: s.studentCount,
-        roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
+        roleLabel: formatSlotPositionLabel(s),
         disciplineName: s.disciplineName,
         requiredHours: s.requiredHours,
         assignedHours:
@@ -277,11 +277,31 @@ export function StaffingAnalysisView({
 
   const disciplineOptions = useMemo<DisciplineOption[]>(() => {
     const map = new Map<string, DisciplineOption>();
-    for (const s of openSlots) {
-      const hrs = mode === "official" ? s.officialShortageHours : s.simulatedShortageHours;
-      if (hrs <= 0) continue;
+    const titleSets = new Map<string, Set<string>>();
+    const ingest = (
+      s: {
+        roleType: OpenSlotItem["roleType"];
+        positionTitles?: string[];
+        disciplineKey: string;
+        disciplineName: string | null;
+      },
+      hrs: number,
+      field: "shortageHours" | "surplusHours"
+    ) => {
+      if (hrs <= 0) return;
       const key = `${s.roleType}::${s.disciplineKey}`;
-      const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
+      let tSet = titleSets.get(key);
+      if (!tSet) {
+        tSet = new Set();
+        titleSets.set(key, tSet);
+      }
+      for (const t of s.positionTitles ?? []) {
+        if (t) tSet.add(t);
+      }
+      const roleLabel = formatSlotPositionLabel({
+        roleType: s.roleType,
+        positionTitles: Array.from(tSet),
+      });
       const theme = classifyShortageTheme(s);
       const cur = map.get(key) ?? {
         key,
@@ -292,26 +312,23 @@ export function StaffingAnalysisView({
         shortageHours: 0,
         surplusHours: 0,
       };
-      cur.shortageHours += hrs;
+      cur.roleLabel = roleLabel;
+      cur[field] += hrs;
       map.set(key, cur);
+    };
+    for (const s of openSlots) {
+      ingest(
+        s,
+        mode === "official" ? s.officialShortageHours : s.simulatedShortageHours,
+        "shortageHours"
+      );
     }
     for (const s of surplusSlots) {
-      const hrs = mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours;
-      if (hrs <= 0) continue;
-      const key = `${s.roleType}::${s.disciplineKey}`;
-      const roleLabel = ROLE_TYPE_LABELS[s.roleType] ?? s.roleType;
-      const theme = classifyShortageTheme(s);
-      const cur = map.get(key) ?? {
-        key,
-        label: s.disciplineName ?? roleLabel,
-        roleLabel,
-        themeKey: theme.key,
-        themeLabel: theme.label,
-        shortageHours: 0,
-        surplusHours: 0,
-      };
-      cur.surplusHours += hrs;
-      map.set(key, cur);
+      ingest(
+        s,
+        mode === "official" ? s.officialSurplusHours : s.simulatedSurplusHours,
+        "surplusHours"
+      );
     }
     return Array.from(map.values()).sort(
       (a, b) => b.shortageHours - a.shortageHours || b.surplusHours - a.surplusHours

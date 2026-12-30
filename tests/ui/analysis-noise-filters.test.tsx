@@ -82,6 +82,7 @@ const openSlots: OpenSlotItem[] = [
     isPoolUnit: false,
     poolSource: "none",
     roleType: "teacher",
+    positionTitles: ["هنرآموز", "استادکار"],
     teachingDisciplineId: "d-auto",
     disciplineKey: "d-auto",
     disciplineName: "تعمیر موتور و برق خودرو",
@@ -268,6 +269,7 @@ describe("StaffingAnalysisView optional noise reduction", () => {
     expect(screen.getByRole("status").textContent).toContain("۱۸ ساعت");
     expect(screen.getByText("وضعیت سقف شاخص‌های متصل (مازاد بر مجوز مؤثر)")).toBeTruthy();
     expect(screen.getAllByText(/مانده شاخص \(۸۰٪\)/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("هنرآموز / استادکار").length).toBeGreaterThan(0);
     expect(screen.getByText(/۷۰ دانش‌آموز/)).toBeTruthy();
 
     // At 100% override, counselor shows +1 remaining instead of -1 at 80%.

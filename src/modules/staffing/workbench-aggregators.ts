@@ -347,6 +347,9 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       poolSource: poolInfo.poolSource,
       roleType: need.roleType,
       positionIds: Array.from(need.positionIds),
+      positionTitles: Array.from(need.positionIds)
+        .map((id) => positionById.get(id)?.title)
+        .filter((t): t is string => Boolean(t)),
       teachingDisciplineId: need.teachingDisciplineId,
       disciplineKey: need.disciplineKey,
       disciplineName: need.teachingDisciplineId
@@ -404,6 +407,9 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       poolSource: poolInfo.poolSource,
       roleType: meta.roleType,
       positionIds: Array.from(meta.positionIds),
+      positionTitles: Array.from(meta.positionIds)
+        .map((id) => positionById.get(id)?.title)
+        .filter((t): t is string => Boolean(t)),
       teachingDisciplineId: meta.teachingDisciplineId,
       disciplineKey: meta.disciplineKey,
       disciplineName: meta.teachingDisciplineId
