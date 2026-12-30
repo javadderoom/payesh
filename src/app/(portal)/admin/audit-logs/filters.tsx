@@ -36,7 +36,12 @@ export function AuditFilters({
       title="فیلتر لاگ ممیزی"
       activeCount={activeCount}
     >
-      <form action="/admin/audit-logs" method="get" className="flex flex-col gap-3">
+      <form
+        key={`${module}|${action}|${from?.getTime() ?? ""}|${to?.getTime() ?? ""}`}
+        action="/admin/audit-logs"
+        method="get"
+        className="flex flex-col gap-3"
+      >
         <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-slate-700">ماژول</span>
           <Select
@@ -75,6 +80,7 @@ export function AuditFilters({
           </Button>
           <Link
             href="/admin/audit-logs"
+            onClick={() => setOpen(false)}
             className="inline-flex min-h-10 items-center rounded-xl px-3 text-[13px] font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900"
           >
             پاک کردن

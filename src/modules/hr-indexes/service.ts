@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import type { SessionUser } from "@/core/auth/types";
 import { db } from "@/core/db";
+import { rethrowUniqueConflict } from "@/core/db/errors";
 import { academicYears } from "@/core/db/schema/catalogs";
 import { hrIndexes } from "@/core/db/schema/hr-indexes";
 import type { SourceMeta } from "@/core/db/schema/shared";
@@ -177,59 +178,75 @@ export async function upsertHrIndex(
   const unit = input.unit ?? inferHrIndexUnitFromTitle(input.title);
   const districtKey = input.districtCode ?? "";
 
-  const [existing] = await db
-    .select()
-    .from(hrIndexes)
-    .where(
-      and(
-        eq(hrIndexes.academicYearId, input.academicYearId),
-        sql`COALESCE(${hrIndexes.districtCode}, '') = ${districtKey}`,
-        eq(hrIndexes.title, input.title),
-        isNull(hrIndexes.deletedAt)
-      )
-    )
-    .limit(1);
+  const { saved, wasExisting } = await db
+    .transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(hrIndexes)
+        .where(
+          and(
+            eq(hrIndexes.academicYearId, input.academicYearId),
+            sql`COALESCE(${hrIndexes.districtCode}, '') = ${districtKey}`,
+            eq(hrIndexes.title, input.title),
+            isNull(hrIndexes.deletedAt)
+          )
+        )
+        .for("update")
+        .limit(1);
 
-  const [saved] = existing
-    ? await db
-        .update(hrIndexes)
-        .set({
-          rowNumber: input.rowNumber ?? existing.rowNumber,
-          districtCode: input.districtCode,
-          districtName: input.districtName ?? existing.districtName,
-          unit,
-          allocatedValue: formatNumeric(input.allocatedValue),
-          usedValue: formatNumeric(input.usedValue),
-          changeRequestValue: formatNumeric(input.changeRequestValue),
-          notes: input.notes,
-          ...(sourceMeta ? { sourceMeta } : {}),
-          updatedAt: new Date(),
-          updatedBy: actor.id,
-        })
-        .where(eq(hrIndexes.id, existing.id))
-        .returning()
-    : await db
-        .insert(hrIndexes)
-        .values({
-          academicYearId: input.academicYearId,
-          rowNumber: input.rowNumber,
-          districtCode: input.districtCode,
-          districtName: input.districtName,
-          title: input.title,
-          unit,
-          allocatedValue: formatNumeric(input.allocatedValue),
-          usedValue: formatNumeric(input.usedValue),
-          changeRequestValue: formatNumeric(input.changeRequestValue),
-          notes: input.notes,
-          sourceMeta: sourceMeta ?? { sourceType: "manual", manualOverrides: [] },
-          createdBy: actor.id,
-          updatedBy: actor.id,
-        })
-        .returning();
+      const [row] = existing
+        ? await tx
+            .update(hrIndexes)
+            .set({
+              rowNumber:
+                input.rowNumber !== undefined ? input.rowNumber : existing.rowNumber,
+              districtCode:
+                input.districtCode !== undefined
+                  ? input.districtCode
+                  : existing.districtCode,
+              districtName:
+                input.districtName !== undefined
+                  ? input.districtName
+                  : existing.districtName,
+              unit,
+              allocatedValue: formatNumeric(input.allocatedValue),
+              usedValue: formatNumeric(input.usedValue),
+              changeRequestValue: formatNumeric(input.changeRequestValue),
+              notes: input.notes !== undefined ? input.notes : existing.notes,
+              ...(sourceMeta ? { sourceMeta } : {}),
+              updatedAt: new Date(),
+              updatedBy: actor.id,
+            })
+            .where(eq(hrIndexes.id, existing.id))
+            .returning()
+        : await tx
+            .insert(hrIndexes)
+            .values({
+              academicYearId: input.academicYearId,
+              rowNumber: input.rowNumber ?? null,
+              districtCode: input.districtCode ?? null,
+              districtName: input.districtName ?? null,
+              title: input.title,
+              unit,
+              allocatedValue: formatNumeric(input.allocatedValue),
+              usedValue: formatNumeric(input.usedValue),
+              changeRequestValue: formatNumeric(input.changeRequestValue),
+              notes: input.notes ?? null,
+              sourceMeta: sourceMeta ?? { sourceType: "manual", manualOverrides: [] },
+              createdBy: actor.id,
+              updatedBy: actor.id,
+            })
+            .returning();
+
+      return { saved: row, wasExisting: Boolean(existing) };
+    })
+    .catch((err) =>
+      rethrowUniqueConflict(err, "این ردیف شاخص قبلاً در این سال تحصیلی ثبت شده است.")
+    );
 
   await logAuditEvent({
     actorId: actor.id,
-    action: existing ? "hr_index.update" : "hr_index.create",
+    action: wasExisting ? "hr_index.update" : "hr_index.create",
     module: "hr_indexes",
     entityId: saved.id,
     metadata: {
@@ -278,15 +295,22 @@ export async function updateHrIndex(
   const [updated] = await db
     .update(hrIndexes)
     .set({
-      rowNumber: input.rowNumber,
-      districtCode: input.districtCode,
-      districtName: input.districtName,
+      rowNumber:
+        input.rowNumber !== undefined ? input.rowNumber : existing.rowNumber,
+      districtCode:
+        input.districtCode !== undefined
+          ? input.districtCode
+          : existing.districtCode,
+      districtName:
+        input.districtName !== undefined
+          ? input.districtName
+          : existing.districtName,
       title: input.title,
       unit,
       allocatedValue: formatNumeric(input.allocatedValue),
       usedValue: formatNumeric(input.usedValue),
       changeRequestValue: formatNumeric(input.changeRequestValue),
-      notes: input.notes,
+      notes: input.notes !== undefined ? input.notes : existing.notes,
       updatedAt: new Date(),
       updatedBy: actor.id,
     })
@@ -377,35 +401,39 @@ export async function importHrIndexes(
   let updated = 0;
 
   await db.transaction(async (tx) => {
+    const existingRows = await tx
+      .select({
+        id: hrIndexes.id,
+        rowNumber: hrIndexes.rowNumber,
+        districtCode: hrIndexes.districtCode,
+        title: hrIndexes.title,
+      })
+      .from(hrIndexes)
+      .where(and(eq(hrIndexes.academicYearId, year.id), isNull(hrIndexes.deletedAt)))
+      .for("update");
+    const existingByKey = new Map(
+      existingRows.map((r) => [`${r.districtCode ?? ""}::${r.title}`, r])
+    );
+    const toInsert: Array<typeof hrIndexes.$inferInsert> = [];
+
     for (const row of input.rows) {
       const districtKey = row.districtCode ?? "";
+      const key = `${districtKey}::${row.title}`;
       const unit = row.unit ?? inferHrIndexUnitFromTitle(row.title);
-
-      const [existing] = await tx
-        .select({ id: hrIndexes.id, rowNumber: hrIndexes.rowNumber })
-        .from(hrIndexes)
-        .where(
-          and(
-            eq(hrIndexes.academicYearId, year.id),
-            sql`COALESCE(${hrIndexes.districtCode}, '') = ${districtKey}`,
-            eq(hrIndexes.title, row.title),
-            isNull(hrIndexes.deletedAt)
-          )
-        )
-        .limit(1);
+      const existing = existingByKey.get(key);
 
       if (existing) {
         await tx
           .update(hrIndexes)
           .set({
             rowNumber: row.rowNumber ?? existing.rowNumber,
-            districtCode: row.districtCode,
-            districtName: row.districtName,
+            districtCode: row.districtCode ?? null,
+            districtName: row.districtName ?? null,
             unit,
             allocatedValue: formatNumeric(row.allocatedValue),
             usedValue: formatNumeric(row.usedValue),
             changeRequestValue: formatNumeric(row.changeRequestValue),
-            notes: row.notes,
+            notes: row.notes ?? null,
             ...(input.sourceMeta ? { sourceMeta: input.sourceMeta } : {}),
             updatedAt: new Date(),
             updatedBy: actor.id,
@@ -413,17 +441,17 @@ export async function importHrIndexes(
           .where(eq(hrIndexes.id, existing.id));
         updated += 1;
       } else {
-        await tx.insert(hrIndexes).values({
+        toInsert.push({
           academicYearId: year.id,
-          rowNumber: row.rowNumber,
-          districtCode: row.districtCode,
-          districtName: row.districtName,
+          rowNumber: row.rowNumber ?? null,
+          districtCode: row.districtCode ?? null,
+          districtName: row.districtName ?? null,
           title: row.title,
           unit,
           allocatedValue: formatNumeric(row.allocatedValue),
           usedValue: formatNumeric(row.usedValue),
           changeRequestValue: formatNumeric(row.changeRequestValue),
-          notes: row.notes,
+          notes: row.notes ?? null,
           sourceMeta: input.sourceMeta ?? {
             sourceType: "excel_upload",
             manualOverrides: [],
@@ -431,8 +459,18 @@ export async function importHrIndexes(
           createdBy: actor.id,
           updatedBy: actor.id,
         });
+        existingByKey.set(key, {
+          id: "",
+          rowNumber: row.rowNumber ?? null,
+          districtCode: row.districtCode ?? null,
+          title: row.title,
+        });
         inserted += 1;
       }
+    }
+
+    if (toInsert.length > 0) {
+      await tx.insert(hrIndexes).values(toInsert);
     }
   });
 

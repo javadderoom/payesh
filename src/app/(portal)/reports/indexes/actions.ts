@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import { requestIp } from "../../request-ip";
 import type { HrIndexUnit } from "@/modules/hr-indexes/shared";
 import {
   ForbiddenError,
@@ -12,6 +12,7 @@ import {
 } from "@/core/rbac/permissions";
 import {
   hasHrIndexFileExtension,
+  HR_INDEX_FILE_MAX_BYTES,
   parseHrIndexUpload,
 } from "@/modules/hr-indexes/parser";
 import {
@@ -28,12 +29,7 @@ export interface HrIndexActionResult {
 }
 
 async function getIp(): Promise<string> {
-  const hdrs = await headers();
-  return (
-    hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    hdrs.get("x-real-ip") ||
-    "127.0.0.1"
-  );
+  return requestIp();
 }
 
 function toErrorMessage(err: unknown): string {
@@ -143,6 +139,9 @@ export async function importHrIndexesAction(
     }
     if (!(file instanceof File) || file.size === 0) {
       return { ok: false, error: "فایل شاخص انتخاب نشده یا خالی است." };
+    }
+    if (file.size > HR_INDEX_FILE_MAX_BYTES) {
+      return { ok: false, error: "حجم فایل بیشتر از ۵ مگابایت است." };
     }
     if (!hasHrIndexFileExtension(file.name)) {
       return {

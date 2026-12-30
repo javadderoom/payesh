@@ -9,7 +9,7 @@ import {
   type ReportQuerySpec,
 } from "./query-engine";
 
-const FORMULA_INJECTION_PREFIX_RE = /^[=+\-@\t\r]/;
+const FORMULA_INJECTION_PREFIX_RE = /^[=+\-@\t\r\n]/;
 export const EXCEL_EXPORT_MAX_ROWS = 5000;
 
 /**

@@ -24,7 +24,9 @@ export function PersonnelQualificationsSection({
   const [disciplineFilter, setDisciplineFilter] = useState("");
   const normalizedFilter = normalizePersianText(disciplineFilter).toLowerCase();
   const visibleDisciplines = normalizedFilter
-    ? disciplines.filter((d) => d.name.toLowerCase().includes(normalizedFilter))
+    ? disciplines.filter((d) =>
+        normalizePersianText(d.name).toLowerCase().includes(normalizedFilter)
+      )
     : disciplines;
 
   return (

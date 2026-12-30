@@ -239,22 +239,36 @@ export function StaffingWorkbench({
     });
   }, [data.draftAssignments, draftSearch]);
 
-  const pagedSlots = filteredSlots.slice(
-    (slotPage - 1) * slotPageSize,
-    slotPage * slotPageSize
+  const safeSlotPage = Math.min(
+    Math.max(1, Math.ceil(filteredSlots.length / slotPageSize)),
+    slotPage
   );
-  const pagedCandidates = filteredCandidates.slice(
-    (candPage - 1) * candPageSize,
-    candPage * candPageSize
+  const safeCandPage = Math.min(
+    Math.max(1, Math.ceil(filteredCandidates.length / candPageSize)),
+    candPage
   );
-  const pagedDrafts = filteredDrafts.slice(
-    (draftPage - 1) * draftPageSize,
-    draftPage * draftPageSize
+  const safeDraftPage = Math.min(
+    Math.max(1, Math.ceil(filteredDrafts.length / draftPageSize)),
+    draftPage
   );
 
-  const selectedIdsList = data.draftAssignments
-    .filter((d) => selectedDraftIds[d.id])
-    .map((d) => d.id);
+  const pagedSlots = filteredSlots.slice(
+    (safeSlotPage - 1) * slotPageSize,
+    safeSlotPage * slotPageSize
+  );
+  const pagedCandidates = filteredCandidates.slice(
+    (safeCandPage - 1) * candPageSize,
+    safeCandPage * candPageSize
+  );
+  const pagedDrafts = filteredDrafts.slice(
+    (safeDraftPage - 1) * draftPageSize,
+    safeDraftPage * draftPageSize
+  );
+
+  const selectedIdsList = useMemo(
+    () => data.draftAssignments.filter((d) => selectedDraftIds[d.id]).map((d) => d.id),
+    [data.draftAssignments, selectedDraftIds]
+  );
 
   function exportHref(dataset: "open_slots" | "pool_staff" | "draft_plan") {
     const params = new URLSearchParams({ dataset });
@@ -345,22 +359,28 @@ export function StaffingWorkbench({
     });
   }
 
-  const disciplineItems = [
-    { value: "", label: "همه رشته‌ها" },
-    ...disciplines.map((d) => ({ value: d.id, label: d.name })),
-  ];
-  const educationItems = [
-    { value: "", label: "همه دوره‌ها" },
-    ...educationLevels,
-  ];
-  const genderItems = [
-    { value: "", label: "همه جنسیت‌ها" },
-    ...genderTypes,
-  ];
-  const roleItems = [
-    { value: "", label: "همه نقش‌ها" },
-    ...ROLE_TYPES.map((r) => ({ value: r, label: ROLE_TYPE_LABELS[r] ?? r })),
-  ];
+  const disciplineItems = useMemo(
+    () => [
+      { value: "", label: "همه رشته‌ها" },
+      ...disciplines.map((d) => ({ value: d.id, label: d.name })),
+    ],
+    [disciplines]
+  );
+  const educationItems = useMemo(
+    () => [{ value: "", label: "همه دوره‌ها" }, ...educationLevels],
+    [educationLevels]
+  );
+  const genderItems = useMemo(
+    () => [{ value: "", label: "همه جنسیت‌ها" }, ...genderTypes],
+    [genderTypes]
+  );
+  const roleItems = useMemo(
+    () => [
+      { value: "", label: "همه نقش‌ها" },
+      ...ROLE_TYPES.map((r) => ({ value: r, label: ROLE_TYPE_LABELS[r] ?? r })),
+    ],
+    []
+  );
 
   return (
     <main className="space-y-4">
@@ -386,7 +406,9 @@ export function StaffingWorkbench({
                 aria-label="سال تحصیلی"
                 value={academicYearId}
                 onValueChange={(nextYearId) =>
-                  router.push(`${sectionPath(tab)}?year=${encodeURIComponent(nextYearId)}`)
+                  router.push(`${sectionPath(tab)}?year=${encodeURIComponent(nextYearId)}`, {
+                    scroll: false,
+                  })
                 }
                 items={years.map((y) => ({
                   value: y.id,
@@ -498,7 +520,7 @@ export function StaffingWorkbench({
           mode={mode}
           pagedSlots={pagedSlots}
           totalItems={filteredSlots.length}
-          page={slotPage}
+          page={safeSlotPage}
           pageSize={slotPageSize}
           slotSearch={slotSearch}
           slotUnitType={slotUnitType}
@@ -545,7 +567,7 @@ export function StaffingWorkbench({
           canEdit={canEdit}
           pagedCandidates={pagedCandidates}
           totalItems={filteredCandidates.length}
-          page={candPage}
+          page={safeCandPage}
           pageSize={candPageSize}
           candSearch={candSearch}
           candGender={candGender}
@@ -592,7 +614,7 @@ export function StaffingWorkbench({
           draftSearch={draftSearch}
           filteredDraftsCount={filteredDrafts.length}
           pagedDrafts={pagedDrafts}
-          page={draftPage}
+          page={safeDraftPage}
           pageSize={draftPageSize}
           selectedDraftIds={selectedDraftIds}
           selectedIdsList={selectedIdsList}

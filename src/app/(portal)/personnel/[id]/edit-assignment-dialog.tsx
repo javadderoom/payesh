@@ -128,7 +128,12 @@ export function EditAssignmentDialog({
         onOpenChange={setOpen}
         title="ویرایش ابلاغ"
       >
-        <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <form
+          key={assignment.id}
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-3"
+        >
           <input type="hidden" name="assignmentId" value={assignment.id} />
           <input type="hidden" name="personnelId" value={personnelId} />
 

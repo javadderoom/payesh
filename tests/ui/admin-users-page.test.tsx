@@ -184,7 +184,11 @@ describe("AdminUsersPage", () => {
 
     const result = await toggleUserActiveAction({ ok: false }, data);
 
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({
+      ok: true,
+      message: "کاربر غیرفعال شد.",
+    });
+    expect(typeof result.timestamp).toBe("number");
     expect(deactivateUserMock).toHaveBeenCalledWith(
       user,
       "22222222-2222-4222-8222-222222222222",

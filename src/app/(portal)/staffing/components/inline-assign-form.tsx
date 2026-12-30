@@ -87,6 +87,18 @@ export function InlineAssignForm({
   const [nonObligatedHours, setNonObligatedHours] = useState(
     maxSuggestedObligated <= 0 && shortage > 0 ? String(shortage) : "0"
   );
+  const [hoursTouched, setHoursTouched] = useState(false);
+
+  function suggestHours(nextType: "new" | "transfer", nextSourceId: string) {
+    if (hoursTouched) return;
+    const nextSource = transferableSources.find((a) => a.id === nextSourceId);
+    const suggested =
+      nextType === "transfer" && nextSource
+        ? Math.min(shortage, nextSource.obligatedHours)
+        : Math.min(shortage, Math.max(0, freeHours));
+    setObligatedHours(String(suggested > 0 ? suggested : 0));
+    setNonObligatedHours(suggested <= 0 && shortage > 0 ? String(shortage) : "0");
+  }
   const [decreeNumber, setDecreeNumber] = useState("");
   const [notes, setNotes] = useState("");
   const canQualify =
@@ -169,7 +181,10 @@ export function InlineAssignForm({
           <div className="inline-flex rounded-xl bg-white/80 p-0.5 ring-1 ring-slate-200/80">
             <button
               type="button"
-              onClick={() => setActionType("transfer")}
+              onClick={() => {
+                setActionType("transfer");
+                suggestHours("transfer", sourceAssignmentId);
+              }}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                 actionType === "transfer"
                   ? "bg-violet-600 text-white shadow-sm"
@@ -181,7 +196,10 @@ export function InlineAssignForm({
             </button>
             <button
               type="button"
-              onClick={() => setActionType("new")}
+              onClick={() => {
+                setActionType("new");
+                suggestHours("new", sourceAssignmentId);
+              }}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                 actionType === "new"
                   ? "bg-sky-700 text-white shadow-sm"
@@ -203,7 +221,10 @@ export function InlineAssignForm({
           <Select
             aria-label="ابلاغ مبدأ"
             value={sourceAssignmentId}
-            onValueChange={setSourceAssignmentId}
+            onValueChange={(nextId) => {
+              setSourceAssignmentId(nextId);
+              suggestHours(actionType, nextId);
+            }}
             items={transferableSources.map((a) => ({
               value: a.id,
               label: `${a.unitName} (${a.poolSource !== "none" ? POOL_SOURCE_LABELS[a.poolSource] + " · " : ""}${numberFa.format(a.obligatedHours)} ساعت موظف)`,
@@ -223,7 +244,10 @@ export function InlineAssignForm({
             step="0.5"
             dir="ltr"
             value={obligatedHours}
-            onValueChange={setObligatedHours}
+            onValueChange={(val) => {
+              setHoursTouched(true);
+              setObligatedHours(val);
+            }}
             size="md"
           />
         </label>
@@ -236,7 +260,10 @@ export function InlineAssignForm({
             step="0.5"
             dir="ltr"
             value={nonObligatedHours}
-            onValueChange={setNonObligatedHours}
+            onValueChange={(val) => {
+              setHoursTouched(true);
+              setNonObligatedHours(val);
+            }}
             size="md"
           />
         </label>

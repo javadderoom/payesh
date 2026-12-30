@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/core/auth/auth-service";
 import { parseJalaliDate } from "@/core/jalali";
 import { ROLE_TYPES } from "@/core/domain-constants";
+import { normalizeDigits } from "@/core/normalization";
 import {
   createPersonnel,
   updatePersonnel,
@@ -23,7 +24,7 @@ function optionalText(formData: FormData, key: string): string | null {
 }
 
 function optionalNumber(formData: FormData, key: string): number | null {
-  const value = field(formData, key);
+  const value = normalizeDigits(field(formData, key)).trim();
   if (!value) return null;
   const parsed = Number(value);
   return Number.isNaN(parsed) ? null : parsed;

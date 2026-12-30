@@ -23,7 +23,8 @@ const optionalPositiveInt = z
   .unknown()
   .optional()
   .transform((raw, ctx) => {
-    if (raw === undefined || raw === null || raw === "") return null;
+    if (raw === undefined) return undefined;
+    if (raw === null || raw === "") return null;
     const str = normalizeDigits(String(raw)).trim();
     if (!str) return null;
     const num = Number(str);
@@ -43,7 +44,8 @@ const optionalText = (max: number) =>
     .optional()
     .nullable()
     .transform((val) => {
-      if (val === undefined || val === null) return null;
+      if (val === undefined) return undefined;
+      if (val === null) return null;
       const cleaned = normalizePersianText(val);
       return cleaned.length > 0 ? cleaned.slice(0, max) : null;
     });

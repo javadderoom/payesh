@@ -91,6 +91,14 @@ export async function promoteDraftAssignments(
               "ابلاغ مبدأ این پیش‌نویس انتقال دیگر فعال نیست؛ نمی‌توان انتقال را نهایی کرد."
             );
           }
+          if (
+            source.personnelId !== row.personnelId ||
+            source.academicYearId !== row.academicYearId
+          ) {
+            throw new ConflictError(
+              "ابلاغ مبدأ متعلق به همین پرسنل یا سال تحصیلی نیست؛ انتقال قابل نهایی‌سازی نیست."
+            );
+          }
           const movedHours = Number(row.obligatedHours);
           const sourceObligated = Number(source.obligatedHours);
           const sourceNonObligated = Number(source.nonObligatedHours);
@@ -246,6 +254,15 @@ export async function transferOrMoveAssignment(
       }
       if (source.orgUnitId === data.targetOrgUnitId) {
         throw new ValidationError("واحد مقصد نمی‌تواند با واحد مبدأ یکسان باشد.");
+      }
+      const sourceExtra = (source.extraData ?? null) as Record<string, unknown> | null;
+      if (
+        source.status === "draft" &&
+        typeof sourceExtra?.transferFromAssignmentId === "string"
+      ) {
+        throw new ConflictError(
+          "این پیش‌نویس حاصل یک انتقال معوق است؛ ابتدا آن را نهایی یا حذف کنید یا انتقال را مستقیم از ابلاغ مبدأ انجام دهید."
+        );
       }
 
       const sourceObligated = Number(source.obligatedHours);

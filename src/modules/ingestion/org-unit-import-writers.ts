@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { DbTransaction } from "@/core/db";
 import {
   assignments,
@@ -246,8 +246,22 @@ export async function upsertStaffingNeeds(
       )
     );
   const needByExtKey = new Map<string, NeedRow>();
+  const manualNeedByNaturalKey = new Map<string, NeedRow>();
+  const naturalNeedKey = (
+    orgUnitId: string,
+    roleType: string,
+    positionId: string | null,
+    disciplineId: string | null
+  ) => `${orgUnitId}::${roleType}::${positionId ?? ""}::${disciplineId ?? ""}`;
   for (const n of existingNeeds) {
-    if (n.externalKey) needByExtKey.set(n.externalKey, n);
+    if (n.externalKey) {
+      needByExtKey.set(n.externalKey, n);
+    } else {
+      manualNeedByNaturalKey.set(
+        naturalNeedKey(n.orgUnitId, n.roleType, n.positionId, n.teachingDisciplineId),
+        n
+      );
+    }
   }
 
   for (const need of params.needs) {
@@ -270,7 +284,9 @@ export async function upsertStaffingNeeds(
       : null;
     const requiredHoursStr = need.requiredHours.toFixed(2);
 
-    const existing = needByExtKey.get(need.externalKey);
+    const natKey = naturalNeedKey(unit.id, roleType, positionId, disciplineId);
+    const existing =
+      needByExtKey.get(need.externalKey) ?? manualNeedByNaturalKey.get(natKey);
     if (!existing) {
       const [created] = await tx
         .insert(unitStaffingNeeds)
@@ -305,6 +321,7 @@ export async function upsertStaffingNeeds(
       changes[field] = nextVal;
     };
     put("orgUnitId", unit.id, existing.orgUnitId);
+    put("externalKey", need.externalKey, existing.externalKey);
     put("roleType", roleType, existing.roleType);
     put("positionId", positionId, existing.positionId);
     put("teachingDisciplineId", disciplineId, existing.teachingDisciplineId);
@@ -333,6 +350,7 @@ export async function upsertStaffingNeeds(
       .where(eq(unitStaffingNeeds.id, existing.id))
       .returning();
     needByExtKey.set(need.externalKey, saved);
+    manualNeedByNaturalKey.delete(natKey);
     needsUpdated += 1;
   }
 
@@ -387,7 +405,7 @@ export async function upsertSignifAssignments(
     .where(
       and(
         eq(assignments.academicYearId, params.yearId),
-        ne(assignments.status, "draft"),
+        eq(assignments.status, "active"),
         isNull(assignments.deletedAt)
       )
     );

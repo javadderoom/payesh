@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LayoutGrid, LogOut } from "lucide-react";
 import { Sheet } from "glisse";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toast } from "@/components/ui/toast";
 import { groupNavItems, type AppNavItem } from "./app-shell";
 
 export interface MobileTabBarProps {
@@ -46,9 +47,17 @@ export function MobileTabBar({ navItems, fullName }: MobileTabBarProps) {
   async function handleLogout() {
     setConfirmLogout(false);
     setOpen(false);
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        toast.error("خروج از حساب ناموفق بود؛ دوباره تلاش کنید.");
+        return;
+      }
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("خطا در ارتباط با سرور هنگام خروج.");
+    }
   }
 
   const initial = fullName.trim().charAt(0);

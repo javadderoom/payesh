@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import { getClientIp } from "@/core/http/request";
 import { exportReportToExcelBuffer } from "@/modules/reporting/excel-export";
 import type { ReportQuerySpec } from "@/modules/reporting/query-engine";
 import {
@@ -28,10 +29,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "127.0.0.1";
+  const ip = getClientIp(request);
 
   try {
     const { buffer, filename, truncated } =

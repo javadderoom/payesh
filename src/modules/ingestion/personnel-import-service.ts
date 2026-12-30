@@ -294,29 +294,30 @@ export async function importPersonnelFromCsv(
   const records = conflicts.records;
   const rejected = [...analysis.rejected, ...conflicts.rejected];
 
-  const existingRows =
-    records.length > 0
-      ? await db
-          .select()
-          .from(personnel)
-          .where(
-            and(
-              inArray(
-                personnel.nationalCode,
-                records.map((record) => record.nationalCode)
-              ),
-              isNull(personnel.deletedAt)
-            )
-          )
-      : [];
-  const existingByNationalCode = new Map(
-    existingRows.map((row) => [row.nationalCode, row])
-  );
-
   const runId = crypto.randomUUID();
 
   return withAudit(
     async (tx) => {
+      const existingRows =
+        records.length > 0
+          ? await tx
+              .select()
+              .from(personnel)
+              .where(
+                and(
+                  inArray(
+                    personnel.nationalCode,
+                    records.map((record) => record.nationalCode)
+                  ),
+                  isNull(personnel.deletedAt)
+                )
+              )
+              .for("update")
+          : [];
+      const existingByNationalCode = new Map(
+        existingRows.map((row) => [row.nationalCode, row])
+      );
+
       let inserted = 0;
       let updated = 0;
       let skipped = 0;

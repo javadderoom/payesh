@@ -367,6 +367,7 @@ export async function confirmPasswordResetOtp(input: {
 
   const user = rows[0];
   if (!user) {
+    await verifyDummyPassword("Payesh#DummyTimingEqualizer99");
     return {
       ok: false,
       code: "OTP_INVALID_OR_EXPIRED",

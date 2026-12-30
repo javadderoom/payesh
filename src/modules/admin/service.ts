@@ -58,6 +58,12 @@ const saveRoleSchema = z.object({
   permissions: z.array(z.enum(PERMISSIONS)).min(1),
 });
 
+const uuidSchema = z.string().uuid("شناسه کاربر نامعتبر است.");
+
+function assertUserId(userId: string) {
+  parseOrThrow(uuidSchema, userId);
+}
+
 function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
   const res = schema.safeParse(input);
   if (!res.success) {
@@ -227,11 +233,13 @@ export async function createUserByAdmin(
           updatedAt: users.updatedAt,
         });
 
-      for (const role of targetRoles) {
-        await tx.insert(userRoles).values({
-          userId: u.id,
-          roleId: role.id,
-        });
+      if (targetRoles.length > 0) {
+        await tx.insert(userRoles).values(
+          targetRoles.map((role) => ({
+            userId: u.id,
+            roleId: role.id,
+          }))
+        );
       }
 
       return u;
@@ -270,6 +278,7 @@ export async function updateUserRoles(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_users_roles");
+  assertUserId(userId);
   if (roleIds.length === 0) {
     throw new ValidationError("انتخاب حداقل یک نقش الزامی است.");
   }
@@ -334,8 +343,10 @@ export async function updateUserRoles(
     }
 
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
-    for (const roleId of uniqueRoleIds) {
-      await tx.insert(userRoles).values({ userId, roleId });
+    if (uniqueRoleIds.length > 0) {
+      await tx
+        .insert(userRoles)
+        .values(uniqueRoleIds.map((roleId) => ({ userId, roleId })));
     }
     await tx
       .update(users)
@@ -362,23 +373,59 @@ export async function deactivateUser(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_users_roles");
+  assertUserId(userId);
   if (actor.id === userId) {
     throw new ValidationError("امکان غیرفعال‌سازی حساب کاربری خودتان وجود ندارد.");
   }
 
-  const [targetUser] = await db
-    .select({ id: users.id, username: users.username })
-    .from(users)
-    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
-    .limit(1);
-  if (!targetUser) {
-    throw new NotFoundError("کاربر مورد نظر یافت نشد.");
-  }
+  const targetUser = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: users.id, username: users.username })
+      .from(users)
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+      .for("update")
+      .limit(1);
+    if (!row) {
+      throw new NotFoundError("کاربر مورد نظر یافت نشد.");
+    }
 
-  await db
-    .update(users)
-    .set({ isActive: false, updatedAt: new Date(), updatedBy: actor.id })
-    .where(eq(users.id, userId));
+    const userRoleRows = await tx
+      .select({ permissions: roles.permissions })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, userId));
+    const holdsAdmin = userRoleRows.some((r) =>
+      r.permissions.includes("admin:manage_users_roles")
+    );
+    if (holdsAdmin) {
+      const otherAdmins = await tx
+        .select({ userId: userRoles.userId })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(users, eq(userRoles.userId, users.id))
+        .where(
+          and(
+            ne(userRoles.userId, userId),
+            eq(users.isActive, true),
+            isNull(users.deletedAt),
+            sql`${roles.permissions} @> ARRAY['admin:manage_users_roles']::text[]`
+          )
+        )
+        .limit(1);
+      if (otherAdmins.length === 0) {
+        throw new ValidationError(
+          "امکان غیرفعال‌سازی آخرین مدیر سامانه وجود ندارد؛ ابتدا این دسترسی را به کاربر دیگری بدهید."
+        );
+      }
+    }
+
+    await tx
+      .update(users)
+      .set({ isActive: false, updatedAt: new Date(), updatedBy: actor.id })
+      .where(eq(users.id, userId));
+
+    return row;
+  });
 
   await revokeAllUserSessions(userId);
 
@@ -398,6 +445,7 @@ export async function activateUser(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_users_roles");
+  assertUserId(userId);
 
   const [targetUser] = await db
     .select({ id: users.id, username: users.username })
@@ -436,6 +484,7 @@ export async function resetUserPasswordByAdmin(
   ipAddress?: string
 ) {
   requirePermission(actor, "admin:manage_users_roles");
+  assertUserId(userId);
 
   const strength = validatePasswordStrength(temporaryPassword);
   if (!strength.valid) {
@@ -501,12 +550,28 @@ export async function saveRole(
       throw new NotFoundError("نقش مورد نظر یافت نشد.");
     }
     if (
-      existing.key === "super_admin" &&
+      existing.permissions.includes("admin:manage_users_roles") &&
       !uniquePerms.includes("admin:manage_users_roles")
     ) {
-      throw new ValidationError(
-        "مجوز مدیریت کاربران و نقش‌ها قابل حذف از نقش مدیر سامانه نیست."
-      );
+      const otherAdminRoles = await db
+        .select({ userId: userRoles.userId })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(users, eq(userRoles.userId, users.id))
+        .where(
+          and(
+            ne(roles.id, data.id),
+            eq(users.isActive, true),
+            isNull(users.deletedAt),
+            sql`${roles.permissions} @> ARRAY['admin:manage_users_roles']::text[]`
+          )
+        )
+        .limit(1);
+      if (otherAdminRoles.length === 0) {
+        throw new ValidationError(
+          "امکان حذف آخرین دسترسی مدیریت کاربران و نقش‌ها وجود ندارد؛ ابتدا این مجوز را به نقش فعال دیگری بدهید."
+        );
+      }
     }
 
     const [updated] = await db

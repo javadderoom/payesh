@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { buildPaginationHref, getPageWindow } from "@/components/ui/pagination-utils";
+import { normalizeDigits } from "@/core/normalization";
 
 const numberFa = new Intl.NumberFormat("fa-IR");
 
@@ -62,7 +63,7 @@ export function PaginationControls({
 
   function handleJumpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = Number(jumpValue.trim());
+    const parsed = Number(normalizeDigits(jumpValue).trim());
     if (!Number.isInteger(parsed) || parsed < 1) return;
     const target = Math.min(totalPages, Math.max(1, parsed));
     setJumpValue("");
@@ -136,6 +137,7 @@ export function ClientPagination({
   onPageChange,
   onPageSizeChange,
 }: ClientPaginationProps) {
+  const jumpId = useId();
   const [jumpValue, setJumpValue] = useState("");
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const minOption = Math.min(...pageSizeOptions);
@@ -150,7 +152,7 @@ export function ClientPagination({
 
   function handleJump(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = Number(jumpValue.trim());
+    const parsed = Number(normalizeDigits(jumpValue).trim());
     if (!Number.isInteger(parsed) || parsed < 1) return;
     setJumpValue("");
     onPageChange(Math.min(totalPages, Math.max(1, parsed)));
@@ -257,8 +259,11 @@ export function ClientPagination({
 
           {totalPages > 5 ? (
             <form onSubmit={handleJump} className="ms-1 flex items-center gap-1.5">
-              <label className="sr-only">رفتن به صفحه</label>
+              <label htmlFor={jumpId} className="sr-only">
+                رفتن به صفحه
+              </label>
               <input
+                id={jumpId}
                 type="number"
                 min={1}
                 max={totalPages}

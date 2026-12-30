@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   const body = await readJsonObject(request);
   const identifier = stringField(body, "identifier");
   const code = stringField(body, "code");
-  const newPassword = stringField(body, "newPassword");
+  const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
 
   if (!identifier || !code || !newPassword) {
     return NextResponse.json(

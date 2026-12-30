@@ -241,17 +241,45 @@ export function DraftsPanel({
         renderCard={(row) => (
           <article className="glass-panel space-y-2 rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-semibold text-slate-900">{row.fullName}</p>
-                <p className="text-[11px] text-slate-500">
-                  {row.unitName} ·{" "}
-                  {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
-                </p>
+              <div className="flex items-start gap-2">
+                {canEdit ? (
+                  <input
+                    type="checkbox"
+                    aria-label={`انتخاب ${row.fullName} در ${row.unitName}`}
+                    checked={Boolean(selectedDraftIds[row.id])}
+                    onChange={(e) => onToggleSelectOne(row.id, e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600"
+                  />
+                ) : null}
+                <div>
+                  <p className="font-semibold text-slate-900">{row.fullName}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {row.unitName} ·{" "}
+                    {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
+                  </p>
+                </div>
               </div>
               <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
                 {hoursFa(row.totalHours)}
               </span>
             </div>
+            {canEdit ? (
+              <Input
+                dir="ltr"
+                aria-label={`شماره ابلاغ ${row.fullName}`}
+                value={decreeEdits[row.id] ?? row.decreeNumber ?? ""}
+                onValueChange={(value) => onDecreeEditChange(row.id, value)}
+                placeholder="شماره ابلاغ (اختیاری)"
+                size="sm"
+              />
+            ) : row.decreeNumber ? (
+              <p className="text-[11px] text-slate-500">
+                شماره ابلاغ:{" "}
+                <span dir="ltr" className="inline-block">
+                  {row.decreeNumber}
+                </span>
+              </p>
+            ) : null}
             {canEdit ? (
               <div className="flex items-center gap-2">
                 <Button

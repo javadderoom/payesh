@@ -311,22 +311,35 @@ export function OpenSlotsPanel({
                 >
                   {row.unitName}
                 </Link>
-                <p className="text-[11px] text-slate-500">
-                  {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]} ·{" "}
-                  {row.genderType ?? "نامشخص"}
+                <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                  <span dir="ltr" className="inline-block">
+                    {row.unitCode}
+                  </span>
+                  {row.educationLevel ? <span>· {row.educationLevel}</span> : null}
+                  <span>· {row.genderType ?? "نامشخص"}</span>
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  {row.disciplineName ?? ROLE_TYPE_LABELS[row.roleType]}
                 </p>
               </div>
               <PoolBadge source={row.poolSource} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-rose-700">
-                کسری:{" "}
-                {hoursFa(
-                  mode === "official"
-                    ? row.officialShortageHours
-                    : row.simulatedShortageHours
-                )}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-rose-700">
+                  کسری:{" "}
+                  {hoursFa(
+                    mode === "official"
+                      ? row.officialShortageHours
+                      : row.simulatedShortageHours
+                  )}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {row.matchedCandidatesCount > 0
+                    ? `(${numberFa.format(row.matchedCandidatesCount)} کاندیدا)`
+                    : "(بدون هم‌رشته)"}
+                </span>
+              </div>
               <Button
                 type="button"
                 variant="filled"

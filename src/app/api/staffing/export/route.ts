@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Workbook } from "@cj-tech-master/excelts";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import { getClientIp } from "@/core/http/request";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { formatJalaliDate, todayInTehran } from "@/core/jalali";
 import { normalizePersianText } from "@/core/normalization";
@@ -80,6 +81,17 @@ export async function GET(request: Request) {
         ? rawDataset
         : "open_slots";
     const academicYearId = url.searchParams.get("academicYearId") || undefined;
+    if (
+      academicYearId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        academicYearId
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, message: "شناسه سال تحصیلی نامعتبر است." },
+        { status: 400 }
+      );
+    }
     const includeAdminUnits = url.searchParams.get("includeAdminUnits") === "1";
     const hideServices = url.searchParams.get("hideServices") === "1";
     const poolOnly = url.searchParams.get("poolOnly") === "1";
@@ -219,10 +231,7 @@ export async function GET(request: Request) {
     const dateTag = formatJalaliDate(todayInTehran()).replace(/\//g, "-");
     const filename = `payesh-staffing-${dataset}-${dateTag}.xlsx`;
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "127.0.0.1";
+    const ip = getClientIp(request);
 
     await logAuditEvent({
       actorId: user.id,

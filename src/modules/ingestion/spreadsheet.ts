@@ -33,7 +33,7 @@ export function spreadsheetToCsv(buffer: Buffer, filename: string): string {
     }
   }
 
-  const workbook = readWorkbook(buffer, { type: "buffer" });
+  const workbook = readWorkbook(buffer, { type: "buffer", sheetRows: 20_000 });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) {
     throw new ValidationError("فایل اکسل هیچ برگه‌ای ندارد.");

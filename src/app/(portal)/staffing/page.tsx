@@ -20,22 +20,24 @@ export default async function StaffingPage({
   const loaded = await loadStaffingPageData(params);
   const rawUnitType = firstParam(params.unitType);
 
+  const initialFilters = {
+    slotSearch: firstParam(params.search),
+    slotUnitType: (rawUnitType === "admin_unit" || rawUnitType === "all"
+      ? rawUnitType
+      : "school") as "school" | "all" | "admin_unit",
+    slotEducationLevel: firstParam(params.educationLevel),
+    slotGender: firstParam(params.gender),
+    slotRole: firstParam(params.role),
+    slotDisciplineId: firstParam(params.disciplineId),
+    onlyUnmatched: firstParam(params.onlyUnmatched) === "1",
+  };
+
   return (
     <StaffingWorkbench
+      key={`${loaded.data.academicYear?.id ?? "none"}:${JSON.stringify(initialFilters)}`}
       {...loaded}
       section="slots"
-      initialFilters={{
-        slotSearch: firstParam(params.search),
-        slotUnitType:
-          rawUnitType === "admin_unit" || rawUnitType === "all"
-            ? rawUnitType
-            : "school",
-        slotEducationLevel: firstParam(params.educationLevel),
-        slotGender: firstParam(params.gender),
-        slotRole: firstParam(params.role),
-        slotDisciplineId: firstParam(params.disciplineId),
-        onlyUnmatched: firstParam(params.onlyUnmatched) === "1",
-      }}
+      initialFilters={initialFilters}
     />
   );
 }

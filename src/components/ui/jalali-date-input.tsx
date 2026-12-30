@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "glisse";
 import { formatJalaliDate, parseJalaliDate } from "@/core/jalali";
 
@@ -13,6 +13,7 @@ export interface JalaliDateInputProps {
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  "aria-describedby"?: string;
 }
 
 /**
@@ -28,9 +29,16 @@ export function JalaliDateInput({
   required,
   disabled,
   placeholder = "1405/01/01",
+  "aria-describedby": ariaDescribedBy,
 }: JalaliDateInputProps) {
   const [text, setText] = useState(() => formatJalaliDate(value ?? null));
   const [invalid, setInvalid] = useState(false);
+
+  const valueMs = value ? value.getTime() : null;
+  useEffect(() => {
+    setText(formatJalaliDate(valueMs !== null ? new Date(valueMs) : null));
+    setInvalid(false);
+  }, [valueMs]);
 
   const commit = (raw: string) => {
     if (!raw.trim()) {
@@ -60,7 +68,17 @@ export function JalaliDateInput({
         value={text}
         onValueChange={(next) => {
           setText(next);
-          if (!next.trim()) commit(next);
+          if (!next.trim()) {
+            commit(next);
+          } else if (invalid) {
+            try {
+              const date = parseJalaliDate(next);
+              setInvalid(false);
+              onChange?.(date);
+            } catch {
+              // Wait until blur/Enter or a valid value to re-notify.
+            }
+          }
         }}
         onBlur={() => commit(text)}
         onKeyDown={(event) => {
@@ -73,6 +91,7 @@ export function JalaliDateInput({
         required={required}
         disabled={disabled}
         aria-invalid={invalid || undefined}
+        aria-describedby={ariaDescribedBy}
         dir="ltr"
         inputMode="numeric"
         size="lg"

@@ -188,7 +188,9 @@ export async function updatePersonnel(
 
       const changedFields = Object.entries(data)
         .filter(([key, val]) => {
-          if (val === undefined || key === "extraData") return false;
+          if (val === undefined || key === "extraData" || key === "qualifiedDisciplineIds") {
+            return false;
+          }
           if (key === "nationalCode") return normalizedNc !== current.nationalCode;
           if (key === "mobile") return normalizedMobile !== current.mobile;
           return !sameAsStored(key, val, current[key as keyof typeof current]);

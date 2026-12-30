@@ -16,6 +16,7 @@ describe("reporting allowlist validation, permissions, and Excel injection safet
     expect(neutralizeExcelCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(neutralizeExcelCell("\t=1")).toBe("'\t=1");
     expect(neutralizeExcelCell("\r=1")).toBe("'\r=1");
+    expect(neutralizeExcelCell("\n=1")).toBe("'\n=1");
 
     // Genuine numeric negative values remain numeric
     expect(neutralizeExcelCell(-12)).toBe(-12);

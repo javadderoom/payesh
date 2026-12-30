@@ -134,10 +134,18 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     });
   }
 
-  const assignmentKeyById = new Map<string, string>();
+  const activeAssignById = new Map<
+    string,
+    { slotKey: string; obligatedHours: number }
+  >();
   for (const asg of currentYearAssignments) {
-    const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
-    assignmentKeyById.set(asg.id, slotKey(asg.orgUnitId, asg.roleType, discKey));
+    if (asg.status === "active") {
+      const discKey = asg.disciplineKey ?? asg.teachingDisciplineId ?? ZERO_UUID;
+      activeAssignById.set(asg.id, {
+        slotKey: slotKey(asg.orgUnitId, asg.roleType, discKey),
+        obligatedHours: roundHours(Number(asg.obligatedHours)),
+      });
+    }
   }
 
   for (const asg of currentYearAssignments) {
@@ -165,15 +173,10 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
       const extra = asg.extraData as Record<string, unknown> | null;
       if (typeof extra?.transferFromAssignmentId === "string" && ob > 0) {
         const srcId = extra.transferFromAssignmentId;
-        draftTransferOutBySourceId.set(
-          srcId,
-          roundHours((draftTransferOutBySourceId.get(srcId) ?? 0) + ob)
-        );
-        const srcSlotKey = assignmentKeyById.get(srcId);
-        if (srcSlotKey) {
-          draftTransferOutBySlot.set(
-            srcSlotKey,
-            roundHours((draftTransferOutBySlot.get(srcSlotKey) ?? 0) + ob)
+        if (activeAssignById.has(srcId)) {
+          draftTransferOutBySourceId.set(
+            srcId,
+            roundHours((draftTransferOutBySourceId.get(srcId) ?? 0) + ob)
           );
         }
       }
@@ -285,14 +288,26 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
     yearlyTargetByPerson.set(row.personnelId, Number(row.obligatedHoursTarget));
   }
 
+  for (const [srcId, rawTransferOut] of draftTransferOutBySourceId) {
+    const src = activeAssignById.get(srcId);
+    if (!src) continue;
+    const clamped = Math.min(src.obligatedHours, rawTransferOut);
+    draftTransferOutBySourceId.set(srcId, roundHours(clamped));
+    draftTransferOutBySlot.set(
+      src.slotKey,
+      roundHours((draftTransferOutBySlot.get(src.slotKey) ?? 0) + clamped)
+    );
+  }
+
   const openSlots: OpenSlotItem[] = [];
   for (const [key, need] of needBySlot) {
     const activeHours = activeHoursBySlot.get(key) ?? 0;
     const draftHours = draftHoursBySlot.get(key) ?? 0;
+    const transferOutDraft = draftTransferOutBySlot.get(key) ?? 0;
     const officialShortage = Math.max(0, roundHours(need.requiredHours - activeHours));
     const simulatedShortage = Math.max(
       0,
-      roundHours(need.requiredHours - activeHours - draftHours)
+      roundHours(need.requiredHours - activeHours - draftHours + transferOutDraft)
     );
     if (officialShortage <= 0 && simulatedShortage <= 0) continue;
 
@@ -520,23 +535,78 @@ export function aggregateWorkbenchData(raw: WorkbenchRawData): {
   const activeAvailableCandidates = candidates.filter(
     (c) => c.isActivelyWorking && c.availableHoursOfficial > 0
   );
+  // Pre-index candidate disciplines & roles into Sets so matching avoids repeated linear .includes().
+  const byDisc = new Map<string, Set<string>>();
+  const byRole = new Map<RoleType, Set<string>>();
+  const candDirectDisc = new Map<string, Set<string>>();
+  const candQualDisc = new Map<string, Set<string>>();
+  const candidateById = new Map(activeAvailableCandidates.map((c) => [c.id, c]));
+
+  const addToBucket = <K>(map: Map<K, Set<string>>, key: K, id: string) => {
+    let set = map.get(key);
+    if (!set) {
+      set = new Set();
+      map.set(key, set);
+    }
+    set.add(id);
+  };
+
+  for (const c of activeAvailableCandidates) {
+    const directSet = new Set<string>();
+    if (c.currentDisciplineId) {
+      directSet.add(c.currentDisciplineId);
+      addToBucket(byDisc, c.currentDisciplineId, c.id);
+    }
+    if (c.primaryDisciplineId) {
+      directSet.add(c.primaryDisciplineId);
+      addToBucket(byDisc, c.primaryDisciplineId, c.id);
+    }
+    candDirectDisc.set(c.id, directSet);
+
+    const qualSet = new Set<string>();
+    for (const d of c.qualifiedDisciplineIds) {
+      qualSet.add(d);
+      addToBucket(byDisc, d, c.id);
+    }
+    candQualDisc.set(c.id, qualSet);
+
+    for (const d of c.historicalDisciplineIds) {
+      addToBucket(byDisc, d, c.id);
+    }
+    if (c.primaryPositionRoleType) addToBucket(byRole, c.primaryPositionRoleType, c.id);
+    for (const r of c.qualifiedRoles) addToBucket(byRole, r, c.id);
+    for (const r of c.historicalRoleTypes) addToBucket(byRole, r, c.id);
+  }
+
   const candidateSlotCounts = new Map<string, number>();
 
   for (const slot of openSlots) {
+    const relevantIds = slot.teachingDisciplineId
+      ? byDisc.get(slot.teachingDisciplineId)
+      : byRole.get(slot.roleType);
+    if (!relevantIds || relevantIds.size === 0) {
+      slot.matchedCandidatesCount = 0;
+      slot.directOrQualifiedCount = 0;
+      continue;
+    }
     let matched = 0;
     let directOrQualified = 0;
-    for (const candidate of activeAvailableCandidates) {
+    for (const cid of relevantIds) {
+      const candidate = candidateById.get(cid);
+      if (!candidate) continue;
       const tier = evaluateDisciplineMatch(slot, candidate);
       if (tier !== "unrelated") {
         matched += 1;
-        if (tier === "direct" || tier === "qualified") {
+        if (
+          slot.teachingDisciplineId
+            ? candDirectDisc.get(cid)?.has(slot.teachingDisciplineId) ||
+              candQualDisc.get(cid)?.has(slot.teachingDisciplineId)
+            : tier === "direct" || tier === "qualified"
+        ) {
           directOrQualified += 1;
         }
         if (slot.unitType === "school" && slot.officialShortageHours > 0) {
-          candidateSlotCounts.set(
-            candidate.id,
-            (candidateSlotCounts.get(candidate.id) ?? 0) + 1
-          );
+          candidateSlotCounts.set(cid, (candidateSlotCounts.get(cid) ?? 0) + 1);
         }
       }
     }

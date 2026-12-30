@@ -164,9 +164,9 @@ test("full CRUD lifecycles for org units, personnel, assignments, catalogs and r
   ).toBeVisible();
   await expect(page).toHaveURL(personUrl);
 
-  // Delete assignment, then archive personnel cleanly.
-  page.once("dialog", (dialog) => dialog.accept());
+  // Delete assignment via in-app confirmation dialog, then archive personnel cleanly.
   await page.locator("table").getByRole("button", { name: "حذف" }).first().click();
+  await page.getByRole("button", { name: "تأیید حذف" }).click();
   await expect(page.getByText("ابلاغ حذف شد.")).toBeVisible();
   await page.getByRole("button", { name: "بایگانی پرونده" }).click();
   await page.getByRole("button", { name: "تأیید بایگانی" }).click();

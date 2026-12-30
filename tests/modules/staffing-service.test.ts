@@ -318,4 +318,94 @@ describe("staffing workbench DB workflows", () => {
     expect(Number(movedRest.source.obligatedHours)).toBe(0);
     expect(movedRest.source.status).toBe("transferred");
   });
+
+  it("strips reserved transfer keys on manual assignment create and rejects chained draft transfers", async () => {
+    const spoofed = await createAssignment(actor, {
+      academicYearId: currentYearId,
+      personnelId: teacherId,
+      orgUnitId: poolUnitId,
+      roleType: "teacher",
+      teachingDisciplineId: physicsDiscId,
+      obligatedHours: 10,
+      nonObligatedHours: 0,
+      status: "active",
+      extraData: {
+        transferFromAssignmentId: "00000000-0000-4000-8000-000000000001",
+        transferFromOrgUnitId: schoolId,
+        sourceDepletedStatus: "ended",
+        note: "kept",
+      },
+    });
+    expect(spoofed.extraData).toEqual({ note: "kept" });
+
+    const firstDraft = await transferOrMoveAssignment(actor, {
+      sourceAssignmentId: spoofed.id,
+      targetOrgUnitId: schoolId,
+      roleType: "teacher",
+      teachingDisciplineId: mathDiscId,
+      obligatedHours: 4,
+      nonObligatedHours: 0,
+      targetStatus: "draft",
+      sourceDepletedStatus: "transferred",
+    });
+
+    await expect(
+      transferOrMoveAssignment(actor, {
+        sourceAssignmentId: firstDraft.target.id,
+        targetOrgUnitId: poolUnitId,
+        roleType: "teacher",
+        teachingDisciplineId: mathDiscId,
+        obligatedHours: 2,
+        nonObligatedHours: 0,
+        targetStatus: "draft",
+        sourceDepletedStatus: "transferred",
+      })
+    ).rejects.toThrow();
+
+    // Cross-personnel source pointer corrupted directly in DB must be rejected at promotion.
+    await db
+      .update(assignments)
+      .set({
+        extraData: {
+          transferFromAssignmentId: poolAssignmentId,
+          sourceDepletedStatus: "transferred",
+        },
+      })
+      .where(eq(assignments.id, firstDraft.target.id));
+
+    const [otherTeacher] = await db
+      .insert(personnel)
+      .values({
+        nationalCode: `96${Math.floor(100000 + Math.random() * 900000)}33`,
+        firstName: "علی",
+        lastName: "متفرقه",
+        gender: "مرد",
+        staffCategory: "school_staff",
+        employmentStatus: "شاغل",
+      })
+      .returning();
+    createdPersonnelIds.push(otherTeacher.id);
+
+    const [crossDraft] = await db
+      .insert(assignments)
+      .values({
+        academicYearId: currentYearId,
+        personnelId: otherTeacher.id,
+        orgUnitId: schoolId,
+        roleType: "teacher",
+        teachingDisciplineId: mathDiscId,
+        obligatedHours: "2.00",
+        nonObligatedHours: "0.00",
+        status: "draft",
+        extraData: {
+          transferFromAssignmentId: spoofed.id,
+          sourceDepletedStatus: "transferred",
+        },
+      })
+      .returning();
+
+    await expect(
+      promoteDraftAssignments(actor, { items: [{ id: crossDraft.id }] })
+    ).rejects.toThrow();
+  });
 });

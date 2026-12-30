@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -24,8 +25,11 @@ function AcademicYearDialog() {
     createAcademicYearAction,
     { ok: false }
   );
+  const handledStateRef = useRef<CatalogActionState | null>(null);
 
   useEffect(() => {
+    if (handledStateRef.current === state) return;
+    handledStateRef.current = state;
     if (state.ok && state.timestamp) {
       toast.success(state.message ?? "سال تحصیلی ثبت شد.");
       setErrors({});

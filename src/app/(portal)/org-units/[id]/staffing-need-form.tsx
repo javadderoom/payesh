@@ -177,6 +177,11 @@ export function StaffingNeedForm({
         title={isEditing ? "ویرایش نیاز ساعتی" : "افزودن نیاز ساعتی"}
       >
         <form
+          key={
+            editing
+              ? `edit:${editing.externalKey || `${editing.roleType}:${editing.positionId}:${editing.disciplineId}`}`
+              : "new-need"
+          }
           ref={formRef}
           onSubmit={handleSubmit}
           noValidate

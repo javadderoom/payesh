@@ -17,14 +17,22 @@ export function hasHrIndexFileExtension(filename: string): boolean {
 
 function parseNumberCell(raw: unknown): number {
   if (raw === undefined || raw === null || raw === "") return 0;
-  if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) {
+      throw new ValidationError("مقدار عددی در فایل شاخص معتبر نیست.");
+    }
+    return raw;
+  }
   const cleaned = normalizeDigits(String(raw))
     .replace(/,/g, "")
     .replace(/٬/g, "")
     .trim();
   if (!cleaned) return 0;
   const parsed = Number(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (!Number.isFinite(parsed)) {
+    throw new ValidationError(`مقدار عددی «${String(raw).slice(0, 32)}» معتبر نیست.`);
+  }
+  return parsed;
 }
 
 function normalizeHeader(raw: string): string {
@@ -88,7 +96,7 @@ export function parseHrIndexUpload(
         Boolean(item) && typeof item === "object" && !Array.isArray(item)
     );
   } else if (lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv")) {
-    const workbook = readWorkbook(buffer, { type: "buffer" });
+    const workbook = readWorkbook(buffer, { type: "buffer", sheetRows: 20_000 });
     const firstSheet = workbook.SheetNames[0];
     if (!firstSheet) {
       throw new ValidationError("فایل صفحه‌گسترده هیچ برگه‌ای ندارد.");

@@ -9,7 +9,7 @@ import { getClientIp, readJsonObject, stringField } from "@/core/http/request";
 export async function POST(request: Request) {
   const body = await readJsonObject(request);
   const identifier = stringField(body, "identifier");
-  const password = stringField(body, "password");
+  const password = typeof body.password === "string" ? body.password : "";
 
   if (!identifier || !password) {
     return NextResponse.json(

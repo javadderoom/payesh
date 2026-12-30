@@ -232,9 +232,13 @@ export async function syncCatalogItemsFromExistingRecords(
     isSystem: boolean;
   }> = [];
 
-  const loadedSources = await Promise.all(
-    SYNC_SOURCES.map((source) => source.load())
-  );
+  const loadedSources: Array<Array<{ value: string | null }>> = [];
+  const CHUNK_SIZE = 4;
+  for (let i = 0; i < SYNC_SOURCES.length; i += CHUNK_SIZE) {
+    const batch = SYNC_SOURCES.slice(i, i + CHUNK_SIZE);
+    const batchResults = await Promise.all(batch.map((source) => source.load()));
+    loadedSources.push(...batchResults);
+  }
 
   for (let index = 0; index < SYNC_SOURCES.length; index += 1) {
     const source = SYNC_SOURCES[index];

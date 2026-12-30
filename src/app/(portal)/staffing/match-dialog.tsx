@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "glisse";
 import {
@@ -12,6 +12,7 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
+import { normalizePersianText } from "@/core/normalization";
 import {
   matchCandidatesForSlot,
   matchSlotsForCandidate,
@@ -90,6 +91,18 @@ export function MatchDialog({
   const [searchText, setSearchText] = useState("");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
+  const targetKey = slot ? `slot:${slot.key}` : candidate ? `cand:${candidate.id}` : "none";
+  useEffect(() => {
+    setIncludeUnrelated(false);
+    setTierFilter("all");
+    setGenderFilter("all");
+    setPoolFilter("all");
+    setIncludeFullLoad(false);
+    setIncludeInactive(false);
+    setSearchText("");
+    setExpandedKey(null);
+  }, [targetKey, open]);
+
   const allowedTiers = useMemo<readonly DisciplineMatchTier[] | undefined>(() => {
     if (tierFilter !== "all") return [tierFilter];
     return undefined;
@@ -108,13 +121,14 @@ export function MatchDialog({
       includeFullLoad,
       includeInactive,
     });
-    const q = searchText.trim();
+    const q = normalizePersianText(searchText.trim()).toLowerCase();
     if (!q) return list;
-    return list.filter(
-      (item) =>
-        item.candidate.fullName.includes(q) ||
-        item.candidate.nationalCode.includes(q) ||
-        (item.candidate.currentDisciplineName ?? "").includes(q)
+    return list.filter((item) =>
+      normalizePersianText(
+        `${item.candidate.fullName} ${item.candidate.nationalCode} ${item.candidate.currentDisciplineName ?? ""}`
+      )
+        .toLowerCase()
+        .includes(q)
     );
   }, [
     slot,
@@ -139,13 +153,14 @@ export function MatchDialog({
       includeAdminUnits,
       hideServices,
     });
-    const q = searchText.trim();
+    const q = normalizePersianText(searchText.trim()).toLowerCase();
     if (!q) return list;
-    return list.filter(
-      (item) =>
-        item.slot.unitName.includes(q) ||
-        item.slot.unitCode.includes(q) ||
-        (item.slot.disciplineName ?? "").includes(q)
+    return list.filter((item) =>
+      normalizePersianText(
+        `${item.slot.unitName} ${item.slot.unitCode} ${item.slot.disciplineName ?? ""}`
+      )
+        .toLowerCase()
+        .includes(q)
     );
   }, [
     candidate,
@@ -173,6 +188,8 @@ export function MatchDialog({
         toast.success(res.message ?? "ثبت شد.");
         router.refresh();
       }
+    } catch {
+      toast.error("خطای شبکه در ثبت صلاحیت.");
     } finally {
       setQualifyingId(null);
     }

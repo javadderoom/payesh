@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Workbook } from "@cj-tech-master/excelts";
 import { logAuditEvent } from "@/core/audit/audit-service";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import { getClientIp } from "@/core/http/request";
 import { formatJalaliDate, todayInTehran } from "@/core/jalali";
 import {
   ForbiddenError,
@@ -32,6 +33,17 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const academicYearId = url.searchParams.get("academicYearId") || undefined;
+    if (
+      academicYearId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        academicYearId
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, message: "شناسه سال تحصیلی نامعتبر است." },
+        { status: 400 }
+      );
+    }
     const data = await listHrIndexes(user, { academicYearId });
 
     const workbook = new Workbook();
@@ -88,10 +100,7 @@ export async function GET(request: Request) {
     const yearTag = (data.academicYear?.code ?? "all").replace(/[^\w-]/g, "");
     const filename = `payesh-hr-indexes-${yearTag}-${dateTag}.xlsx`;
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "127.0.0.1";
+    const ip = getClientIp(request);
 
     await logAuditEvent({
       actorId: user.id,

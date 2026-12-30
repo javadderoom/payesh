@@ -348,7 +348,9 @@ export function StaffingAnalysisView({
                 aria-label="سال تحصیلی"
                 value={yearId}
                 onValueChange={(nextYear) =>
-                  router.push(`/reports/analysis?year=${encodeURIComponent(nextYear)}`)
+                  router.push(`/reports/analysis?year=${encodeURIComponent(nextYear)}`, {
+                    scroll: false,
+                  })
                 }
                 items={years.map((y) => ({
                   value: y.id,

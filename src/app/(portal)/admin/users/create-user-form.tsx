@@ -229,7 +229,12 @@ export function CreateUserForm({
             <div className="flex flex-col gap-1">
               <label className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-medium text-slate-700">نقش</span>
-                <Select name="roleId" items={roleItems} size="lg" />
+                <Select
+                  name="roleId"
+                  items={roleItems}
+                  onValueChange={() => clearError("roleId")}
+                  size="lg"
+                />
               </label>
               <FieldError message={fieldErrors.roleId} />
             </div>

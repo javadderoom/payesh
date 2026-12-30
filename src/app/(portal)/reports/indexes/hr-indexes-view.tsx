@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useCallback, useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Download, Gauge, Plus, Search, Upload } from "lucide-react";
@@ -108,7 +108,7 @@ export function HrIndexesView({
     setFormOpen(true);
   }
 
-  function openEditDialog(row: HrIndexRow) {
+  const openEditDialog = useCallback((row: HrIndexRow) => {
     setEditing(row);
     setTitle(row.title);
     setRowNumber(row.rowNumber !== null ? String(row.rowNumber) : "");
@@ -121,7 +121,7 @@ export function HrIndexesView({
     setNotes(row.notes ?? "");
     setFormErrors({});
     setFormOpen(true);
-  }
+  }, []);
 
   function handleSaveSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,11 +206,15 @@ export function HrIndexesView({
     });
   }
 
-  const columns = buildHrIndexColumns({
-    canEdit,
-    onEdit: openEditDialog,
-    onDelete: setDeleting,
-  });
+  const columns = useMemo(
+    () =>
+      buildHrIndexColumns({
+        canEdit,
+        onEdit: openEditDialog,
+        onDelete: setDeleting,
+      }),
+    [canEdit, openEditDialog]
+  );
 
   return (
     <main className="space-y-4">
@@ -233,7 +237,9 @@ export function HrIndexesView({
                 aria-label="سال تحصیلی"
                 value={yearId}
                 onValueChange={(nextYear) =>
-                  router.push(`/reports/indexes?year=${encodeURIComponent(nextYear)}`)
+                  router.push(`/reports/indexes?year=${encodeURIComponent(nextYear)}`, {
+                    scroll: false,
+                  })
                 }
                 items={years.map((y) => ({
                   value: y.id,
@@ -372,9 +378,22 @@ export function HrIndexesView({
           else if (field === "districtCode") setDistrictCode(value);
           else if (field === "districtName") setDistrictName(value);
           else if (field === "unit") setUnit(value as HrIndexUnit);
-          else if (field === "allocatedValue") setAllocatedValue(value);
-          else if (field === "usedValue") setUsedValue(value);
-          else if (field === "changeRequestValue") setChangeRequestValue(value);
+          else if (field === "allocatedValue") {
+            setAllocatedValue(value);
+            if (formErrors.allocatedValue) {
+              setFormErrors((p) => ({ ...p, allocatedValue: "" }));
+            }
+          } else if (field === "usedValue") {
+            setUsedValue(value);
+            if (formErrors.usedValue) {
+              setFormErrors((p) => ({ ...p, usedValue: "" }));
+            }
+          } else if (field === "changeRequestValue") {
+            setChangeRequestValue(value);
+            if (formErrors.changeRequestValue) {
+              setFormErrors((p) => ({ ...p, changeRequestValue: "" }));
+            }
+          }
           else if (field === "notes") setNotes(value);
         }}
         onSubmit={handleSaveSubmit}

@@ -22,6 +22,24 @@ import {
 import { parseOrThrow } from "./internal";
 import { createAssignmentSchema, updateAssignmentSchema } from "./validators";
 
+const RESERVED_TRANSFER_KEYS = [
+  "transferFromAssignmentId",
+  "transferFromOrgUnitId",
+  "sourceDepletedStatus",
+] as const;
+
+function stripReservedTransferKeys(
+  extraData: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null | undefined {
+  if (!extraData) return extraData;
+  const cleaned = Object.fromEntries(
+    Object.entries(extraData).filter(
+      ([key]) => !(RESERVED_TRANSFER_KEYS as readonly string[]).includes(key)
+    )
+  );
+  return Object.keys(cleaned).length > 0 ? cleaned : null;
+}
+
 /** List assignments across personnel/org units with allowlisted projection. */
 export async function listAssignments(
   actor: SessionUser | null | undefined,
@@ -102,7 +120,7 @@ export async function createAssignment(
     endDate: data.endDate,
   });
 
-  const editedFields = Object.entries(data)
+  const editedFields = Object.entries(input as Record<string, unknown>)
     .filter(([key, val]) => val !== undefined && key !== "extraData")
     .map(([key]) => key);
 
@@ -150,7 +168,7 @@ export async function createAssignment(
         startDate: data.startDate ?? null,
         endDate: data.endDate ?? null,
         notes: data.notes ?? null,
-        extraData: data.extraData ?? null,
+        extraData: stripReservedTransferKeys(data.extraData) ?? null,
         sourceMeta: markManualOverrides(null, editedFields),
         createdBy: actor.id,
         updatedBy: actor.id,
@@ -268,7 +286,9 @@ export async function updateAssignment(
         ...(data.startDate !== undefined ? { startDate: data.startDate } : {}),
         ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
         ...(data.notes !== undefined ? { notes: data.notes } : {}),
-        ...(data.extraData !== undefined ? { extraData: data.extraData } : {}),
+        ...(data.extraData !== undefined
+          ? { extraData: stripReservedTransferKeys(data.extraData) ?? null }
+          : {}),
         sourceMeta: markManualOverrides(current.sourceMeta, changedFields),
         updatedAt: new Date(),
         updatedBy: actor.id,

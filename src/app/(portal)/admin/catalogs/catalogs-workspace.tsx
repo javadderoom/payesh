@@ -75,8 +75,8 @@ export function CatalogsWorkspace({
         if (statusFilter === "inactive" && pos.isActive) return false;
         if (!normalizedQuery) return true;
         return (
-          pos.title.toLowerCase().includes(normalizedQuery) ||
-          pos.code.toLowerCase().includes(normalizedQuery)
+          normalizePersianText(pos.title).toLowerCase().includes(normalizedQuery) ||
+          normalizePersianText(pos.code).toLowerCase().includes(normalizedQuery)
         );
       }),
     [positions, statusFilter, normalizedQuery]
@@ -89,9 +89,11 @@ export function CatalogsWorkspace({
         if (statusFilter === "inactive" && disc.isActive) return false;
         if (!normalizedQuery) return true;
         return (
-          disc.name.toLowerCase().includes(normalizedQuery) ||
-          disc.code.toLowerCase().includes(normalizedQuery) ||
-          disc.aliases.some((alias) => alias.toLowerCase().includes(normalizedQuery))
+          normalizePersianText(disc.name).toLowerCase().includes(normalizedQuery) ||
+          normalizePersianText(disc.code).toLowerCase().includes(normalizedQuery) ||
+          disc.aliases.some((alias) =>
+            normalizePersianText(alias).toLowerCase().includes(normalizedQuery)
+          )
         );
       }),
     [disciplines, statusFilter, normalizedQuery]
@@ -105,8 +107,8 @@ export function CatalogsWorkspace({
         if (statusFilter === "inactive" && item.isActive) return false;
         if (!normalizedQuery) return true;
         return (
-          item.label.toLowerCase().includes(normalizedQuery) ||
-          item.code.toLowerCase().includes(normalizedQuery)
+          normalizePersianText(item.label).toLowerCase().includes(normalizedQuery) ||
+          normalizePersianText(item.code).toLowerCase().includes(normalizedQuery)
         );
       }),
     [items, category, statusFilter, normalizedQuery]
@@ -119,6 +121,15 @@ export function CatalogsWorkspace({
     }
     return map;
   }, [items]);
+
+  const categoryItems = useMemo(
+    () =>
+      CATALOG_CATEGORIES.map((cat) => ({
+        value: cat.key,
+        label: `${cat.label} (${numberFa.format(categoryCounts.get(cat.key) ?? 0)})`,
+      })),
+    [categoryCounts]
+  );
 
   const activeCategoryMeta = getCatalogCategoryMeta(category);
 
@@ -140,15 +151,27 @@ export function CatalogsWorkspace({
     setPage(1);
   }
 
+  const activeCount =
+    tab === "positions"
+      ? filteredPositions.length
+      : tab === "disciplines"
+        ? filteredDisciplines.length
+        : filteredItems.length;
+  const maxPage = Math.max(1, Math.ceil(activeCount / pageSize));
+  const safePage = Math.min(page, maxPage);
+
   const pagedPositions = filteredPositions.slice(
-    (page - 1) * pageSize,
-    page * pageSize
+    (safePage - 1) * pageSize,
+    safePage * pageSize
   );
   const pagedDisciplines = filteredDisciplines.slice(
-    (page - 1) * pageSize,
-    page * pageSize
+    (safePage - 1) * pageSize,
+    safePage * pageSize
   );
-  const pagedItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+  const pagedItems = filteredItems.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
 
   return (
     <div className="space-y-4">
@@ -162,10 +185,7 @@ export function CatalogsWorkspace({
                 <div className="w-60">
                   <Select
                     aria-label="دسته‌بندی مقادیر پایه"
-                    items={CATALOG_CATEGORIES.map((cat) => ({
-                      value: cat.key,
-                      label: `${cat.label} (${numberFa.format(categoryCounts.get(cat.key) ?? 0)})`,
-                    }))}
+                    items={categoryItems}
                     value={category}
                     onValueChange={(next) => {
                       setCategory(next as CatalogCategoryKey);
@@ -307,7 +327,7 @@ export function CatalogsWorkspace({
             <CatalogPositionsTable
               rows={pagedPositions}
               totalItems={filteredPositions.length}
-              page={page}
+              page={safePage}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}
@@ -322,7 +342,7 @@ export function CatalogsWorkspace({
             <CatalogDisciplinesTable
               rows={pagedDisciplines}
               totalItems={filteredDisciplines.length}
-              page={page}
+              page={safePage}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}
@@ -337,7 +357,7 @@ export function CatalogsWorkspace({
             <CatalogLookupsTable
               rows={pagedItems}
               totalItems={filteredItems.length}
-              page={page}
+              page={safePage}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}

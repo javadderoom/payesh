@@ -114,13 +114,14 @@ export function UserRowActions({
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() =>
+                    onChange={() => {
+                      if (rolesError) setRolesError("");
                       setSelectedRoleIds((prev) =>
                         prev.includes(role.id)
                           ? prev.filter((item) => item !== role.id)
                           : [...prev, role.id]
-                      )
-                    }
+                      );
+                    }}
                     className="h-4 w-4 rounded border-slate-300 text-sky-700"
                   />
                   {role.title}

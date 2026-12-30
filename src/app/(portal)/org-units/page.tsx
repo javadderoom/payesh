@@ -252,37 +252,57 @@ export default async function OrgUnitsPage({
           cardListLabel="واحدهای سازمانی"
           getRowKey={(row) => row.id}
           emptyState="واحدی مطابق فیلترها پیدا نشد."
-          renderCard={(row) => (
-            <Link
-              href={`/org-units/${row.id}`}
-              className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="font-semibold text-slate-900">
-                  {row.name ?? "بدون نام"}
+          renderCard={(row) =>
+            onlyDeleted ? (
+              <article className="glass-panel space-y-2 rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-slate-900">
+                    {row.name ?? "بدون نام"}
+                  </p>
+                  <UnitTypeBadge type={row.unitType} labels={unitTypeLabels} />
+                </div>
+                <p dir="ltr" className="w-fit text-xs text-slate-500">
+                  {row.unitCode ?? "—"}
                 </p>
-                <UnitTypeBadge type={row.unitType} labels={unitTypeLabels} />
-              </div>
-              <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
-                {row.unitCode ?? "—"}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-                {row.educationLevel ? (
-                  <span>دوره: {row.educationLevel}</span>
-                ) : null}
-                {row.governanceType ? <span>{row.governanceType}</span> : null}
-                {typeof row.studentCount === "number" ? (
-                  <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
-                ) : null}
-                {row.isPoolUnit === true ? (
-                  <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200/70">
-                    استخر دستی
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200/80">
+                    بایگانی‌شده
                   </span>
-                ) : null}
-                <StatusBadge active={row.isActive !== false} />
-              </div>
-            </Link>
-          )}
+                  {canEdit ? <RestoreOrgUnitButton orgUnitId={row.id} /> : null}
+                </div>
+              </article>
+            ) : (
+              <Link
+                href={`/org-units/${row.id}`}
+                className="glass-panel block rounded-2xl p-4 transition-shadow hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-slate-900">
+                    {row.name ?? "بدون نام"}
+                  </p>
+                  <UnitTypeBadge type={row.unitType} labels={unitTypeLabels} />
+                </div>
+                <p dir="ltr" className="mt-1 text-right text-xs text-slate-500">
+                  {row.unitCode ?? "—"}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                  {row.educationLevel ? (
+                    <span>دوره: {row.educationLevel}</span>
+                  ) : null}
+                  {row.governanceType ? <span>{row.governanceType}</span> : null}
+                  {typeof row.studentCount === "number" ? (
+                    <span>دانش‌آموز: {numberFa.format(row.studentCount)}</span>
+                  ) : null}
+                  {row.isPoolUnit === true ? (
+                    <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200/70">
+                      استخر دستی
+                    </span>
+                  ) : null}
+                  <StatusBadge active={row.isActive !== false} />
+                </div>
+              </Link>
+            )
+          }
         />
 
         <Pagination
@@ -299,6 +319,7 @@ export default async function OrgUnitsPage({
             educationLevel,
             governanceType,
             annexStatus,
+            poolMode: poolMode !== "all" ? poolMode : "",
           }}
         />
       </section>

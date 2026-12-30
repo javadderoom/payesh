@@ -178,11 +178,12 @@ test("staffing workbench full lifecycle: pool transfer as draft, official balanc
   expect(fileBuf[0]).toBe(0x50); // 'P'
   expect(fileBuf[1]).toBe(0x4b); // 'K'
 
-  // Enter decree number and bulk promote.
-  await page
+  // Enter decree number and bulk promote in the desktop table.
+  const draftsTable = page.locator("table");
+  await draftsTable
     .getByLabel(`شماره ابلاغ ${E2E_STAFFING_TEACHER_FULL_NAME}`)
     .fill("E2E-1405-99");
-  await page
+  await draftsTable
     .getByRole("checkbox", {
       name: new RegExp(`انتخاب ${E2E_STAFFING_TEACHER_FULL_NAME}`),
     })

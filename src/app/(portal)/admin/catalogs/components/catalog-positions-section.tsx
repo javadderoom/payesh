@@ -186,6 +186,7 @@ export function CatalogPositionsTable({
   onPageSizeChange: (size: number) => void;
   onEdit: (pos: CatalogPosition) => void;
 }) {
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   return (
     <>
       <div className="overflow-x-auto">
@@ -231,16 +232,22 @@ export function CatalogPositionsTable({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
+                        disabled={togglingId === pos.id}
+                        onClick={() => {
+                          setTogglingId(pos.id);
                           startTransition(async () => {
-                            const res = await togglePositionActiveAction(
-                              pos.id,
-                              !pos.isActive
-                            );
-                            if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
-                          })
-                        }
-                        className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                            try {
+                              const res = await togglePositionActiveAction(
+                                pos.id,
+                                !pos.isActive
+                              );
+                              if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
+                            } finally {
+                              setTogglingId((cur) => (cur === pos.id ? null : cur));
+                            }
+                          });
+                        }}
+                        className="text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
                       >
                         {pos.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
                       </button>

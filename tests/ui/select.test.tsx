@@ -150,4 +150,9 @@ describe("Select", () => {
     fireEvent.click(screen.getByRole("button", { name: /افزودن «نقش جدید»/ }));
     expect(onQuickAdd).toHaveBeenCalledWith("نقش جدید");
   });
+
+  it("does not display the first item label when a controlled non-empty value is missing", () => {
+    render(<Select items={items} value="unknown-role" />);
+    expect(screen.getByRole("combobox").textContent).toContain("گزینه‌ای نیست");
+  });
 });

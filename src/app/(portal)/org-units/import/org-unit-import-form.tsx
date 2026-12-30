@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "glisse";
 import { ResponsiveFormGrid } from "@/components/ui/responsive-form-grid";
@@ -63,7 +63,7 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
     data.set("skipZeroHours", skipZeroHours ? "true" : "false");
     data.set("includeAssignments", includeAssignments ? "true" : "false");
     if (!data.get("step")) data.set("step", "preview");
-    formAction(data);
+    startTransition(() => formAction(data));
   }
 
   return (
@@ -161,7 +161,7 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
             value="preview"
             variant="filled"
             size="lg"
-            loading={pending && !preview && !outcome}
+            loading={pending}
           >
             پیش‌نمایش
           </Button>
@@ -180,7 +180,10 @@ export function OrgUnitImportForm({ academicYears }: OrgUnitImportFormProps) {
         </div>
 
         {error ? (
-          <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 ring-1 ring-rose-200/70">
+          <p
+            role="alert"
+            className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 ring-1 ring-rose-200/70"
+          >
             {error}
           </p>
         ) : null}

@@ -62,4 +62,29 @@ describe("JalaliDateInput", () => {
     expect(input.getAttribute("dir")).toBe("ltr");
     expect((input as HTMLInputElement).style.minHeight).toBe("");
   });
+
+  it("clears invalid state as soon as typed input becomes valid and syncs external value changes", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <JalaliDateInput label="تاریخ ابلاغ" value={null} onChange={onChange} />
+    );
+    const input = screen.getByPlaceholderText("1405/01/01") as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "1405/13/40" } });
+    fireEvent.blur(input);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+
+    fireEvent.change(input, { target: { value: "1405/02/15" } });
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <JalaliDateInput
+        label="تاریخ ابلاغ"
+        value={new Date("2026-03-21T00:00:00Z")}
+        onChange={onChange}
+      />
+    );
+    expect(input.value).toBe("1405/01/01");
+  });
 });

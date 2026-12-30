@@ -150,6 +150,7 @@ export function CatalogDisciplinesTable({
   onPageSizeChange: (size: number) => void;
   onEdit: (disc: CatalogDiscipline) => void;
 }) {
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   return (
     <>
       <div className="overflow-x-auto">
@@ -191,16 +192,22 @@ export function CatalogDisciplinesTable({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
+                        disabled={togglingId === disc.id}
+                        onClick={() => {
+                          setTogglingId(disc.id);
                           startTransition(async () => {
-                            const res = await toggleDisciplineActiveAction(
-                              disc.id,
-                              !disc.isActive
-                            );
-                            if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
-                          })
-                        }
-                        className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                            try {
+                              const res = await toggleDisciplineActiveAction(
+                                disc.id,
+                                !disc.isActive
+                              );
+                              if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
+                            } finally {
+                              setTogglingId((cur) => (cur === disc.id ? null : cur));
+                            }
+                          });
+                        }}
+                        className="text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
                       >
                         {disc.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
                       </button>

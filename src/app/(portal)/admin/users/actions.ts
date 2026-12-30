@@ -16,6 +16,8 @@ import { requestIp } from "../../request-ip";
 export interface AdminUsersActionState {
   ok: boolean;
   error?: string;
+  message?: string;
+  timestamp?: number;
 }
 
 const createUserFormSchema = z.object({
@@ -94,13 +96,18 @@ export async function toggleUserActiveAction(
 
   try {
     const ip = await requestIp();
-    if (parsed.data.isActive === "true") {
+    const willDeactivate = parsed.data.isActive === "true";
+    if (willDeactivate) {
       await deactivateUser(user, parsed.data.userId, ip);
     } else {
       await activateUser(user, parsed.data.userId, ip);
     }
     revalidatePath("/admin/users");
-    return { ok: true };
+    return {
+      ok: true,
+      message: willDeactivate ? "کاربر غیرفعال شد." : "کاربر فعال شد.",
+      timestamp: Date.now(),
+    };
   } catch (err) {
     return { ok: false, error: actionError(err, "admin toggle user") };
   }

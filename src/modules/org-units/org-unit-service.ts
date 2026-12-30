@@ -288,18 +288,13 @@ export async function getOrgUnitDetail(
   const userIds = Array.from(
     new Set([unit.createdBy, unit.updatedBy].filter((v): v is string => Boolean(v)))
   );
-  const actorNames = new Map<string, string>();
-  if (userIds.length > 0) {
-    const userRows = await db
-      .select({ id: users.id, fullName: users.fullName })
-      .from(users)
-      .where(inArray(users.id, userIds));
-    for (const u of userRows) {
-      actorNames.set(u.id, u.fullName);
-    }
-  }
-
-  const [parentRows, annexRows] = await Promise.all([
+  const [userRows, parentRows, annexRows] = await Promise.all([
+    userIds.length > 0
+      ? db
+          .select({ id: users.id, fullName: users.fullName })
+          .from(users)
+          .where(inArray(users.id, userIds))
+      : Promise.resolve([]),
     unit.parentSchoolId
       ? db
           .select({
@@ -323,6 +318,7 @@ export async function getOrgUnitDetail(
       .where(and(eq(orgUnits.parentSchoolId, unit.id), isNull(orgUnits.deletedAt)))
       .orderBy(asc(orgUnits.name)),
   ]);
+  const actorNames = new Map(userRows.map((u) => [u.id, u.fullName]));
 
   return {
     ...unit,
@@ -475,6 +471,10 @@ export async function updateOrgUnit(
         throw new NotFoundError("واحد سازمانی یافت نشد.");
       }
 
+      if (data.unitCode !== undefined && data.unitCode.trim() === "") {
+        throw new ValidationError("کد واحد سازمانی نمی‌تواند خالی باشد.");
+      }
+
       if (data.unitCode && data.unitCode !== current.unitCode) {
         const dup = await tx
           .select({ id: orgUnits.id })
@@ -494,6 +494,19 @@ export async function updateOrgUnit(
 
       if (data.parentSchoolId && data.parentSchoolId === id) {
         throw new ValidationError("واحد سازمانی نمی‌تواند مدرسه مادرِ خودش باشد.");
+      }
+      if (data.parentSchoolId && data.parentSchoolId !== current.parentSchoolId) {
+        const [parentRow] = await tx
+          .select({ id: orgUnits.id, parentSchoolId: orgUnits.parentSchoolId })
+          .from(orgUnits)
+          .where(and(eq(orgUnits.id, data.parentSchoolId), isNull(orgUnits.deletedAt)))
+          .limit(1);
+        if (!parentRow) {
+          throw new NotFoundError("مدرسه مادر انتخاب‌شده یافت نشد.");
+        }
+        if (parentRow.parentSchoolId === id) {
+          throw new ValidationError("ارجاع چرخشی بین مدرسه مادر و ضمیمه مجاز نیست.");
+        }
       }
 
       const normalizedEntries: Array<[keyof typeof current & string, unknown]> = [];

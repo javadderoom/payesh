@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Button } from "glisse";
 import { toast } from "@/components/ui/toast";
 import { toggleUserActiveAction, type AdminUsersActionState } from "./actions";
@@ -17,14 +17,17 @@ export function ToggleUserButton({
     AdminUsersActionState,
     FormData
   >(toggleUserActiveAction, { ok: false });
+  const handledStateRef = useRef<AdminUsersActionState | null>(null);
 
   useEffect(() => {
-    if (state.ok) {
-      toast.success(isActive ? "کاربر غیرفعال شد." : "کاربر فعال شد.");
+    if (handledStateRef.current === state) return;
+    handledStateRef.current = state;
+    if (state.ok && state.timestamp) {
+      toast.success(state.message ?? "وضعیت کاربر به‌روز شد.");
     } else if (state.error) {
       toast.error(state.error);
     }
-  }, [state, isActive]);
+  }, [state]);
 
   return (
     <form action={formAction}>

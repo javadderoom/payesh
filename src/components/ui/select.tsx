@@ -119,7 +119,8 @@ export function Select({
     : items;
 
   const selectedIndex = items.findIndex((item) => item.value === value);
-  const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : items[0];
+  const selectedItem =
+    selectedIndex >= 0 ? items[selectedIndex] : value === "" ? items[0] : undefined;
 
   const setValue = useCallback(
     (next: string) => {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { changePassword, getCurrentUser } from "@/core/auth/auth-service";
-import { readJsonObject, stringField } from "@/core/http/request";
+import { readJsonObject } from "@/core/http/request";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -12,8 +12,9 @@ export async function POST(request: Request) {
   }
 
   const body = await readJsonObject(request);
-  const currentPassword = stringField(body, "currentPassword");
-  const newPassword = stringField(body, "newPassword");
+  const currentPassword =
+    typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
 
   if (!currentPassword || !newPassword) {
     return NextResponse.json(

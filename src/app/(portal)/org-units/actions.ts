@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/core/auth/auth-service";
+import { normalizeDigits } from "@/core/normalization";
 import {
   createOrgUnit,
   restoreOrgUnit,
@@ -23,25 +24,32 @@ function optionalText(formData: FormData, key: string): string | null {
 }
 
 function optionalInt(formData: FormData, key: string): number | undefined {
-  const value = field(formData, key);
+  const value = normalizeDigits(field(formData, key)).trim();
   if (!value) return undefined;
   const parsed = Number(value);
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
 function optionalNullableInt(formData: FormData, key: string): number | null {
-  const value = field(formData, key);
+  const value = normalizeDigits(field(formData, key)).trim();
   if (!value) return null;
   const parsed = Number(value);
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-function orgUnitPayload(formData: FormData) {
+function orgUnitPayload(formData: FormData, isUpdate = false) {
   const rawType = field(formData, "unitType");
-  const unitType: "school" | "admin_unit" =
-    rawType === "admin_unit" ? "admin_unit" : "school";
+  const unitType: "school" | "admin_unit" | undefined =
+    isUpdate && !formData.has("unitType")
+      ? undefined
+      : rawType === "admin_unit"
+        ? "admin_unit"
+        : "school";
   const rawCode = field(formData, "unitCode");
-  const isActive = field(formData, "isActive") !== "false";
+  const isActive =
+    isUpdate && !formData.has("isActive")
+      ? undefined
+      : field(formData, "isActive") !== "false";
 
   return {
     unitCode: rawCode.length > 0 ? rawCode : undefined,
@@ -117,9 +125,10 @@ export async function createOrgUnitAction(
 
   let createdId: string;
   try {
+    const payload = orgUnitPayload(formData);
     const created = await createOrgUnit(
       user,
-      orgUnitPayload(formData),
+      { ...payload, unitType: payload.unitType ?? "school" },
       await requestIp()
     );
     createdId = created.id;
@@ -151,7 +160,7 @@ export async function updateOrgUnitAction(
   }
 
   try {
-    await updateOrgUnit(user, id, orgUnitPayload(formData), await requestIp());
+    await updateOrgUnit(user, id, orgUnitPayload(formData, true), await requestIp());
   } catch (err) {
     return { ok: false, error: actionError(err, "org unit update action") };
   }

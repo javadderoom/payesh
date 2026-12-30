@@ -50,7 +50,12 @@ export function PersonnelFilters({
       title="فیلتر فهرست پرسنل"
       activeCount={activeCount}
     >
-      <form action="/personnel" method="get" className="flex flex-col gap-3">
+      <form
+        key={`${search}|${staffCategory}|${disciplineId}`}
+        action="/personnel"
+        method="get"
+        className="flex flex-col gap-3"
+      >
         <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-slate-700">جستجو</span>
           <Input
@@ -92,6 +97,7 @@ export function PersonnelFilters({
           </Button>
           <Link
             href="/personnel"
+            onClick={() => setOpen(false)}
             className="inline-flex min-h-10 items-center rounded-xl px-3 text-[13px] font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900"
           >
             پاک کردن

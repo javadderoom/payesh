@@ -27,6 +27,7 @@ function withCsp(response: NextResponse, csp: string): NextResponse {
 const PROTECTED_PAGE_PREFIXES = [
   "/org-units",
   "/personnel",
+  "/staffing",
   "/reports",
   "/admin",
   "/change-password",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button, Input } from "glisse";
 import type { RejectedHrPersonnelRow } from "@/modules/ingestion/parsers/hr-personnel";
@@ -124,7 +124,7 @@ export function PersonnelImportForm() {
       if (trimmed) data.set(`correction_${rowNumber}`, trimmed);
     }
     if (!data.get("step")) data.set("step", "preview");
-    formAction(data);
+    startTransition(() => formAction(data));
   }
 
   return (
@@ -232,17 +232,19 @@ export function PersonnelImportForm() {
             </details>
           ) : null}
 
-          {rejectedRows.length > 0 ? (
-            <RejectedList
-              rows={rejectedRows}
-              corrections={corrections}
-              onCorrectionChange={setCorrection}
-            />
-          ) : (
-            <p className="text-xs text-emerald-700">
-              همه ردیف‌های فایل سالم‌اند.
-            </p>
-          )}
+          {!outcome ? (
+            rejectedRows.length > 0 ? (
+              <RejectedList
+                rows={rejectedRows}
+                corrections={corrections}
+                onCorrectionChange={setCorrection}
+              />
+            ) : (
+              <p className="text-xs text-emerald-700">
+                همه ردیف‌های فایل سالم‌اند.
+              </p>
+            )
+          ) : null}
         </section>
       ) : null}
 

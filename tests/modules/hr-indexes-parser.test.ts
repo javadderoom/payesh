@@ -113,6 +113,25 @@ describe("hr-indexes parser and summarizer", () => {
     expect(() =>
       parseHrIndexUpload(Buffer.from("hello", "utf8"), "notes.txt")
     ).toThrow(ValidationError);
+
+    expect(() =>
+      parseHrIndexUpload(
+        Buffer.from(
+          JSON.stringify({
+            rows: [
+              {
+                title: "مشاور مدارس (نفر)",
+                allocatedValue: "نامعتبر",
+                usedValue: 0,
+                changeRequestValue: 0,
+              },
+            ],
+          }),
+          "utf8"
+        ),
+        "bad-num.json"
+      )
+    ).toThrow(ValidationError);
   });
 
   it("summarizes person and hour totals separately without mixing units", () => {

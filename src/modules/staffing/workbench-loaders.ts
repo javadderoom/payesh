@@ -104,7 +104,7 @@ export async function loadWorkbenchRawData(academicYearId: string) {
         )
       ),
     db
-      .select({
+      .selectDistinct({
         personnelId: assignments.personnelId,
         roleType: assignments.roleType,
         teachingDisciplineId: assignments.teachingDisciplineId,

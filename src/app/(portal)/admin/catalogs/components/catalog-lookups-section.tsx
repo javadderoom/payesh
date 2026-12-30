@@ -158,6 +158,7 @@ export function CatalogLookupsTable({
   onPageSizeChange: (size: number) => void;
   onEdit: (item: CatalogLookupItem) => void;
 }) {
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   return (
     <>
       <div className="overflow-x-auto">
@@ -209,16 +210,22 @@ export function CatalogLookupsTable({
                       {!item.isSystem ? (
                         <button
                           type="button"
-                          onClick={() =>
+                          disabled={togglingId === item.id}
+                          onClick={() => {
+                            setTogglingId(item.id);
                             startTransition(async () => {
-                              const res = await toggleCatalogItemActiveAction(
-                                item.id,
-                                !item.isActive
-                              );
-                              if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
-                            })
-                          }
-                          className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                              try {
+                                const res = await toggleCatalogItemActiveAction(
+                                  item.id,
+                                  !item.isActive
+                                );
+                                if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت.");
+                              } finally {
+                                setTogglingId((cur) => (cur === item.id ? null : cur));
+                              }
+                            });
+                          }}
+                          className="text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
                         >
                           {item.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
                         </button>

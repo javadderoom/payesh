@@ -12,5 +12,11 @@ export default async function StaffingDraftsPage({
   const params = await searchParams;
   const loaded = await loadStaffingPageData(params);
 
-  return <StaffingWorkbench {...loaded} section="drafts" />;
+  return (
+    <StaffingWorkbench
+      key={loaded.data.academicYear?.id ?? "none"}
+      {...loaded}
+      section="drafts"
+    />
+  );
 }

@@ -107,6 +107,8 @@ export function PersonnelCoreSections({
               name="birthDate"
               label="تاریخ تولد (شمسی)"
               value={person?.birthDate ?? null}
+              aria-describedby={fieldErrors.birthDate ? "birthDate-error" : undefined}
+              onChange={() => clearError("birthDate")}
             />
             <FieldError id="birthDate-error" message={fieldErrors.birthDate} />
           </div>
@@ -219,6 +221,8 @@ export function PersonnelCoreSections({
               name="hireDate"
               label="تاریخ استخدام (شمسی)"
               value={person?.hireDate ?? null}
+              aria-describedby={fieldErrors.hireDate ? "hireDate-error" : undefined}
+              onChange={() => clearError("hireDate")}
             />
             <FieldError id="hireDate-error" message={fieldErrors.hireDate} />
           </div>
@@ -228,6 +232,10 @@ export function PersonnelCoreSections({
               name="retirementDate"
               label="تاریخ بازنشستگی (شمسی)"
               value={person?.retirementDate ?? null}
+              aria-describedby={
+                fieldErrors.retirementDate ? "retirementDate-error" : undefined
+              }
+              onChange={() => clearError("retirementDate")}
             />
             <FieldError
               id="retirementDate-error"

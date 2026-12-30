@@ -321,14 +321,30 @@ export function CandidatesPanel({
               <PoolBadge source={row.poolSource} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-emerald-700">
-                آزاد:{" "}
-                {hoursFa(
-                  mode === "official"
-                    ? row.availableHoursOfficial
-                    : row.availableHoursSimulated
-                )}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-emerald-700">
+                  آزاد:{" "}
+                  {hoursFa(
+                    mode === "official"
+                      ? row.availableHoursOfficial
+                      : row.availableHoursSimulated
+                  )}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  (موظفی {hoursFa(row.obligatedTarget)})
+                </span>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => onEditTarget(row)}
+                    title="ویرایش سریع موظفی سالانه"
+                    aria-label={`ویرایش موظفی ${row.fullName}`}
+                    className="inline-flex rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
               <Button
                 type="button"
                 variant="filled"

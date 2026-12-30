@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button, Sheet } from "glisse";
 
+const numberFa = new Intl.NumberFormat("fa-IR");
+
 export interface FilterDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,7 +41,7 @@ export function FilterDrawer({
         <span>{triggerLabel}</span>
         {activeCount > 0 ? (
           <span className="rounded-full bg-sky-700 px-1.5 py-0.5 text-[10px] leading-none font-bold text-white">
-            {new Intl.NumberFormat("fa-IR").format(activeCount)}
+            {numberFa.format(activeCount)}
           </span>
         ) : null}
       </Button>
