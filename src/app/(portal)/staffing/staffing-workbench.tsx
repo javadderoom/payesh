@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
+import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
+import { formatSlotPositionLabel } from "@/modules/staffing/analytics";
 import type {
   OpenSlotItem,
   StaffCandidateItem,
@@ -24,6 +25,8 @@ import { OpenSlotsPanel } from "./components/open-slots-panel";
 import { QuickTargetDialog } from "./components/quick-target-dialog";
 import { StaffingKpiStrip } from "./components/staffing-kpi-strip";
 import {
+  buildRoleFilterItems,
+  matchesSlotRoleFilter,
   sectionPath,
   type CoverageFilter,
   type SlotPoolFilter,
@@ -123,7 +126,7 @@ export function StaffingWorkbench({
       if (slotUnitType !== "all" && slot.unitType !== slotUnitType) return false;
       if (slotEducationLevel && slot.educationLevel !== slotEducationLevel) return false;
       if (slotGender && slot.genderType !== slotGender) return false;
-      if (slotRole && slot.roleType !== slotRole) return false;
+      if (slotRole && !matchesSlotRoleFilter(slot, slotRole)) return false;
       if (slotDisciplineId && slot.teachingDisciplineId !== slotDisciplineId) return false;
       if (slotPoolFilter === "non_pool" && slot.poolSource !== "none") return false;
       if (slotPoolFilter === "manual_pool" && slot.poolSource !== "manual") return false;
@@ -149,7 +152,7 @@ export function StaffingWorkbench({
 
       if (q) {
         const hay = normalizePersianText(
-          `${slot.unitName} ${slot.unitCode} ${slot.disciplineName ?? ""} ${ROLE_TYPE_LABELS[slot.roleType] ?? ""}`
+          `${slot.unitName} ${slot.unitCode} ${slot.disciplineName ?? ""} ${formatSlotPositionLabel(slot)} ${ROLE_TYPE_LABELS[slot.roleType] ?? ""}`
         );
         if (!hay.includes(q)) return false;
       }
@@ -376,11 +379,8 @@ export function StaffingWorkbench({
     [genderTypes]
   );
   const roleItems = useMemo(
-    () => [
-      { value: "", label: "همه نقش‌ها" },
-      ...ROLE_TYPES.map((r) => ({ value: r, label: ROLE_TYPE_LABELS[r] ?? r })),
-    ],
-    []
+    () => buildRoleFilterItems(data.openSlots),
+    [data.openSlots]
   );
 
   return (

@@ -105,7 +105,11 @@ export function OverlapTable({
                       onClick={() =>
                         onJumpToSlots({
                           unitType: "school",
-                          role: row.roleType,
+                          role:
+                            row.teachingTrack === "honaramooz" ||
+                            row.teachingTrack === "ostadkar"
+                              ? `track:${row.teachingTrack}`
+                              : row.roleType,
                           disciplineId: row.teachingDisciplineId ?? "",
                         })
                       }

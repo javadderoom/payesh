@@ -72,6 +72,10 @@ import StaffingPage from "@/app/(portal)/staffing/page";
 import { StaffingAnalysisView } from "@/app/(portal)/reports/analysis/staffing-analysis-view";
 import { quickAssignAction } from "@/app/(portal)/staffing/actions";
 import { StaffingWorkbench } from "@/app/(portal)/staffing/staffing-workbench";
+import {
+  buildRoleFilterItems,
+  matchesSlotRoleFilter,
+} from "@/app/(portal)/staffing/components/workbench-shared";
 import type { StaffingWorkbenchData } from "@/modules/staffing/service";
 
 const editorUser = {
@@ -603,5 +607,78 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(pushMock).toHaveBeenCalledWith(
       "/staffing/candidates?year=y1&poolFilter=any_pool&capacity=all"
     );
+  });
+
+  it("updates role filter to separate honaramooz, ostadkar, and teacher position titles", () => {
+    const dabirSlot = {
+      ...sampleData.openSlots[0],
+      key: "s1::teacher::d-math",
+      unitName: "دبیرستان الف",
+      roleType: "teacher" as const,
+      teachingTrack: "general" as const,
+      positionTitles: ["دبیر"],
+      disciplineName: "ریاضی",
+    };
+    const honarSlot = {
+      ...sampleData.openSlots[0],
+      key: "s2::teacher::d-net::honaramooz",
+      orgUnitId: "s2",
+      unitCode: "2002",
+      unitName: "هنرستان ب",
+      roleType: "teacher" as const,
+      teachingTrack: "honaramooz" as const,
+      positionTitles: ["هنرآموز"],
+      disciplineName: "شبکه و نرم افزار رایانه",
+    };
+    const ostadSlot = {
+      ...sampleData.openSlots[0],
+      key: "s2::teacher::d-net::ostadkar",
+      orgUnitId: "s2",
+      unitCode: "2002",
+      unitName: "هنرستان ج",
+      roleType: "teacher" as const,
+      teachingTrack: "ostadkar" as const,
+      positionTitles: ["استادکار"],
+      disciplineName: "شبکه و نرم افزار رایانه",
+    };
+
+    const items = buildRoleFilterItems([dabirSlot, honarSlot, ostadSlot]);
+    expect(items.slice(0, 5)).toEqual([
+      { value: "", label: "همه نقش‌ها" },
+      { value: "principal", label: "مدیر" },
+      { value: "vice_principal", label: "معاون" },
+      { value: "teacher", label: "تدریس (همه رده‌ها)" },
+      { value: "track:honaramooz", label: "هنرآموز" },
+    ]);
+    expect(items.slice(5, 7)).toEqual([
+      { value: "track:ostadkar", label: "استادکار" },
+      { value: "pos:دبیر", label: "دبیر" },
+    ]);
+
+    expect(matchesSlotRoleFilter(ostadSlot, "track:ostadkar")).toBe(true);
+    expect(matchesSlotRoleFilter(honarSlot, "track:ostadkar")).toBe(false);
+    expect(matchesSlotRoleFilter(dabirSlot, "pos:دبیر")).toBe(true);
+    expect(matchesSlotRoleFilter(honarSlot, "pos:دبیر")).toBe(false);
+    expect(matchesSlotRoleFilter(ostadSlot, "teacher")).toBe(true);
+
+    render(
+      <StaffingWorkbench
+        section="slots"
+        initialFilters={{ slotRole: "track:ostadkar" }}
+        data={{ ...sampleData, openSlots: [dabirSlot, honarSlot, ostadSlot] }}
+        years={[sampleData.academicYear!]}
+        educationLevels={[]}
+        genderTypes={[]}
+        disciplines={[]}
+        reductionReasons={[]}
+        canEdit={false}
+        canExport={false}
+      />
+    );
+
+    const slotsSection = screen.getByRole("region", { name: "جای‌های خالی مدارس" });
+    expect(within(slotsSection).getAllByText("هنرستان ج").length).toBeGreaterThan(0);
+    expect(within(slotsSection).queryByText("دبیرستان الف")).toBeNull();
+    expect(within(slotsSection).queryByText("هنرستان ب")).toBeNull();
   });
 });

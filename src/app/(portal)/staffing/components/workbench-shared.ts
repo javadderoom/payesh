@@ -1,4 +1,9 @@
+import { ROLE_TYPE_LABELS, ROLE_TYPES } from "@/core/domain-constants";
 import type { HrIndexRow } from "@/modules/hr-indexes/shared";
+import {
+  resolveTeachingTrackFromTitle,
+  type OpenSlotItem,
+} from "@/modules/staffing/matcher";
 import type { StaffingWorkbenchData } from "@/modules/staffing/service";
 
 export const numberFa = new Intl.NumberFormat("fa-IR");
@@ -96,4 +101,52 @@ export function sectionPath(target: StaffingSection): string {
   if (target === "candidates") return "/staffing/candidates";
   if (target === "drafts") return "/staffing/drafts";
   return "/staffing";
+}
+
+export function buildRoleFilterItems(
+  openSlots: readonly Pick<OpenSlotItem, "roleType" | "teachingTrack" | "positionTitles">[]
+): { value: string; label: string }[] {
+  const teacherTitleCounts = new Map<string, number>();
+  for (const slot of openSlots) {
+    if (slot.roleType !== "teacher") continue;
+    for (const title of slot.positionTitles ?? []) {
+      const trimmed = title.trim();
+      if (!trimmed) continue;
+      if (resolveTeachingTrackFromTitle(trimmed)) continue;
+      teacherTitleCounts.set(trimmed, (teacherTitleCounts.get(trimmed) ?? 0) + 1);
+    }
+  }
+  const teacherTitles = Array.from(teacherTitleCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fa"))
+    .map(([title]) => ({ value: `pos:${title}`, label: title }));
+
+  const items: { value: string; label: string }[] = [
+    { value: "", label: "همه نقش‌ها" },
+  ];
+  for (const role of ROLE_TYPES) {
+    if (role === "teacher") {
+      items.push({ value: "teacher", label: "تدریس (همه رده‌ها)" });
+      items.push({ value: "track:honaramooz", label: "هنرآموز" });
+      items.push({ value: "track:ostadkar", label: "استادکار" });
+      items.push(...teacherTitles);
+    } else {
+      items.push({ value: role, label: ROLE_TYPE_LABELS[role] ?? role });
+    }
+  }
+  return items;
+}
+
+export function matchesSlotRoleFilter(
+  slot: Pick<OpenSlotItem, "roleType" | "teachingTrack" | "positionTitles">,
+  slotRole: string
+): boolean {
+  if (!slotRole) return true;
+  if (slotRole === "track:honaramooz" || slotRole === "track:ostadkar") {
+    return slot.teachingTrack === slotRole.slice("track:".length);
+  }
+  if (slotRole.startsWith("pos:")) {
+    const expectedTitle = slotRole.slice("pos:".length);
+    return (slot.positionTitles ?? []).includes(expectedTitle);
+  }
+  return slot.roleType === slotRole;
 }

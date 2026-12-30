@@ -259,6 +259,8 @@ export function OpenSlotsPanel({
             items={roleItems}
             value={slotRole}
             onValueChange={(v) => onFilterChange({ slotRole: v })}
+            searchable
+            searchPlaceholder="جستجوی نقش…"
             size="md"
           />
           <Select
