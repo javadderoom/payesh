@@ -13,13 +13,17 @@ import {
 import { Select } from "@/components/ui/select";
 import { ROLE_TYPE_LABELS } from "@/core/domain-constants";
 import { normalizePersianText } from "@/core/normalization";
-import type { HrIndexSummary } from "@/modules/hr-indexes/shared";
+import type { HrIndexRow, HrIndexSummary } from "@/modules/hr-indexes/shared";
 import {
   buildStaffingAnalytics,
   classifyShortageTheme,
   type OverlapRow,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
+import {
+  getThemeQuotaHints,
+  getZeroQuotaThemes,
+} from "@/modules/staffing/hr-index-mapping";
 import type {
   OpenSlotItem,
   StaffCandidateItem,
@@ -29,10 +33,15 @@ import { AnalysisFilterBar } from "./components/analysis-filter-bar";
 import {
   ANALYSIS_FILTERS_STORAGE_KEY,
   hoursFa,
+  LEGACY_ANALYSIS_FILTERS_STORAGE_KEY,
+  LOW_NOISE_EXCLUDED_THEMES,
+  LOW_NOISE_STATE,
   numberFa,
+  RAW_NOISE_STATE,
   signedNumberFa,
   type DisciplineOption,
   type DrilldownState,
+  type NoiseFilterState,
   type ThemeOption,
 } from "./components/analysis-shared";
 import {
@@ -50,6 +59,7 @@ export interface StaffingAnalysisViewProps {
   surplusSlots: readonly SurplusSlotItem[];
   candidates: readonly StaffCandidateItem[];
   hrIndexesSummary?: HrIndexSummary;
+  hrIndexRows?: readonly HrIndexRow[];
   canExport: boolean;
 }
 
@@ -61,17 +71,27 @@ export function StaffingAnalysisView({
   surplusSlots,
   candidates,
   hrIndexesSummary,
+  hrIndexRows = [],
   canExport,
 }: StaffingAnalysisViewProps) {
   const router = useRouter();
   const [mode, setMode] = useState<StaffingBalanceMode>("official");
-  const [excludedThemes, setExcludedThemes] = useState<string[]>([]);
+  const [excludedThemes, setExcludedThemes] = useState<string[]>([
+    ...LOW_NOISE_EXCLUDED_THEMES,
+  ]);
   const [excludedDisciplineKeys, setExcludedDisciplineKeys] = useState<string[]>([]);
+  const [noiseFilters, setNoiseFilters] = useState<NoiseFilterState>(LOW_NOISE_STATE);
   const [showGranularFilters, setShowGranularFilters] = useState(false);
   const [disciplineQuery, setDisciplineQuery] = useState("");
   const [filtersLoaded, setFiltersLoaded] = useState(false);
   const [drilldown, setDrilldown] = useState<DrilldownState | null>(null);
   const yearId = academicYear?.id ?? "";
+
+  const quotaHints = useMemo(() => getThemeQuotaHints(hrIndexRows), [hrIndexRows]);
+  const zeroQuotaThemes = useMemo(
+    () => getZeroQuotaThemes(hrIndexRows),
+    [hrIndexRows]
+  );
 
   function openOverlapDrilldown(
     overlap: OverlapRow,
@@ -96,6 +116,8 @@ export function StaffingAnalysisView({
           orgUnitId: s.orgUnitId,
           unitCode: s.unitCode,
           unitName: s.unitName,
+          governanceType: s.governanceType,
+          studentCount: s.studentCount,
           roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
           disciplineName: s.disciplineName,
           requiredHours: s.requiredHours,
@@ -130,6 +152,8 @@ export function StaffingAnalysisView({
         orgUnitId: s.orgUnitId,
         unitCode: s.unitCode,
         unitName: s.unitName,
+        governanceType: s.governanceType,
+        studentCount: s.studentCount,
         roleLabel: ROLE_TYPE_LABELS[s.roleType] ?? s.roleType,
         disciplineName: s.disciplineName,
         requiredHours: s.requiredHours,
@@ -150,11 +174,12 @@ export function StaffingAnalysisView({
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(ANALYSIS_FILTERS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
+      const rawV2 = window.localStorage.getItem(ANALYSIS_FILTERS_STORAGE_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2) as {
           excludedThemes?: unknown;
           excludedDisciplineKeys?: unknown;
+          noiseFilters?: Partial<NoiseFilterState>;
         };
         if (Array.isArray(parsed.excludedThemes)) {
           setExcludedThemes(
@@ -165,6 +190,39 @@ export function StaffingAnalysisView({
           setExcludedDisciplineKeys(
             parsed.excludedDisciplineKeys.filter((v): v is string => typeof v === "string")
           );
+        }
+        if (parsed.noiseFilters && typeof parsed.noiseFilters === "object") {
+          setNoiseFilters({
+            excludeNonPublic: Boolean(parsed.noiseFilters.excludeNonPublic),
+            excludeZeroStudentUnits: Boolean(
+              parsed.noiseFilters.excludeZeroStudentUnits
+            ),
+            minStudents:
+              typeof parsed.noiseFilters.minStudents === "number"
+                ? Math.max(0, parsed.noiseFilters.minStudents)
+                : 0,
+            excludeZeroQuotaRoles: Boolean(parsed.noiseFilters.excludeZeroQuotaRoles),
+            reconcileSameGroup: Boolean(parsed.noiseFilters.reconcileSameGroup),
+          });
+        }
+      } else {
+        const rawV1 = window.localStorage.getItem(LEGACY_ANALYSIS_FILTERS_STORAGE_KEY);
+        if (rawV1) {
+          const parsed = JSON.parse(rawV1) as {
+            excludedThemes?: unknown;
+            excludedDisciplineKeys?: unknown;
+          };
+          if (Array.isArray(parsed.excludedThemes)) {
+            setExcludedThemes(
+              parsed.excludedThemes.filter((v): v is string => typeof v === "string")
+            );
+          }
+          if (Array.isArray(parsed.excludedDisciplineKeys)) {
+            setExcludedDisciplineKeys(
+              parsed.excludedDisciplineKeys.filter((v): v is string => typeof v === "string")
+            );
+          }
+          setNoiseFilters(RAW_NOISE_STATE);
         }
       }
     } catch {
@@ -177,18 +235,18 @@ export function StaffingAnalysisView({
   useEffect(() => {
     if (!filtersLoaded) return;
     try {
-      if (excludedThemes.length === 0 && excludedDisciplineKeys.length === 0) {
-        window.localStorage.removeItem(ANALYSIS_FILTERS_STORAGE_KEY);
-      } else {
-        window.localStorage.setItem(
-          ANALYSIS_FILTERS_STORAGE_KEY,
-          JSON.stringify({ excludedThemes, excludedDisciplineKeys })
-        );
-      }
+      window.localStorage.setItem(
+        ANALYSIS_FILTERS_STORAGE_KEY,
+        JSON.stringify({
+          excludedThemes,
+          excludedDisciplineKeys,
+          noiseFilters,
+        })
+      );
     } catch {
       // Ignore storage quota / privacy mode errors.
     }
-  }, [excludedThemes, excludedDisciplineKeys, filtersLoaded]);
+  }, [excludedThemes, excludedDisciplineKeys, noiseFilters, filtersLoaded]);
 
   const themeOptions = useMemo<ThemeOption[]>(() => {
     const map = new Map<string, ThemeOption>();
@@ -285,8 +343,21 @@ export function StaffingAnalysisView({
         mode,
         excludedThemes,
         excludedDisciplineKeys,
+        noiseOptions: {
+          ...noiseFilters,
+          zeroQuotaThemes,
+        },
       }),
-    [openSlots, surplusSlots, candidates, mode, excludedThemes, excludedDisciplineKeys]
+    [
+      openSlots,
+      surplusSlots,
+      candidates,
+      mode,
+      excludedThemes,
+      excludedDisciplineKeys,
+      noiseFilters,
+      zeroQuotaThemes,
+    ]
   );
 
   function toggleTheme(themeKey: string) {
@@ -326,7 +397,7 @@ export function StaffingAnalysisView({
     router.push(qs ? `/staffing/candidates?${qs}` : "/staffing/candidates");
   }
 
-  const { totals, shortage, surplus, overlaps, workforce } = analytics;
+  const { hiddenSummary, totals, shortage, surplus, overlaps, workforce } = analytics;
 
   return (
     <main className="space-y-4">
@@ -405,19 +476,32 @@ export function StaffingAnalysisView({
         filteredDisciplineOptions={filteredDisciplineOptions}
         excludedThemes={excludedThemes}
         excludedDisciplineKeys={excludedDisciplineKeys}
+        noiseFilters={noiseFilters}
+        zeroQuotaThemes={zeroQuotaThemes}
+        hiddenSummary={hiddenSummary}
         showGranularFilters={showGranularFilters}
         disciplineQuery={disciplineQuery}
         onToggleGranular={() => setShowGranularFilters((prev) => !prev)}
         onDisciplineQueryChange={setDisciplineQuery}
         onToggleTheme={toggleTheme}
         onToggleDisciplineKey={toggleDisciplineKey}
+        onUpdateNoise={(patch) =>
+          setNoiseFilters((prev) => ({ ...prev, ...patch }))
+        }
+        onApplyLowNoise={() => {
+          setExcludedThemes([...LOW_NOISE_EXCLUDED_THEMES]);
+          setExcludedDisciplineKeys([]);
+          setNoiseFilters(LOW_NOISE_STATE);
+        }}
         onResetAll={() => {
           setExcludedThemes([]);
           setExcludedDisciplineKeys([]);
+          setNoiseFilters(RAW_NOISE_STATE);
         }}
         onExcludeOnlyServices={() => {
           setExcludedThemes(["services"]);
           setExcludedDisciplineKeys([]);
+          setNoiseFilters(RAW_NOISE_STATE);
         }}
         onKeepOnlyTeaching={() => {
           const keepSet = new Set(["general_teaching", "vocational"]);
@@ -425,6 +509,11 @@ export function StaffingAnalysisView({
             themeOptions.filter((opt) => !keepSet.has(opt.key)).map((opt) => opt.key)
           );
           setExcludedDisciplineKeys([]);
+          setNoiseFilters({
+            ...RAW_NOISE_STATE,
+            excludeNonPublic: true,
+            reconcileSameGroup: true,
+          });
         }}
       />
 
@@ -523,6 +612,7 @@ export function StaffingAnalysisView({
       <ShortageAnalysisSection
         shortage={shortage}
         adminShortageHours={totals.adminShortageHours}
+        quotaHints={quotaHints}
         onJumpToSlots={jumpToSlots}
         onHideDiscipline={toggleDisciplineKey}
       />

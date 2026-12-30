@@ -1,10 +1,14 @@
 "use client";
 
-import { ChevronDown, Filter, RotateCcw, Search, X } from "lucide-react";
+import { ChevronDown, Eye, Filter, RotateCcw, Search, Sparkles, X } from "lucide-react";
 import { Input } from "glisse";
+import type { HiddenNoiseSummary } from "@/modules/staffing/analytics";
 import {
+  hoursFa,
+  MIN_STUDENT_OPTIONS,
   numberFa,
   type DisciplineOption,
+  type NoiseFilterState,
   type ThemeOption,
 } from "./analysis-shared";
 
@@ -13,12 +17,17 @@ export interface AnalysisFilterBarProps {
   filteredDisciplineOptions: DisciplineOption[];
   excludedThemes: string[];
   excludedDisciplineKeys: string[];
+  noiseFilters: NoiseFilterState;
+  zeroQuotaThemes: string[];
+  hiddenSummary: HiddenNoiseSummary;
   showGranularFilters: boolean;
   disciplineQuery: string;
   onToggleGranular: () => void;
   onDisciplineQueryChange: (q: string) => void;
   onToggleTheme: (themeKey: string) => void;
   onToggleDisciplineKey: (key: string) => void;
+  onUpdateNoise: (patch: Partial<NoiseFilterState>) => void;
+  onApplyLowNoise: () => void;
   onResetAll: () => void;
   onExcludeOnlyServices: () => void;
   onKeepOnlyTeaching: () => void;
@@ -29,12 +38,17 @@ export function AnalysisFilterBar({
   filteredDisciplineOptions,
   excludedThemes,
   excludedDisciplineKeys,
+  noiseFilters,
+  zeroQuotaThemes,
+  hiddenSummary,
   showGranularFilters,
   disciplineQuery,
   onToggleGranular,
   onDisciplineQueryChange,
   onToggleTheme,
   onToggleDisciplineKey,
+  onUpdateNoise,
+  onApplyLowNoise,
   onResetAll,
   onExcludeOnlyServices,
   onKeepOnlyTeaching,
@@ -43,8 +57,25 @@ export function AnalysisFilterBar({
 
   const excludedSet = new Set(excludedThemes);
   const excludedDiscSet = new Set(excludedDisciplineKeys);
+  const hasNoiseToggle =
+    noiseFilters.excludeNonPublic ||
+    noiseFilters.excludeZeroStudentUnits ||
+    noiseFilters.minStudents > 0 ||
+    noiseFilters.excludeZeroQuotaRoles ||
+    noiseFilters.reconcileSameGroup;
   const hasAnyExclusion =
-    excludedThemes.length > 0 || excludedDisciplineKeys.length > 0;
+    excludedThemes.length > 0 ||
+    excludedDisciplineKeys.length > 0 ||
+    hasNoiseToggle;
+  const isLowNoiseActive =
+    excludedThemes.length === 1 &&
+    excludedThemes[0] === "services" &&
+    excludedDisciplineKeys.length === 0 &&
+    noiseFilters.excludeNonPublic &&
+    noiseFilters.excludeZeroStudentUnits &&
+    noiseFilters.minStudents === 0 &&
+    noiseFilters.excludeZeroQuotaRoles &&
+    noiseFilters.reconcileSameGroup;
   const includedThemeCount = themeOptions.filter(
     (opt) => !excludedSet.has(opt.key)
   ).length;
@@ -52,6 +83,10 @@ export function AnalysisFilterBar({
   const hasTeachingTheme = themeOptions.some(
     (opt) => opt.key === "general_teaching" || opt.key === "vocational"
   );
+  const hasHiddenBanner =
+    hiddenSummary.shortageHours > 0 ||
+    hiddenSummary.surplusHours > 0 ||
+    hiddenSummary.reconciledHours > 0;
 
   return (
     <section
@@ -79,14 +114,28 @@ export function AnalysisFilterBar({
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           <button
             type="button"
+            onClick={onApplyLowNoise}
+            aria-pressed={isLowNoiseActive}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-colors ${
+              isLowNoiseActive
+                ? "bg-sky-700 text-white"
+                : "bg-white/70 text-sky-800 ring-1 ring-sky-200/90 hover:bg-sky-50"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            نمای کم‌نویز
+          </button>
+          <button
+            type="button"
             onClick={onResetAll}
+            aria-pressed={!hasAnyExclusion}
             className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
               !hasAnyExclusion
                 ? "bg-sky-700 text-white"
                 : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
             }`}
           >
-            همه
+            همه (داده خام)
           </button>
           {hasServicesTheme ? (
             <button
@@ -95,7 +144,8 @@ export function AnalysisFilterBar({
               className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
                 excludedThemes.length === 1 &&
                 excludedThemes[0] === "services" &&
-                excludedDisciplineKeys.length === 0
+                excludedDisciplineKeys.length === 0 &&
+                !hasNoiseToggle
                   ? "bg-sky-700 text-white"
                   : "bg-white/70 text-slate-700 ring-1 ring-slate-200/80 hover:bg-white"
               }`}
@@ -139,6 +189,128 @@ export function AnalysisFilterBar({
           ) : null}
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-white/60 pt-2.5 text-[11px]">
+        <span className="me-1 font-semibold text-slate-600">کاهش اختیاری نویز:</span>
+        <button
+          type="button"
+          aria-pressed={noiseFilters.excludeNonPublic}
+          onClick={() =>
+            onUpdateNoise({ excludeNonPublic: !noiseFilters.excludeNonPublic })
+          }
+          className={`inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+            noiseFilters.excludeNonPublic
+              ? "bg-amber-600 text-white"
+              : "bg-white/75 text-slate-700 ring-1 ring-slate-200/90 hover:bg-amber-50"
+          }`}
+        >
+          حذف غیردولتی
+        </button>
+        <button
+          type="button"
+          aria-pressed={noiseFilters.excludeZeroStudentUnits}
+          onClick={() =>
+            onUpdateNoise({
+              excludeZeroStudentUnits: !noiseFilters.excludeZeroStudentUnits,
+            })
+          }
+          className={`inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+            noiseFilters.excludeZeroStudentUnits
+              ? "bg-amber-600 text-white"
+              : "bg-white/75 text-slate-700 ring-1 ring-slate-200/90 hover:bg-amber-50"
+          }`}
+        >
+          حذف ۰ دانش‌آموز
+        </button>
+        <button
+          type="button"
+          aria-pressed={noiseFilters.excludeZeroQuotaRoles}
+          disabled={zeroQuotaThemes.length === 0}
+          onClick={() =>
+            onUpdateNoise({
+              excludeZeroQuotaRoles: !noiseFilters.excludeZeroQuotaRoles,
+            })
+          }
+          title={
+            zeroQuotaThemes.length === 0
+              ? "هیچ ردیف شاخصی با مانده صفر ثبت نشده است"
+              : undefined
+          }
+          className={`inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            noiseFilters.excludeZeroQuotaRoles && zeroQuotaThemes.length > 0
+              ? "bg-rose-600 text-white"
+              : "bg-white/75 text-slate-700 ring-1 ring-slate-200/90 hover:bg-rose-50"
+          }`}
+        >
+          حذف شاخص تکمیل‌شده
+          {zeroQuotaThemes.length > 0
+            ? ` (${numberFa.format(zeroQuotaThemes.length)})`
+            : ""}
+        </button>
+        <button
+          type="button"
+          aria-pressed={noiseFilters.reconcileSameGroup}
+          onClick={() =>
+            onUpdateNoise({ reconcileSameGroup: !noiseFilters.reconcileSameGroup })
+          }
+          className={`inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+            noiseFilters.reconcileSameGroup
+              ? "bg-emerald-700 text-white"
+              : "bg-white/75 text-slate-700 ring-1 ring-slate-200/90 hover:bg-emerald-50"
+          }`}
+        >
+          تطبیق هم‌گروه رشته‌ها
+        </button>
+
+        <div className="ms-auto flex flex-wrap items-center gap-1">
+          <span className="text-slate-500">حداقل دانش‌آموز:</span>
+          {MIN_STUDENT_OPTIONS.map((min) => (
+            <button
+              key={min}
+              type="button"
+              aria-pressed={noiseFilters.minStudents === min}
+              onClick={() => onUpdateNoise({ minStudents: min })}
+              className={`inline-flex min-h-7 items-center rounded-lg px-2 py-0.5 font-medium transition-colors ${
+                noiseFilters.minStudents === min
+                  ? "bg-sky-700 text-white"
+                  : "bg-white/70 text-slate-600 ring-1 ring-slate-200/80 hover:bg-white"
+              }`}
+            >
+              {min === 0 ? "همه" : `≥ ${numberFa.format(min)}`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {hasHiddenBanner ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900 ring-1 ring-amber-200/70"
+        >
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <Eye className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+            {hiddenSummary.shortageHours > 0 ? (
+              <span>
+                <strong>{numberFa.format(hiddenSummary.shortageRows)} ردیف</strong> و{" "}
+                <strong>{hoursFa(hiddenSummary.shortageHours)}</strong> کسری پنهان شده
+              </span>
+            ) : null}
+            {hiddenSummary.reconciledHours > 0 ? (
+              <span>
+                {hiddenSummary.shortageHours > 0 ? "· " : ""}
+                <strong>{hoursFa(hiddenSummary.reconciledHours)}</strong> کسری هم‌گروه هم‌تراز شد
+              </span>
+            ) : null}
+          </span>
+          <button
+            type="button"
+            onClick={onResetAll}
+            className="font-semibold text-sky-800 hover:underline"
+          >
+            نمایش همه
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap gap-1.5">
         {themeOptions.map((opt) => {

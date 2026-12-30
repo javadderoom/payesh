@@ -40,6 +40,9 @@ export interface OpenSlotItem {
   unitSubtype: string | null;
   educationLevel: string | null;
   genderType: string | null;
+  governanceType?: string | null;
+  annexStatus?: string | null;
+  studentCount?: number;
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;

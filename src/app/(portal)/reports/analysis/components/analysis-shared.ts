@@ -10,7 +10,36 @@ export function signedNumberFa(val: number): string {
   return "۰";
 }
 
-export const ANALYSIS_FILTERS_STORAGE_KEY = "payesh:analysis-filters:v1";
+export const LEGACY_ANALYSIS_FILTERS_STORAGE_KEY = "payesh:analysis-filters:v1";
+export const ANALYSIS_FILTERS_STORAGE_KEY = "payesh:analysis-filters:v2";
+
+export const MIN_STUDENT_OPTIONS = [0, 30, 50, 100] as const;
+
+export interface NoiseFilterState {
+  excludeNonPublic: boolean;
+  excludeZeroStudentUnits: boolean;
+  minStudents: number;
+  excludeZeroQuotaRoles: boolean;
+  reconcileSameGroup: boolean;
+}
+
+export const RAW_NOISE_STATE: NoiseFilterState = {
+  excludeNonPublic: false,
+  excludeZeroStudentUnits: false,
+  minStudents: 0,
+  excludeZeroQuotaRoles: false,
+  reconcileSameGroup: false,
+};
+
+/** Default preset requested by user: hide common non-actionable noise, reversible in 1 click. */
+export const LOW_NOISE_EXCLUDED_THEMES: readonly string[] = ["services"];
+export const LOW_NOISE_STATE: NoiseFilterState = {
+  excludeNonPublic: true,
+  excludeZeroStudentUnits: true,
+  minStudents: 0,
+  excludeZeroQuotaRoles: true,
+  reconcileSameGroup: true,
+};
 
 export interface ThemeOption {
   key: string;
@@ -37,6 +66,8 @@ export interface DrilldownState {
     orgUnitId: string;
     unitCode: string;
     unitName: string;
+    governanceType?: string | null;
+    studentCount?: number;
     roleLabel: string;
     disciplineName: string | null;
     requiredHours: number;

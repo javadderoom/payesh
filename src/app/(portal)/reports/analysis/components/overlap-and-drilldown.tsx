@@ -158,18 +158,30 @@ export function OverlapDrilldownDialog({
               {drilldown.rows.map((item) => (
                 <tr key={item.key}>
                   <td className="px-2 py-2">
-                    <Link
-                      href={`/org-units/${item.orgUnitId}`}
-                      className="font-medium text-sky-800 hover:underline"
-                    >
-                      {item.unitName}
-                    </Link>
-                    <span
-                      dir="ltr"
-                      className="ms-1.5 inline-block text-[10px] text-slate-400"
-                    >
-                      {item.unitCode}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/org-units/${item.orgUnitId}`}
+                        className="font-medium text-sky-800 hover:underline"
+                      >
+                        {item.unitName}
+                      </Link>
+                      <span
+                        dir="ltr"
+                        className="inline-block text-[10px] text-slate-400"
+                      >
+                        {item.unitCode}
+                      </span>
+                      {item.governanceType && /غیردولتی/.test(item.governanceType) ? (
+                        <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/70">
+                          غیردولتی
+                        </span>
+                      ) : null}
+                      {item.studentCount !== undefined ? (
+                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                          {new Intl.NumberFormat("fa-IR").format(item.studentCount)} دانش‌آموز
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="px-2 py-2 text-slate-600">
                     {item.disciplineName

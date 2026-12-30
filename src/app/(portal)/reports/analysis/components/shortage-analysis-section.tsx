@@ -3,20 +3,26 @@
 import Link from "next/link";
 import { EyeOff, TrendingDown } from "lucide-react";
 import type { StaffingAnalytics } from "@/modules/staffing/analytics";
+import type { ThemeQuotaHint } from "@/modules/staffing/hr-index-mapping";
 import { hoursFa, numberFa } from "./analysis-shared";
 import { BucketBars } from "./bucket-bars";
 
 export function ShortageAnalysisSection({
   shortage,
   adminShortageHours,
+  quotaHints,
   onJumpToSlots,
   onHideDiscipline,
 }: {
   shortage: StaffingAnalytics["shortage"];
   adminShortageHours: number;
+  quotaHints?: Record<string, ThemeQuotaHint>;
   onJumpToSlots: (filters: Record<string, string | boolean | undefined>) => void;
   onHideDiscipline: (key: string) => void;
 }) {
+  const hintBadges = quotaHints
+    ? Object.values(quotaHints).filter((h) => h.key !== "non_public_principal")
+    : [];
   return (
     <section aria-label="دسته‌بندی کمبود مدارس" className="space-y-3">
       <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
@@ -32,6 +38,32 @@ export function ShortageAnalysisSection({
           <h3 className="text-xs font-semibold text-slate-800">
             بر اساس موضوع شغلی
           </h3>
+          {hintBadges.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {hintBadges.map((h) => (
+                <span
+                  key={h.key}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ${
+                    h.remaining <= 0
+                      ? "bg-rose-50 text-rose-700 ring-rose-200/70"
+                      : "bg-amber-50 text-amber-800 ring-amber-200/70"
+                  }`}
+                >
+                  <span>
+                    {h.key === "parvareshi"
+                      ? "پرورشی"
+                      : h.key === "counselor"
+                        ? "مشاور"
+                        : "مراقب سلامت"}
+                    :
+                  </span>
+                  <span>
+                    مانده شاخص {numberFa.format(h.remaining)} نفر
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : null}
           <BucketBars
             items={shortage.byTheme}
             tone="rose"
@@ -191,16 +223,26 @@ export function ShortageAnalysisSection({
                   className="flex items-center justify-between gap-2 py-2"
                 >
                   <div className="min-w-0">
-                    <Link
-                      href={`/org-units/${unit.orgUnitId}`}
-                      className="font-medium text-sky-800 hover:underline"
-                    >
-                      {unit.unitName}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/org-units/${unit.orgUnitId}`}
+                        className="font-medium text-sky-800 hover:underline"
+                      >
+                        {unit.unitName}
+                      </Link>
+                      {unit.governanceType && /غیردولتی/.test(unit.governanceType) ? (
+                        <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/70">
+                          غیردولتی
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="text-[11px] text-slate-500">
                       {[unit.educationLevel, unit.genderType]
                         .filter(Boolean)
                         .join(" · ") || "—"}
+                      {unit.studentCount !== undefined
+                        ? ` · ${numberFa.format(unit.studentCount)} دانش‌آموز`
+                        : ""}
                       {" · "}
                       {numberFa.format(unit.rows)} ردیف
                     </p>

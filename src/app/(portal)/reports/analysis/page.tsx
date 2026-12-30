@@ -37,6 +37,7 @@ export default async function ReportsAnalysisPage({
       surplusSlots={data.surplusSlots}
       candidates={data.candidates}
       hrIndexesSummary={indexesData.summary}
+      hrIndexRows={indexesData.rows}
       canExport={hasPermission(user, "reports:export")}
     />
   );

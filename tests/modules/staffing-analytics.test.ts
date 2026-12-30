@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildStaffingAnalytics,
   classifyShortageTheme,
+  resolveEquivalentDisciplineGroup,
   type SurplusSlotItem,
 } from "@/modules/staffing/analytics";
+import {
+  getThemeQuotaHints,
+  getZeroQuotaThemes,
+} from "@/modules/staffing/hr-index-mapping";
+import type { HrIndexRow } from "@/modules/hr-indexes/shared";
 import type { OpenSlotItem, StaffCandidateItem } from "@/modules/staffing/matcher";
 
 function makeOpenSlot(overrides: Partial<OpenSlotItem> = {}): OpenSlotItem {
@@ -290,5 +296,211 @@ describe("staffing analytics categorization", () => {
         disciplineName: "مربی بهداشت",
       }).key
     ).toBe("health");
+  });
+
+  it("applies optional noise filters, zero-quota detection, and same-unit TeachingGroup reconciliation", () => {
+    const now = new Date();
+    const hrRows: HrIndexRow[] = [
+      {
+        id: "h1",
+        academicYearId: "y1",
+        rowNumber: 1,
+        districtCode: "9901",
+        districtName: "آزمایشی",
+        title: "مراقب سلامت مدارس (عادی/استثنائی) (نفر)",
+        unit: "person",
+        allocatedValue: 4,
+        usedValue: 4,
+        remainingValue: 0,
+        changeRequestValue: 0,
+        utilizationPercent: 100,
+        status: "full",
+        notes: null,
+        updatedAt: now,
+      },
+      {
+        id: "h2",
+        academicYearId: "y1",
+        rowNumber: 2,
+        districtCode: "9901",
+        districtName: "آزمایشی",
+        title: "مشاور مدارس (نفر)",
+        unit: "person",
+        allocatedValue: 8,
+        usedValue: 7,
+        remainingValue: 1,
+        changeRequestValue: 0,
+        utilizationPercent: 87.5,
+        status: "available",
+        notes: null,
+        updatedAt: now,
+      },
+      {
+        id: "h3",
+        academicYearId: "y1",
+        rowNumber: 3,
+        districtCode: "9901",
+        districtName: "آزمایشی",
+        title: "مدیر غیردولتی (نفر)",
+        unit: "person",
+        allocatedValue: 1,
+        usedValue: 1,
+        remainingValue: 0,
+        changeRequestValue: 0,
+        utilizationPercent: 100,
+        status: "full",
+        notes: null,
+        updatedAt: now,
+      },
+    ];
+
+    const hints = getThemeQuotaHints(hrRows);
+    expect(hints.health?.remaining).toBe(0);
+    expect(hints.counselor?.remaining).toBe(1);
+    expect(getZeroQuotaThemes(hrRows)).toEqual(["health"]);
+
+    const openSlots: OpenSlotItem[] = [
+      makeOpenSlot({
+        key: "pub-pe",
+        orgUnitId: "s-pub",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "تربیت بدنی",
+        officialShortageHours: 18,
+        simulatedShortageHours: 18,
+      }),
+      makeOpenSlot({
+        key: "pub-bio",
+        orgUnitId: "s-pub",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "زیست شناسی",
+        officialShortageHours: 11,
+        simulatedShortageHours: 11,
+      }),
+      makeOpenSlot({
+        key: "pub-acc",
+        orgUnitId: "s-pub",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "حسابداری",
+        officialShortageHours: 16,
+        simulatedShortageHours: 16,
+      }),
+      makeOpenSlot({
+        key: "priv-dir",
+        orgUnitId: "s-priv",
+        governanceType: "غیردولتی",
+        studentCount: 90,
+        roleType: "principal",
+        disciplineName: null,
+        officialShortageHours: 36,
+        simulatedShortageHours: 36,
+      }),
+      makeOpenSlot({
+        key: "zero-stu",
+        orgUnitId: "s-zero",
+        governanceType: "دولتی",
+        studentCount: 0,
+        roleType: "counselor",
+        disciplineName: "مشاوره",
+        officialShortageHours: 24,
+        simulatedShortageHours: 24,
+      }),
+      makeOpenSlot({
+        key: "health-slot",
+        orgUnitId: "s-health",
+        governanceType: "دولتی",
+        studentCount: 40,
+        roleType: "other",
+        disciplineName: "مراقب سلامت مدارس",
+        officialShortageHours: 12,
+        simulatedShortageHours: 12,
+      }),
+    ];
+
+    const surplusSlots: SurplusSlotItem[] = [
+      makeSurplus({
+        key: "surp-pe",
+        orgUnitId: "s-pub",
+        unitType: "school",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "تربیت بدنی (متوسطه اول )",
+        officialSurplusHours: 18,
+        simulatedSurplusHours: 18,
+      }),
+      makeSurplus({
+        key: "surp-health-subj",
+        orgUnitId: "s-pub",
+        unitType: "school",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "سلامت و بهداشت",
+        officialSurplusHours: 11,
+        simulatedSurplusHours: 11,
+      }),
+      makeSurplus({
+        key: "surp-acc",
+        orgUnitId: "s-pub",
+        unitType: "school",
+        governanceType: "دولتی",
+        studentCount: 180,
+        disciplineName: "حسابداری مالی",
+        officialSurplusHours: 16,
+        simulatedSurplusHours: 16,
+      }),
+    ];
+
+    expect(
+      resolveEquivalentDisciplineGroup({
+        roleType: "other",
+        disciplineName: "سلامت و بهداشت",
+      })
+    ).toBeNull();
+    expect(
+      resolveEquivalentDisciplineGroup({
+        roleType: "teacher",
+        disciplineName: "ریاضیات (متوسطه اول)",
+      })
+    ).toBe("grp::math");
+
+    const raw = buildStaffingAnalytics({
+      openSlots,
+      surplusSlots,
+      candidates: [],
+      mode: "official",
+    });
+    expect(raw.totals.schoolShortageHours).toBe(117);
+    expect(raw.hiddenSummary.reconciledHours).toBe(0);
+
+    const cleaned = buildStaffingAnalytics({
+      openSlots,
+      surplusSlots,
+      candidates: [],
+      mode: "official",
+      noiseOptions: {
+        excludeNonPublic: true,
+        excludeZeroStudentUnits: true,
+        excludeZeroQuotaRoles: true,
+        zeroQuotaThemes: getZeroQuotaThemes(hrRows),
+        reconcileSameGroup: true,
+      },
+    });
+    expect(cleaned.totals.schoolShortageHours).toBe(0);
+    expect(cleaned.hiddenSummary.shortageHours).toBe(72); // 36 + 24 + 12
+    expect(cleaned.hiddenSummary.shortageRows).toBe(3);
+    expect(cleaned.hiddenSummary.reconciledHours).toBe(45); // 18 + 11 + 16
+
+    const min50 = buildStaffingAnalytics({
+      openSlots,
+      surplusSlots,
+      candidates: [],
+      mode: "official",
+      noiseOptions: { minStudents: 50 },
+    });
+    // Excludes zero-stu (24) and health-slot with 40 students (12) = 36h hidden
+    expect(min50.hiddenSummary.shortageHours).toBe(36);
+    expect(min50.totals.schoolShortageHours).toBe(81);
   });
 });

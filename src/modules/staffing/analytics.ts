@@ -17,6 +17,9 @@ export interface SurplusSlotItem {
   unitSubtype: string | null;
   educationLevel: string | null;
   genderType: string | null;
+  governanceType?: string | null;
+  annexStatus?: string | null;
+  studentCount?: number;
   isPoolUnit: boolean | null;
   poolSource: PoolSource;
   roleType: RoleType;
@@ -58,6 +61,8 @@ export interface UnitRankingRow {
   unitSubtype: string | null;
   educationLevel: string | null;
   genderType: string | null;
+  governanceType?: string | null;
+  studentCount?: number;
   poolSource: PoolSource;
   hours: number;
   rows: number;
@@ -94,7 +99,25 @@ export interface StatusFlagRow {
   hours: number;
 }
 
+export interface AnalysisNoiseOptions {
+  excludeNonPublic?: boolean;
+  excludeZeroStudentUnits?: boolean;
+  minStudents?: number;
+  excludeZeroQuotaRoles?: boolean;
+  zeroQuotaThemes?: readonly string[];
+  reconcileSameGroup?: boolean;
+}
+
+export interface HiddenNoiseSummary {
+  shortageHours: number;
+  shortageRows: number;
+  surplusHours: number;
+  surplusRows: number;
+  reconciledHours: number;
+}
+
 export interface StaffingAnalytics {
+  hiddenSummary: HiddenNoiseSummary;
   totals: {
     schoolShortageHours: number;
     schoolShortageRows: number;
@@ -159,8 +182,9 @@ export function classifyShortageTheme(
     return { key: "services", label: "خدمات و پشتیبانی" };
   }
   if (
-    /مربی بهداشت|مراقب سلامت|سلامت و بهداشت/.test(disc) ||
-    (/بهداشت|سلامت/.test(disc) && !/تاسیسات|ساختمان/.test(disc))
+    slot.roleType !== "teacher" &&
+    (/مربی بهداشت|مراقب سلامت|سلامت و بهداشت/.test(disc) ||
+      (/بهداشت|سلامت/.test(disc) && !/تاسیسات|ساختمان/.test(disc)))
   ) {
     return { key: "health", label: "مراقب سلامت / بهداشت" };
   }
@@ -249,6 +273,31 @@ function buildDisciplineRows<T extends { roleType: RoleType; teachingDisciplineI
   return Array.from(map.values()).sort((a, b) => b.hours - a.hours);
 }
 
+function isNonPublicGovernance(governanceType?: string | null): boolean {
+  const norm = normalizePersianText(governanceType ?? "");
+  return /غیردولتی/.test(norm);
+}
+
+/**
+ * Resolve canonical HRM TeachingGroup equivalence for known label mismatches
+ * between `needHours` and `signifDetails` inside the same school (optional mode).
+ */
+export function resolveEquivalentDisciplineGroup(
+  slot: Pick<OpenSlotItem, "roleType" | "disciplineName">
+): string | null {
+  if (slot.roleType !== "teacher") return null;
+  const norm = normalizePersianText(slot.disciplineName ?? "").trim();
+  if (!norm) return null;
+  if (/^تربیت\s*بدنی(\s*\(.*\))?$/.test(norm)) return "grp::pe";
+  if (/^(ریاضی|ریاضیات(\s*\(.*\))?)$/.test(norm)) return "grp::math";
+  if (/^(علوم\s*اجتماعی|مطالعات\s*اجتماعی(\s*\(.*\))?)$/.test(norm)) {
+    return "grp::social";
+  }
+  if (/^(زیست\s*شناسی|سلامت\s*و\s*بهداشت)$/.test(norm)) return "grp::bio_health";
+  if (/^حسابداری(\s*مالی)?$/.test(norm)) return "grp::accounting";
+  return null;
+}
+
 function buildUnitRankings<
   T extends {
     orgUnitId: string;
@@ -258,6 +307,8 @@ function buildUnitRankings<
     unitSubtype: string | null;
     educationLevel: string | null;
     genderType: string | null;
+    governanceType?: string | null;
+    studentCount?: number;
     poolSource: PoolSource;
     requiredHours: number;
   },
@@ -289,6 +340,8 @@ function buildUnitRankings<
         unitSubtype: item.unitSubtype,
         educationLevel: item.educationLevel,
         genderType: item.genderType,
+        governanceType: item.governanceType,
+        studentCount: item.studentCount,
         poolSource: item.poolSource,
         hours: roundHours(val),
         rows: 1,
@@ -327,6 +380,7 @@ export function buildStaffingAnalytics(input: {
   mode: StaffingBalanceMode;
   excludedThemes?: readonly string[];
   excludedDisciplineKeys?: readonly string[];
+  noiseOptions?: AnalysisNoiseOptions;
 }): StaffingAnalytics {
   const {
     openSlots,
@@ -335,13 +389,29 @@ export function buildStaffingAnalytics(input: {
     mode,
     excludedThemes,
     excludedDisciplineKeys,
+    noiseOptions,
   } = input;
   const excludedSet = new Set(excludedThemes ?? []);
   const excludedDiscSet = new Set(excludedDisciplineKeys ?? []);
+  const zeroQuotaSet = new Set(
+    noiseOptions?.excludeZeroQuotaRoles ? (noiseOptions.zeroQuotaThemes ?? []) : []
+  );
+  const excludeNonPublic = Boolean(noiseOptions?.excludeNonPublic);
+  const excludeZeroStudentUnits = Boolean(noiseOptions?.excludeZeroStudentUnits);
+  const minStudents = Math.max(0, noiseOptions?.minStudents ?? 0);
+  const reconcileSameGroup = Boolean(noiseOptions?.reconcileSameGroup);
+
   const isIncluded = (
-    s: Pick<OpenSlotItem, "roleType" | "disciplineName" | "disciplineKey">
+    s: Pick<
+      OpenSlotItem,
+      "roleType" | "disciplineName" | "disciplineKey" | "governanceType" | "studentCount"
+    >
   ) => {
-    if (excludedSet.size > 0 && excludedSet.has(classifyShortageTheme(s).key)) {
+    const themeKey = classifyShortageTheme(s).key;
+    if (excludedSet.size > 0 && excludedSet.has(themeKey)) {
+      return false;
+    }
+    if (zeroQuotaSet.size > 0 && zeroQuotaSet.has(themeKey)) {
       return false;
     }
     if (
@@ -350,21 +420,148 @@ export function buildStaffingAnalytics(input: {
     ) {
       return false;
     }
+    if (excludeNonPublic && isNonPublicGovernance(s.governanceType)) {
+      return false;
+    }
+    const stu = s.studentCount;
+    if (stu !== undefined) {
+      if (excludeZeroStudentUnits && stu <= 0) return false;
+      if (minStudents > 0 && stu < minStudents) return false;
+    }
     return true;
   };
 
-  const schoolShortSlots = openSlots.filter(
-    (s) => s.unitType === "school" && slotShortageForMode(s, mode) > 0 && isIncluded(s)
+  // Base active-mode totals before exclusions (for transparent hiddenSummary reporting).
+  const baseSchoolShort = openSlots.filter(
+    (s) => s.unitType === "school" && slotShortageForMode(s, mode) > 0
   );
-  const adminShortSlots = openSlots.filter(
-    (s) => s.unitType === "admin_unit" && slotShortageForMode(s, mode) > 0 && isIncluded(s)
+  const baseAdminShort = openSlots.filter(
+    (s) => s.unitType === "admin_unit" && slotShortageForMode(s, mode) > 0
   );
-  const schoolSurpSlots = surplusSlots.filter(
-    (s) => s.unitType === "school" && slotSurplusForMode(s, mode) > 0 && isIncluded(s)
+  const baseSchoolSurp = surplusSlots.filter(
+    (s) => s.unitType === "school" && slotSurplusForMode(s, mode) > 0
   );
-  const adminSurpSlots = surplusSlots.filter(
-    (s) => s.unitType === "admin_unit" && slotSurplusForMode(s, mode) > 0 && isIncluded(s)
+  const baseAdminSurp = surplusSlots.filter(
+    (s) => s.unitType === "admin_unit" && slotSurplusForMode(s, mode) > 0
   );
+
+  let schoolShortSlots = baseSchoolShort.filter(isIncluded);
+  const adminShortSlots = baseAdminShort.filter(isIncluded);
+  let schoolSurpSlots = baseSchoolSurp.filter(isIncluded);
+  const adminSurpSlots = baseAdminSurp.filter(isIncluded);
+
+  const preReconcileShortHours = roundHours(
+    schoolShortSlots.reduce((s, r) => s + slotShortageForMode(r, mode), 0) +
+      adminShortSlots.reduce((s, r) => s + slotShortageForMode(r, mode), 0)
+  );
+  const preReconcileShortRows = schoolShortSlots.length + adminShortSlots.length;
+  const preReconcileSurpHours = roundHours(
+    schoolSurpSlots.reduce((s, r) => s + slotSurplusForMode(r, mode), 0) +
+      adminSurpSlots.reduce((s, r) => s + slotSurplusForMode(r, mode), 0)
+  );
+  const preReconcileSurpRows = schoolSurpSlots.length + adminSurpSlots.length;
+
+  const baseShortHours = roundHours(
+    baseSchoolShort.reduce((s, r) => s + slotShortageForMode(r, mode), 0) +
+      baseAdminShort.reduce((s, r) => s + slotShortageForMode(r, mode), 0)
+  );
+  const baseShortRows = baseSchoolShort.length + baseAdminShort.length;
+  const baseSurpHours = roundHours(
+    baseSchoolSurp.reduce((s, r) => s + slotSurplusForMode(r, mode), 0) +
+      baseAdminSurp.reduce((s, r) => s + slotSurplusForMode(r, mode), 0)
+  );
+  const baseSurpRows = baseSchoolSurp.length + baseAdminSurp.length;
+
+  // Optional same-unit TeachingGroup equivalence reconciliation (non-destructive).
+  let reconciledHours = 0;
+  if (reconcileSameGroup && schoolShortSlots.length > 0 && schoolSurpSlots.length > 0) {
+    const shortAdj = new Map<string, number>();
+    const surpAdj = new Map<string, number>();
+    const shortByGroup = new Map<string, OpenSlotItem[]>();
+    const surpByGroup = new Map<string, SurplusSlotItem[]>();
+
+    for (const s of schoolShortSlots) {
+      const grp = resolveEquivalentDisciplineGroup(s);
+      if (!grp) continue;
+      const gKey = `${s.orgUnitId}::${grp}`;
+      const bucket = shortByGroup.get(gKey);
+      if (bucket) bucket.push(s);
+      else shortByGroup.set(gKey, [s]);
+    }
+    for (const s of schoolSurpSlots) {
+      const grp = resolveEquivalentDisciplineGroup(s);
+      if (!grp) continue;
+      const gKey = `${s.orgUnitId}::${grp}`;
+      const bucket = surpByGroup.get(gKey);
+      if (bucket) bucket.push(s);
+      else surpByGroup.set(gKey, [s]);
+    }
+
+    for (const [gKey, sList] of shortByGroup) {
+      const pList = surpByGroup.get(gKey);
+      if (!pList || pList.length === 0) continue;
+      const totalShort = roundHours(
+        sList.reduce((sum, item) => sum + slotShortageForMode(item, mode), 0)
+      );
+      const totalSurp = roundHours(
+        pList.reduce((sum, item) => sum + slotSurplusForMode(item, mode), 0)
+      );
+      let rem = Math.min(totalShort, totalSurp);
+      if (rem <= 0) continue;
+      reconciledHours = roundHours(reconciledHours + rem);
+
+      let remShort = rem;
+      for (const item of [...sList].sort(
+        (a, b) => slotShortageForMode(b, mode) - slotShortageForMode(a, mode)
+      )) {
+        if (remShort <= 0) break;
+        const cur = slotShortageForMode(item, mode);
+        const take = Math.min(cur, remShort);
+        shortAdj.set(item.key, roundHours(cur - take));
+        remShort = roundHours(remShort - take);
+      }
+
+      let remSurp = rem;
+      for (const item of [...pList].sort(
+        (a, b) => slotSurplusForMode(b, mode) - slotSurplusForMode(a, mode)
+      )) {
+        if (remSurp <= 0) break;
+        const cur = slotSurplusForMode(item, mode);
+        const take = Math.min(cur, remSurp);
+        surpAdj.set(item.key, roundHours(cur - take));
+        remSurp = roundHours(remSurp - take);
+      }
+    }
+
+    if (reconciledHours > 0) {
+      schoolShortSlots = schoolShortSlots
+        .map((item) => {
+          if (!shortAdj.has(item.key)) return item;
+          const nextHrs = shortAdj.get(item.key)!;
+          return mode === "official"
+            ? { ...item, officialShortageHours: nextHrs }
+            : { ...item, simulatedShortageHours: nextHrs };
+        })
+        .filter((item) => slotShortageForMode(item, mode) > 0);
+      schoolSurpSlots = schoolSurpSlots
+        .map((item) => {
+          if (!surpAdj.has(item.key)) return item;
+          const nextHrs = surpAdj.get(item.key)!;
+          return mode === "official"
+            ? { ...item, officialSurplusHours: nextHrs }
+            : { ...item, simulatedSurplusHours: nextHrs };
+        })
+        .filter((item) => slotSurplusForMode(item, mode) > 0);
+    }
+  }
+
+  const hiddenSummary: HiddenNoiseSummary = {
+    shortageHours: Math.max(0, roundHours(baseShortHours - preReconcileShortHours)),
+    shortageRows: Math.max(0, baseShortRows - preReconcileShortRows),
+    surplusHours: Math.max(0, roundHours(baseSurpHours - preReconcileSurpHours)),
+    surplusRows: Math.max(0, baseSurpRows - preReconcileSurpRows),
+    reconciledHours,
+  };
 
   const schoolShortageHours = roundHours(
     schoolShortSlots.reduce((s, r) => s + slotShortageForMode(r, mode), 0)
@@ -567,6 +764,7 @@ export function buildStaffingAnalytics(input: {
   }
 
   return {
+    hiddenSummary,
     totals: {
       schoolShortageHours,
       schoolShortageRows: schoolShortSlots.length,

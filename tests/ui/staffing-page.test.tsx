@@ -492,14 +492,20 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(screen.getByText("استخر متعهدین")).toBeTruthy();
     expect(screen.getByText("هم‌پوشانی قابل جابه‌جایی (دقیقاً هم‌رشته)")).toBeTruthy();
 
-    // Toggling off services excludes it from cumulative total and shows reset button.
+    // Default low-noise preset hides services automatically on first visit.
     const filterBar = screen.getByLabelText("فیلتر تجمعی موضوع شغلی");
     const servicesChip = within(filterBar).getByRole("button", {
       name: /خدمات و پشتیبانی/,
     });
     const summary = screen.getByLabelText("خلاصه کمبود و مازاد");
+    expect(servicesChip.getAttribute("aria-pressed")).toBe("false");
+    expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
+
+    // Switching to raw data shows all 42 hours.
+    fireEvent.click(within(filterBar).getByRole("button", { name: "همه (داده خام)" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("true");
     expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
+
     fireEvent.click(within(filterBar).getByRole("button", { name: "بدون خدمات" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("false");
     expect(within(summary).getByText("۱۸ ساعت")).toBeTruthy();
@@ -516,13 +522,13 @@ describe("StaffingPage & StaffingWorkbench", () => {
     expect(childServicesChip.getAttribute("aria-pressed")).toBe("false");
     expect((childServicesChip as HTMLButtonElement).disabled).toBe(true);
 
-    // Persistence check: saved exclusion survives remount via localStorage.
+    // Persistence check: saved exclusion survives remount via localStorage v2.
     const stored = JSON.parse(
-      window.localStorage.getItem("payesh:analysis-filters:v1") ?? "{}"
+      window.localStorage.getItem("payesh:analysis-filters:v2") ?? "{}"
     );
     expect(stored.excludedThemes).toEqual(["services"]);
 
-    fireEvent.click(within(filterBar).getByRole("button", { name: "همه" }));
+    fireEvent.click(within(filterBar).getByRole("button", { name: "همه (داده خام)" }));
     expect(servicesChip.getAttribute("aria-pressed")).toBe("true");
     expect(within(summary).getByText("۴۲ ساعت")).toBeTruthy();
 

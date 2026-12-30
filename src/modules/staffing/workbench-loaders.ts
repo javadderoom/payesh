@@ -163,6 +163,9 @@ export async function loadWorkbenchRawData(academicYearId: string) {
         unitSubtype: orgUnits.unitSubtype,
         educationLevel: orgUnits.educationLevel,
         genderType: orgUnits.genderType,
+        governanceType: orgUnits.governanceType,
+        annexStatus: orgUnits.annexStatus,
+        studentCount: orgUnits.studentCount,
         isPoolUnit: orgUnits.isPoolUnit,
       })
       .from(orgUnits)
